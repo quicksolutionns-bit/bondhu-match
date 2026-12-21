@@ -1,0 +1,1855 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>BondhuMatch — 18+ Dating & Social Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:#f6eef2; --app:#fffafc; --card:#ffffff; --ink:#2b1220; --muted:#7d6470;
+  --line:#f0dde6; --plum:#4a1030; --plum2:#711844; --rose:#e8365d; --rose2:#ff6b8a;
+  --gold:#f5a623; --teal:#0e9f8a; --soft:#fdeef3; --soft2:#fff3e2;
+  --shadow:0 18px 50px rgba(74,16,48,.18); --nav:rgba(255,250,252,.94);
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#160a12;--app:#21101b;--card:#2c1724;--ink:#fdf2f6;--muted:#c4a3b2;--line:#452637;
+  --plum:#2a0a1e;--plum2:#4a1030;--soft:#3a1a2c;--soft2:#3a2a18;--nav:rgba(33,16,27,.94);
+  --shadow:0 18px 50px rgba(0,0,0,.5)}
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{font-family:"Plus Jakarta Sans","Hind Siliguri",system-ui,sans-serif;background:var(--bg);color:var(--ink);
+  min-height:100dvh}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;min-height:36px}
+input,select,textarea{min-height:44px}
+:focus-visible{outline:3px solid var(--rose2);outline-offset:2px}
+.stage{min-height:100dvh;display:flex;align-items:center;justify-content:center;gap:48px;padding:0}
+.side{display:none;max-width:400px}
+@media(min-width:1020px){
+  .stage{padding:28px}
+  .side{display:block}
+  .shell{border-radius:36px;height:min(920px,calc(100dvh - 56px));box-shadow:var(--shadow);border:1px solid var(--line)}
+}
+.side h1{font-size:52px;line-height:1.04;margin:14px 0;letter-spacing:-.02em}
+.side h1 em{font-style:normal;color:var(--rose)}
+.side p{color:var(--muted);font-size:17px;line-height:1.6}
+.side ul{list-style:none;padding:0;margin:26px 0;display:grid;gap:14px}
+.side li{display:flex;gap:12px;align-items:center;font-weight:600}
+.side li span{width:38px;height:38px;border-radius:12px;background:var(--soft);display:grid;place-items:center;font-size:18px;flex:none}
+.badge18{display:inline-flex;align-items:center;gap:8px;background:var(--plum);color:#fff;font-weight:800;
+  padding:8px 14px;border-radius:999px;font-size:13px;letter-spacing:.04em}
+.badge18 b{background:var(--rose);border-radius:999px;padding:2px 8px}
+
+.shell{position:relative;width:100%;max-width:480px;height:100dvh;background:var(--app);
+  display:flex;flex-direction:column;overflow:hidden;margin:0 auto}
+.screen{flex:1;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+.screen::-webkit-scrollbar{display:none}
+.hidden{display:none!important}
+
+/* ---------- Auth / setup ---------- */
+.auth{padding:26px 22px 40px}
+.logoRow{display:flex;align-items:center;justify-content:space-between}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:21px;letter-spacing:-.01em}
+.logoMark{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;color:#fff;font-size:21px;
+  background:linear-gradient(135deg,var(--rose),#a4134c);box-shadow:0 8px 20px rgba(232,54,93,.35)}
+.langBtn{display:flex;background:var(--soft);border-radius:999px;padding:3px}
+.langBtn button{padding:6px 13px;border-radius:999px;font-weight:700;font-size:13px;color:var(--muted);min-height:32px}
+.langBtn button.on{background:var(--card);color:var(--rose);box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.heroArt{margin:22px 0 6px;border-radius:26px;padding:24px 20px;color:#fff;position:relative;overflow:hidden;
+  background:linear-gradient(135deg,#711844,#e8365d 62%,#ff8a5c)}
+.heroArt:before,.heroArt:after{content:"";position:absolute;border-radius:50%;background:rgba(255,255,255,.16)}
+.heroArt:before{width:170px;height:170px;right:-50px;top:-70px}
+.heroArt:after{width:110px;height:110px;left:-30px;bottom:-60px}
+.heroArt h2{margin:0 0 8px;font-size:29px;line-height:1.15;position:relative;z-index:1}
+.heroArt p{margin:0;opacity:.92;line-height:1.5;position:relative;z-index:1;font-size:15px}
+.heroFaces{display:flex;margin-top:18px;position:relative;z-index:1}
+.heroFaces i{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:800;
+  border:3px solid rgba(255,255,255,.85);margin-right:-10px;color:#fff}
+.tabs{display:flex;background:var(--soft);border-radius:16px;padding:4px;margin:20px 0 16px}
+.tabs button{flex:1;padding:11px;border-radius:12px;font-weight:700;color:var(--muted)}
+.tabs button.on{background:var(--card);color:var(--ink);box-shadow:0 3px 10px rgba(0,0,0,.1)}
+.field{margin-bottom:13px}
+.field label{display:block;font-weight:700;font-size:13px;margin-bottom:6px}
+.field input,.field select,.field textarea{width:100%;border:1.5px solid var(--line);background:var(--card);
+  border-radius:14px;padding:12px 14px;font-size:15px}
+.field textarea{min-height:84px;resize:vertical}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--rose);outline:none}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.check{display:flex;gap:11px;align-items:flex-start;background:var(--soft);border-radius:14px;padding:13px 14px;
+  font-size:14px;line-height:1.45;cursor:pointer;margin:4px 0 14px}
+.check input{width:22px;height:22px;flex:none;margin:0;accent-color:var(--rose)}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:15px;border-radius:16px;
+  font-weight:800;font-size:16px;background:linear-gradient(135deg,var(--rose),#c21847);color:#fff;
+  box-shadow:0 10px 24px rgba(232,54,93,.32)}
+.btn:active{transform:scale(.985)}
+.btn.ghost{background:var(--soft);color:var(--rose);box-shadow:none}
+.btn.small{width:auto;padding:9px 16px;font-size:14px;border-radius:12px}
+.btn.teal{background:linear-gradient(135deg,#0e9f8a,#0b7c6c);box-shadow:none}
+.btn.plain{background:var(--soft);color:var(--ink);box-shadow:none}
+.err{color:var(--rose);font-weight:700;font-size:14px;min-height:20px;margin:2px 0 8px}
+.demoNote{text-align:center;color:var(--muted);font-size:13px;margin-top:14px;line-height:1.5}
+.photoPick{display:flex;align-items:center;gap:14px;background:var(--card);border:1.5px dashed var(--rose2);
+  border-radius:16px;padding:14px;cursor:pointer}
+.photoPick img,.photoPick .ph{width:64px;height:64px;border-radius:50%;object-fit:cover;flex:none}
+.ph{display:grid;place-items:center;color:#fff;font-weight:800;font-size:24px;
+  background:linear-gradient(135deg,var(--rose2),#a4134c)}
+.photoPick b{display:block}
+.photoPick small{color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{padding:9px 14px;border-radius:999px;background:var(--soft);font-weight:600;font-size:14px;color:var(--muted)}
+.chip.on{background:var(--rose);color:#fff}
+
+/* ---------- App chrome ---------- */
+.topbar{display:flex;align-items:center;gap:10px;padding:14px 16px 10px;background:var(--nav);
+  backdrop-filter:blur(10px);border-bottom:1px solid var(--line);z-index:5}
+.topbar .logo{font-size:17px;white-space:nowrap}
+@media(max-width:400px){.topbar{padding:12px 12px 10px;gap:7px}.topbar .logo{font-size:15.5px}.langBtn button{padding:6px 9px}.iconBtn{width:37px;height:37px}.topActions{gap:6px}}
+.topbar .logoMark{width:36px;height:36px;border-radius:11px;font-size:18px}
+.topActions{margin-left:auto;display:flex;gap:8px;align-items:center}
+.iconBtn{width:40px;height:40px;border-radius:13px;background:var(--soft);display:grid;place-items:center;
+  font-size:18px;position:relative;flex:none}
+.iconBtn .dot{position:absolute;top:6px;right:7px;width:9px;height:9px;border-radius:50%;background:var(--rose);
+  border:2px solid var(--app)}
+.bottomNav{display:flex;background:var(--nav);backdrop-filter:blur(12px);border-top:1px solid var(--line);
+  padding:6px 8px calc(8px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+.bottomNav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 2px;
+  border-radius:14px;color:var(--muted);font-size:11px;font-weight:700;position:relative;min-height:52px}
+.bottomNav button .ic{font-size:21px;line-height:1}
+.bottomNav button.on{color:var(--rose);background:var(--soft)}
+.bottomNav .bdg{position:absolute;top:3px;right:calc(50% - 20px);background:var(--rose);color:#fff;font-size:10px;
+  min-width:18px;height:18px;border-radius:999px;display:grid;place-items:center;padding:0 5px;font-weight:800}
+.view{padding:16px 16px 28px}
+.view h2.sec{margin:4px 0 4px;font-size:23px;letter-spacing:-.01em}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px;line-height:1.5}
+
+/* stories */
+.stories{display:flex;gap:14px;overflow-x:auto;padding:4px 2px 14px;scrollbar-width:none}
+.stories::-webkit-scrollbar{display:none}
+.story{flex:none;text-align:center;width:66px}
+.story .ring{display:block;width:64px;height:64px;border-radius:50%;padding:3px;margin:0 auto 5px;
+  background:conic-gradient(from 210deg,var(--rose),var(--gold),var(--rose2),var(--rose))}
+.story .ring.seen{background:var(--line)}
+.story .ava{width:100%;height:100%;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;
+  font-size:22px;border:3px solid var(--app);overflow:hidden}
+.story .ava img{width:100%;height:100%;object-fit:cover}
+.story small{font-weight:600;font-size:12px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* composer + posts */
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:16px;margin-bottom:16px}
+.composerTop{display:flex;gap:11px;align-items:flex-start}
+.avaSm{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;
+  flex:none;overflow:hidden;font-size:17px}
+.avaSm img{width:100%;height:100%;object-fit:cover}
+.composer textarea{flex:1;border:0;background:var(--soft);border-radius:16px;padding:12px 14px;min-height:48px;
+  resize:none;font-size:15px}
+.composer textarea:focus{outline:2px solid var(--rose2)}
+.preview{position:relative;margin-top:12px}
+.preview img{width:100%;max-height:320px;object-fit:cover;border-radius:16px;display:block}
+.preview button{position:absolute;top:10px;right:10px;width:38px;height:38px;border-radius:50%;
+  background:rgba(20,5,12,.72);color:#fff;font-size:17px}
+.composerBtns{display:flex;gap:9px;margin-top:12px;align-items:center}
+.galleryBtn{display:inline-flex;align-items:center;gap:7px;background:var(--soft2);color:#9a5b00;font-weight:700;
+  padding:11px 15px;border-radius:13px;cursor:pointer;font-size:14px;min-height:44px}
+@media(prefers-color-scheme:dark){.galleryBtn{color:#ffc46b}}
+.composerBtns .btn{margin-left:auto;width:auto;padding:12px 24px}
+.postHead{display:flex;align-items:center;gap:11px}
+.postHead b{display:block;font-size:15px}
+.postHead small{color:var(--muted);font-size:12.5px}
+.official{background:var(--plum);color:#fff;font-size:10.5px;font-weight:800;padding:3px 8px;border-radius:999px;
+  letter-spacing:.05em;vertical-align:2px;margin-left:5px}
+.menuBtn{margin-left:auto;width:40px;height:40px;border-radius:12px;font-size:19px;color:var(--muted)}
+.postText{margin:12px 0;line-height:1.55;font-size:15px}
+.postImg{border-radius:17px;overflow:hidden;margin-bottom:6px}
+.postImg img{width:100%;max-height:420px;object-fit:cover;display:block}
+.art{height:250px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#fff;
+  text-align:center;padding:22px;position:relative;overflow:hidden}
+.art:before{content:"";position:absolute;width:230px;height:230px;border-radius:50%;
+  background:rgba(255,255,255,.15);top:-110px;right:-70px}
+.art .big{font-size:56px;font-weight:800;position:relative}
+.art .cap{font-weight:700;font-size:17px;position:relative;line-height:1.4}
+.postActions{display:flex;gap:8px;border-top:1px solid var(--line);padding-top:10px;margin-top:8px}
+.postActions button{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;font-weight:700;
+  color:var(--muted);border-radius:12px;padding:10px 4px;font-size:14px}
+.postActions button.liked{color:var(--rose)}
+.comments{margin-top:10px;display:grid;gap:9px}
+.comment{display:flex;gap:9px;font-size:14px;line-height:1.45}
+.comment .avaSm{width:32px;height:32px;font-size:13px}
+.comment div{background:var(--soft);border-radius:13px;padding:8px 12px}
+.comment b{margin-right:6px}
+.addComment{display:flex;gap:8px;margin-top:11px}
+.addComment input{flex:1;border:1.5px solid var(--line);background:var(--app);border-radius:999px;padding:10px 15px;min-height:44px}
+.addComment button{background:var(--rose);color:#fff;font-weight:800;border-radius:999px;padding:0 18px}
+
+/* discover */
+.deck{position:relative;height:520px;max-height:calc(100dvh - 330px);min-height:430px;margin-top:6px}
+.swipeCard{position:absolute;inset:0;border-radius:28px;overflow:hidden;color:#fff;touch-action:none;
+  box-shadow:var(--shadow);cursor:grab;user-select:none}
+.swipeCard:active{cursor:grabbing}
+.swipeCard .face{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.swipeCard .face .initial{font-size:150px;font-weight:800;opacity:.92;text-shadow:0 14px 40px rgba(0,0,0,.25)}
+.swipeCard .face:before{content:"";position:absolute;width:320px;height:320px;border-radius:50%;
+  background:rgba(255,255,255,.14);top:-130px;left:-90px}
+.swipeCard .face:after{content:"";position:absolute;width:200px;height:200px;border-radius:50%;
+  background:rgba(0,0,0,.12);bottom:60px;right:-80px}
+.swipeInfo{position:absolute;left:0;right:0;bottom:0;padding:64px 20px 20px;
+  background:linear-gradient(transparent,rgba(25,4,15,.86));z-index:2}
+.swipeInfo h3{margin:0;font-size:29px}
+.swipeInfo .meta{opacity:.92;font-weight:600;margin:3px 0 8px}
+.swipeInfo p{margin:0 0 11px;line-height:1.5;font-size:14.5px;opacity:.96}
+.tagRow{display:flex;flex-wrap:wrap;gap:7px}
+.tag{background:rgba(255,255,255,.22);backdrop-filter:blur(4px);padding:6px 12px;border-radius:999px;
+  font-size:12.5px;font-weight:700}
+.stamp{position:absolute;top:24px;font-size:25px;font-weight:800;letter-spacing:.08em;padding:5px 16px;
+  border:4px solid;border-radius:12px;opacity:0;z-index:3}
+.stamp.like{left:20px;color:#2ee6a8;border-color:#2ee6a8;transform:rotate(-13deg)}
+.stamp.nope{right:20px;color:#ff5c7a;border-color:#ff5c7a;transform:rotate(13deg)}
+.swipeBtns{display:flex;justify-content:center;gap:16px;margin-top:18px;align-items:center}
+.swipeBtns button{border-radius:50%;display:grid;place-items:center;background:var(--card);
+  box-shadow:0 10px 26px rgba(74,16,48,.18);border:1px solid var(--line)}
+.swipeBtns .pass{width:62px;height:62px;font-size:26px;color:#8a7280}
+.swipeBtns .like{width:76px;height:76px;font-size:34px;color:#fff;border:0;
+  background:linear-gradient(135deg,var(--rose),#c21847)}
+.swipeBtns .super{width:62px;height:62px;font-size:25px;color:var(--gold)}
+.swipeBtns button:active{transform:scale(.93)}
+.empty{text-align:center;padding:52px 22px;color:var(--muted)}
+.empty .big{font-size:54px;margin-bottom:10px}
+.empty h3{color:var(--ink);margin:0 0 7px}
+.empty p{line-height:1.55;margin:0 0 18px}
+
+/* matches / chat */
+.matchRow{display:flex;align-items:center;gap:13px;width:100%;text-align:left;background:var(--card);
+  border:1px solid var(--line);border-radius:19px;padding:13px 15px;margin-bottom:11px}
+.matchRow .avaSm{width:54px;height:54px;font-size:20px;position:relative}
+.online{position:absolute;bottom:1px;right:1px;width:13px;height:13px;border-radius:50%;background:#22c55e;
+  border:2.5px solid var(--card)}
+.matchRow b{display:block;font-size:16px}
+.matchRow small{color:var(--muted);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:230px}
+.matchRow .unread{margin-left:auto;background:var(--rose);color:#fff;min-width:23px;height:23px;border-radius:999px;
+  display:grid;place-items:center;font-size:12px;font-weight:800;padding:0 7px;flex:none}
+.chatWrap{position:absolute;inset:0;background:var(--app);z-index:20;display:flex;flex-direction:column}
+.chatHead{display:flex;align-items:center;gap:11px;padding:13px 14px;border-bottom:1px solid var(--line);
+  background:var(--nav)}
+.chatHead b{display:block}
+.chatHead small{color:var(--teal);font-weight:700}
+.backBtn{width:40px;height:40px;border-radius:12px;background:var(--soft);font-size:19px;flex:none}
+.chatBody{flex:1;overflow-y:auto;padding:18px 15px;display:flex;flex-direction:column;gap:9px}
+.bubble{max-width:78%;padding:11px 15px;border-radius:19px;line-height:1.45;font-size:15px;word-wrap:break-word}
+.bubble.me{align-self:flex-end;background:linear-gradient(135deg,var(--rose),#c21847);color:#fff;
+  border-bottom-right-radius:6px}
+.bubble.them{align-self:flex-start;background:var(--soft);border-bottom-left-radius:6px}
+.chatSys{align-self:center;background:var(--soft2);color:#9a5b00;font-size:12.5px;font-weight:700;
+  padding:7px 13px;border-radius:999px;text-align:center}
+@media(prefers-color-scheme:dark){.chatSys{color:#ffc46b}}
+.chatInput{display:flex;gap:9px;padding:11px 13px calc(11px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  border-top:1px solid var(--line);background:var(--nav)}
+.chatInput input{flex:1;border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:12px 17px}
+.chatInput button{width:50px;height:50px;border-radius:50%;background:var(--rose);color:#fff;font-size:20px;flex:none}
+
+/* notifications / profile / admin */
+.notif{display:flex;gap:13px;background:var(--card);border:1px solid var(--line);border-radius:18px;
+  padding:14px 15px;margin-bottom:11px;align-items:flex-start;width:100%;text-align:left}
+.notif .nic{width:44px;height:44px;border-radius:14px;background:var(--soft);display:grid;place-items:center;
+  font-size:20px;flex:none}
+.notif p{margin:0;line-height:1.5;font-size:14.5px}
+.notif small{color:var(--muted)}
+.notif.unreadN{border-color:var(--rose2);background:var(--soft)}
+.profileHero{border-radius:26px;overflow:hidden;color:#fff;margin-bottom:16px;position:relative;
+  background:linear-gradient(135deg,#711844,#e8365d 65%,#ff8a5c);padding:26px 20px 20px;text-align:center}
+.profileHero .avaBig{width:104px;height:104px;border-radius:50%;margin:0 auto 12px;display:grid;place-items:center;
+  font-size:42px;font-weight:800;background:rgba(255,255,255,.2);border:4px solid rgba(255,255,255,.7);overflow:hidden}
+.profileHero .avaBig img{width:100%;height:100%;object-fit:cover}
+.profileHero h3{margin:0;font-size:25px}
+.profileHero p{margin:5px 0 0;opacity:.93;line-height:1.5;font-size:14.5px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:11px;margin-bottom:16px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:15px 6px;text-align:center}
+.stat b{display:block;font-size:21px;color:var(--rose)}
+.stat small{color:var(--muted);font-weight:600;font-size:12px}
+.galleryGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.galleryGrid .g{aspect-ratio:1;border-radius:15px;overflow:hidden;display:grid;place-items:center;color:#fff;
+  font-weight:800;font-size:30px;position:relative}
+.galleryGrid img{width:100%;height:100%;object-fit:cover}
+.menuList{display:grid;gap:10px}
+.menuItem{display:flex;align-items:center;gap:13px;width:100%;text-align:left;background:var(--card);
+  border:1px solid var(--line);border-radius:17px;padding:15px;font-weight:700;font-size:15px}
+.menuItem span:first-child{width:40px;height:40px;border-radius:12px;background:var(--soft);display:grid;
+  place-items:center;font-size:19px;flex:none}
+.menuItem .chev{margin-left:auto;color:var(--muted)}
+.listRow{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);
+  border-radius:17px;padding:12px 14px;margin-bottom:10px}
+.listRow .grow{flex:1;min-width:0}
+.listRow b{display:block;font-size:14.5px}
+.listRow small{color:var(--muted);font-size:12.5px;line-height:1.45;display:block}
+.pill{font-size:11px;font-weight:800;padding:4px 9px;border-radius:999px;letter-spacing:.03em;flex:none}
+.pill.ok{background:#dcf7ec;color:#067a5e}.pill.wait{background:#fff0d6;color:#9a5b00}
+.pill.ban{background:#ffe0e7;color:#c21847}.pill.rep{background:#ffe0e7;color:#c21847}
+.rowBtns{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}
+.mini{padding:8px 13px;border-radius:10px;font-weight:700;font-size:13px;background:var(--soft);min-height:38px}
+.mini.go{background:#dcf7ec;color:#067a5e}.mini.danger{background:#ffe0e7;color:#c21847}
+.mini.dark{background:var(--plum);color:#fff}
+
+/* overlays */
+.overlay{position:absolute;inset:0;background:rgba(28,5,17,.66);backdrop-filter:blur(5px);z-index:40;
+  display:flex;align-items:center;justify-content:center;padding:22px}
+.sheet{background:var(--app);border-radius:27px;padding:26px 22px;width:100%;max-width:400px;text-align:center;
+  max-height:92%;overflow-y:auto;box-shadow:var(--shadow)}
+.sheet h3{margin:8px 0 7px;font-size:25px}
+.sheet p{color:var(--muted);line-height:1.55;margin:0 0 18px}
+.matchFaces{display:flex;justify-content:center;margin:6px 0 4px}
+.matchFaces i{width:88px;height:88px;border-radius:50%;display:grid;place-items:center;color:#fff;font-style:normal;
+  font-weight:800;font-size:34px;border:4px solid var(--app);overflow:hidden}
+.matchFaces i+i{margin-left:-18px}
+.matchFaces img{width:100%;height:100%;object-fit:cover}
+.sheet .stack{display:grid;gap:10px}
+.reasonBtn{display:flex;width:100%;text-align:left;gap:11px;align-items:center;background:var(--soft);
+  border-radius:14px;padding:14px;font-weight:700;margin-bottom:9px}
+.storyView{width:100%;max-width:400px;border-radius:26px;overflow:hidden;color:#fff;position:relative;height:min(640px,88%)}
+.storyView .sface{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:26px;text-align:center}
+.storyView .sface .initial{font-size:110px;font-weight:800}
+.storyBar{position:absolute;top:14px;left:16px;right:16px;height:4px;border-radius:99px;background:rgba(255,255,255,.35);z-index:2}
+.storyBar i{display:block;height:100%;width:0;background:#fff;border-radius:99px;transition:width .1s linear}
+.storyMeta{position:absolute;top:30px;left:18px;z-index:2;font-weight:800;text-shadow:0 2px 10px rgba(0,0,0,.4)}
+.storyClose{position:absolute;top:24px;right:14px;z-index:2;width:40px;height:40px;border-radius:50%;
+  background:rgba(0,0,0,.35);color:#fff;font-size:18px}
+.toast{position:absolute;left:50%;bottom:96px;transform:translate(-50%,20px);background:var(--plum);color:#fff;
+  font-weight:700;padding:13px 20px;border-radius:999px;z-index:60;opacity:0;pointer-events:none;
+  transition:.28s;max-width:88%;text-align:center;font-size:14px;box-shadow:var(--shadow)}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage">
+  <aside class="side">
+    <span class="badge18"><b>18+</b> ADULTS ONLY</span>
+    <h1>Meet someone<br><em>worth your</em><br>hello.</h1>
+    <p>BondhuMatch brings dating and social together — post from your gallery, discover profiles, match, and chat. Safe, simple, and made for Bangladesh.</p>
+    <ul>
+      <li><span>💘</span> Swipe, match, then message</li>
+      <li><span>🖼️</span> Post photos from your own gallery</li>
+      <li><span>🛡️</span> Report, block &amp; admin moderation</li>
+      <li><span>🌐</span> English / বাংলা — one tap</li>
+    </ul>
+  </aside>
+
+  <div class="shell" id="shell">
+
+    <!-- ============ AUTH ============ -->
+    <div class="screen" id="authScreen">
+      <div class="auth">
+        <div class="logoRow">
+          <div class="logo"><span class="logoMark">💘</span>BondhuMatch</div>
+          <div class="langBtn" role="group" aria-label="Language">
+            <button id="langEn" class="on" onclick="setLang('en')">EN</button>
+            <button id="langBn" onclick="setLang('bn')">বাংলা</button>
+          </div>
+        </div>
+        <div class="heroArt">
+          <h2 data-i18n="heroT">Meet, match & chat</h2>
+          <p data-i18n="heroP">Post, discover, match and chat — only for adults (18+), with report &amp; block safety built in.</p>
+          <div class="heroFaces" id="heroFaces"></div>
+        </div>
+
+        <div class="tabs">
+          <button id="tabLogin" class="on" onclick="authTab('login')" data-i18n="login">Log in</button>
+          <button id="tabRegister" onclick="authTab('register')" data-i18n="register">Create account</button>
+        </div>
+
+        <div id="registerFields" class="hidden">
+          <div class="field"><label data-i18n="yourName">Your name</label>
+            <input id="regName" type="text" placeholder="e.g. Nafiz" autocomplete="name"></div>
+        </div>
+        <div class="field"><label data-i18n="phoneEmail">Email</label>
+          <input id="authId" type="text" placeholder="you@example.com" autocomplete="username"></div>
+        <div class="field"><label data-i18n="password">Password</label>
+          <input id="authPass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
+
+        <label class="check"><input type="checkbox" id="ageCheck">
+          <span data-i18n="ageCheck">I confirm I am 18 years or older and I agree to be respectful. Fake profiles and harassment are banned.</span></label>
+        <div class="err" id="authErr"></div>
+        <button class="btn" onclick="submitAuth()" id="authBtn" data-i18n="login">Log in</button>
+        <div style="height:10px"></div>
+        <button class="btn ghost" onclick="quickDemo()" data-i18n="quickDemo">▶ Try demo (offline)</button>
+        <p class="demoNote" data-i18n="demoNote">Live version — create an account with email or Google. Demo mode runs offline on this device only.</p>
+      </div>
+    </div>
+
+    <!-- ============ PROFILE SETUP ============ -->
+    <div class="screen hidden" id="setupScreen">
+      <div class="auth">
+        <div class="logoRow">
+          <div class="logo"><span class="logoMark">💘</span>BondhuMatch</div>
+          <span class="badge18"><b>18+</b></span>
+        </div>
+        <h2 style="font-size:26px;margin:24px 0 6px" data-i18n="setupT">Create your profile</h2>
+        <p class="sub" data-i18n="setupP">This is how people will see you. Add a photo from your gallery, or keep your initial.</p>
+
+        <label class="photoPick" for="profilePhoto">
+          <span id="profilePhotoWrap"><span class="ph" id="profilePh">?</span></span>
+          <span><b data-i18n="addPhoto">Add profile photo</b>
+          <small data-i18n="addPhotoS">Tap to choose from your gallery</small></span>
+        </label>
+        <input type="file" id="profilePhoto" accept="image/*" class="hidden">
+        <div style="height:16px"></div>
+
+        <div class="field"><label data-i18n="yourName">Your name</label>
+          <input id="pName" type="text" placeholder="e.g. Nafiz"></div>
+        <div class="row2">
+          <div class="field"><label data-i18n="age">Age (18+)</label>
+            <input id="pAge" type="number" min="1" max="99" placeholder="24"></div>
+          <div class="field"><label data-i18n="city">City</label>
+            <select id="pCity">
+              <option>Dhaka</option><option>Chattogram</option><option>Sylhet</option><option>Khulna</option>
+              <option>Rajshahi</option><option>Barishal</option><option>Rangpur</option><option>Cumilla</option>
+              <option>Munshiganj</option><option>Narayanganj</option><option>Other</option>
+            </select></div>
+        </div>
+        <div class="field"><label data-i18n="bio">Bio</label>
+          <textarea id="pBio" placeholder="A little about you…"></textarea></div>
+        <div class="field"><label data-i18n="interests">Interests</label>
+          <div class="chips" id="interestChips"></div></div>
+        <div class="err" id="setupErr"></div>
+        <button class="btn" onclick="finishSetup()" data-i18n="startBtn">Start matching 💘</button>
+      </div>
+    </div>
+
+    <!-- ============ APP ============ -->
+    <div id="appWrap" class="hidden" style="display:flex;flex-direction:column;flex:1;min-height:0">
+      <header class="topbar">
+        <div class="logo"><span class="logoMark">💘</span>BondhuMatch</div>
+        <div class="topActions">
+          <div class="langBtn" role="group" aria-label="Language">
+            <button id="langEn2" class="on" onclick="setLang('en')">EN</button>
+            <button id="langBn2" onclick="setLang('bn')">বাং</button>
+          </div>
+          <button class="iconBtn" onclick="go('alerts')" aria-label="Notifications">🔔<span class="dot" id="bellDot"></span></button>
+        </div>
+      </header>
+
+      <div class="screen" id="appScreen">
+        <!-- FEED -->
+        <section class="view" id="view-feed">
+          <div class="stories" id="stories"></div>
+          <div class="card composer">
+            <div class="composerTop">
+              <span class="avaSm" id="composerAva" style="background:linear-gradient(135deg,#ff6b8a,#a4134c)">N</span>
+              <textarea id="postCaption" rows="1" placeholder="Share something…"></textarea>
+            </div>
+            <div class="preview hidden" id="postPreview">
+              <img id="postPreviewImg" alt="Selected photo preview">
+              <button onclick="clearPostPhoto()" aria-label="Remove photo">✕</button>
+            </div>
+            <div class="composerBtns">
+              <label class="galleryBtn" for="postPhoto">🖼️ <span data-i18n="gallery">Gallery</span></label>
+              <input type="file" id="postPhoto" accept="image/*" class="hidden">
+              <button class="btn" onclick="publishPost()" data-i18n="post">Post</button>
+            </div>
+          </div>
+          <div id="feedList"></div>
+        </section>
+
+        <!-- DISCOVER -->
+        <section class="view hidden" id="view-discover">
+          <h2 class="sec" data-i18n="discoverT">Discover</h2>
+          <p class="sub" data-i18n="discoverP">Swipe or tap. If you both like each other, it's a match — then you can message.</p>
+          <div class="deck" id="deck"></div>
+          <div class="swipeBtns" id="swipeBtns">
+            <button class="pass" onclick="swipe('pass')" aria-label="Pass">✕</button>
+            <button class="super" onclick="swipe('super')" aria-label="Super like">⭐</button>
+            <button class="like" onclick="swipe('like')" aria-label="Like">♥</button>
+          </div>
+        </section>
+
+        <!-- MATCHES -->
+        <section class="view hidden" id="view-matches">
+          <h2 class="sec" data-i18n="matchesT">Matches &amp; messages</h2>
+          <p class="sub" data-i18n="matchesP">Only people you matched with can message you.</p>
+          <div id="matchList"></div>
+        </section>
+
+        <!-- ALERTS -->
+        <section class="view hidden" id="view-alerts">
+          <h2 class="sec" data-i18n="alertsT">Notifications</h2>
+          <p class="sub" data-i18n="alertsP">Matches, likes, comments and safety updates.</p>
+          <div id="notifList"></div>
+          <button class="btn ghost" onclick="markAllRead()" data-i18n="markRead">Mark all as read</button>
+        </section>
+
+        <!-- PROFILE -->
+        <section class="view hidden" id="view-profile">
+          <div class="profileHero">
+            <div class="avaBig" id="myAvaBig">N</div>
+            <h3 id="myNameAge">—</h3>
+            <p id="myCityBio">—</p>
+            <div class="tagRow" id="myTags" style="justify-content:center;margin-top:13px"></div>
+          </div>
+          <div class="stats">
+            <div class="stat"><b id="stPosts">0</b><small data-i18n="posts">Posts</small></div>
+            <div class="stat"><b id="stMatches">0</b><small data-i18n="matches">Matches</small></div>
+            <div class="stat"><b id="stLikes">0</b><small data-i18n="likes">Likes</small></div>
+          </div>
+          <h3 style="margin:4px 0 12px" data-i18n="myGallery">My gallery</h3>
+          <div class="galleryGrid" id="myGallery" style="margin-bottom:20px"></div>
+          <div class="menuList">
+            <button class="menuItem" onclick="editProfile()"><span>✏️</span><span data-i18n="editProfile">Edit profile</span><span class="chev">›</span></button>
+            <button class="menuItem" onclick="safetyTips()"><span>🔒</span><span data-i18n="safety">Safety tips</span><span class="chev">›</span></button>
+            <button class="menuItem" onclick="logout()"><span>🚪</span><span data-i18n="logout">Log out</span><span class="chev">›</span></button>
+          </div>
+        </section>
+
+      </div>
+
+      <nav class="bottomNav" id="bottomNav">
+        <button data-nav="feed" class="on" onclick="go('feed')"><span class="ic">🏠</span><span data-i18n="navFeed">Feed</span></button>
+        <button data-nav="discover" onclick="go('discover')"><span class="ic">💘</span><span data-i18n="navDiscover">Discover</span></button>
+        <button data-nav="matches" onclick="go('matches')"><span class="ic">💬</span><span data-i18n="navChats">Chats</span><span class="bdg hidden" id="chatBadge">0</span></button>
+        <button data-nav="alerts" onclick="go('alerts')"><span class="ic">🔔</span><span data-i18n="navAlerts">Alerts</span><span class="bdg hidden" id="alertBadge">0</span></button>
+        <button data-nav="profile" onclick="go('profile')"><span class="ic">👤</span><span data-i18n="navProfile">Profile</span></button>
+      </nav>
+    </div>
+
+    <!-- chat overlay -->
+    <div class="chatWrap hidden" id="chatWrap">
+      <div class="chatHead">
+        <button class="backBtn" onclick="closeChat()" aria-label="Back">‹</button>
+        <span class="avaSm" id="chatAva">?</span>
+        <div style="flex:1;min-width:0"><b id="chatName">—</b><small id="chatStatus">● Online</small></div>
+        <button class="iconBtn" onclick="openReport(currentChat,'chat')" aria-label="Report or block">⚠️</button>
+      </div>
+      <div class="chatBody" id="chatBody"></div>
+      <div class="chatInput">
+        <input id="chatText" type="text" placeholder="Write a message…" autocomplete="off">
+        <button onclick="sendChat()" aria-label="Send">➤</button>
+      </div>
+    </div>
+
+    <div id="overlayHost"></div>
+    <div class="toast" id="toast"></div>
+  </div>
+</div>
+
+<script>
+/* ================= i18n ================= */
+var I18N = {
+en:{heroT:"Meet, match & chat",heroP:"Post, discover, match and chat — only for adults (18+), with report & block safety built in.",
+login:"Log in",register:"Create account",yourName:"Your name",phoneEmail:"Email",password:"Password",
+ageCheck:"I confirm I am 18 years or older and I agree to be respectful. Fake profiles and harassment are banned.",
+quickDemo:"▶ Try the demo instantly",demoNote:"Live version — create an account with email or Google. Demo mode runs offline on this device only.",
+setupT:"Create your profile",setupP:"This is how people will see you. Add a photo from your gallery, or keep your initial.",
+addPhoto:"Add profile photo",addPhotoS:"Tap to choose from your gallery",age:"Age (18+)",city:"City",bio:"Bio",
+interests:"Interests",startBtn:"Start matching 💘",gallery:"Gallery",post:"Post",
+discoverT:"Discover",discoverP:"Swipe or tap. If you both like each other, it's a match — then you can message.",
+matchesT:"Matches & messages",matchesP:"Only people you matched with can message you.",
+alertsT:"Notifications",alertsP:"Matches, likes, comments and safety updates.",markRead:"Mark all as read",
+posts:"Posts",matches:"Matches",likes:"Likes",myGallery:"My gallery",editProfile:"Edit profile",
+adminPanel:"Admin panel (demo)",safety:"Safety tips",logout:"Log out",
+adminP:"Post as admin, approve users & posts, handle reports, ban rule-breakers.",
+users:"Users",pending:"Pending",reports:"Reports",adminPost:"📣 Admin post",
+navFeed:"Feed",navDiscover:"Discover",navChats:"Chats",navAlerts:"Alerts",navProfile:"Profile",
+sharePh:"Share something…",msgPh:"Write a message…",commentPh:"Write a comment…"},
+bn:{heroT:"মিট, ম্যাচ ও চ্যাট — ডেমো",heroP:"পোস্ট, ডিসকভার, ম্যাচ আর চ্যাট — শুধু প্রাপ্তবয়স্কদের (১৮+) জন্য, রিপোর্ট ও ব্লক সেফটি সহ।",
+login:"লগ ইন",register:"অ্যাকাউন্ট খুলুন",yourName:"আপনার নাম",phoneEmail:"ফোন বা ইমেইল",password:"পাসওয়ার্ড",
+ageCheck:"আমি নিশ্চিত করছি আমার বয়স ১৮ বা তার বেশি এবং আমি সম্মানজনক আচরণ করব। ভুয়া প্রোফাইল ও হয়রানি নিষিদ্ধ।",
+quickDemo:"▶ সাথে সাথে ডেমো দেখুন",demoNote:"ডেমো সংস্করণ — নমুনা প্রোফাইল, সবকিছু এই ডিভাইসেই চলে। আসল অ্যাকাউন্ট তৈরি হয় না।",
+setupT:"আপনার প্রোফাইল তৈরি করুন",setupP:"মানুষ আপনাকে এভাবেই দেখবে। গ্যালারি থেকে ছবি দিন, অথবা নামের প্রথম অক্ষর রাখুন।",
+addPhoto:"প্রোফাইল ছবি দিন",addPhotoS:"গ্যালারি থেকে বেছে নিতে ট্যাপ করুন",age:"বয়স (১৮+)",city:"শহর",bio:"বায়ো",
+interests:"আগ্রহ",startBtn:"ম্যাচিং শুরু করুন 💘",gallery:"গ্যালারি",post:"পোস্ট",
+discoverT:"ডিসকভার",discoverP:"সোয়াইপ বা ট্যাপ করুন। দুজনেই লাইক করলে ম্যাচ — তারপর মেসেজ করা যাবে।",
+matchesT:"ম্যাচ ও মেসেজ",matchesP:"শুধু ম্যাচ হওয়া মানুষই আপনাকে মেসেজ করতে পারবে।",
+alertsT:"নোটিফিকেশন",alertsP:"ম্যাচ, লাইক, কমেন্ট আর সেফটি আপডেট।",markRead:"সব পড়া হয়েছে",
+posts:"পোস্ট",matches:"ম্যাচ",likes:"লাইক",myGallery:"আমার গ্যালারি",editProfile:"প্রোফাইল এডিট",
+adminPanel:"অ্যাডমিন প্যানেল (ডেমো)",safety:"সেফটি টিপস",logout:"লগ আউট",
+adminP:"অ্যাডমিন হিসেবে পোস্ট করুন, ইউজার ও পোস্ট অনুমোদন করুন, রিপোর্ট দেখুন, নিয়ম ভাঙলে ব্যান করুন।",
+users:"ইউজার",pending:"অপেক্ষমাণ",reports:"রিপোর্ট",adminPost:"📣 অ্যাডমিন পোস্ট",
+navFeed:"ফিড",navDiscover:"ডিসকভার",navChats:"চ্যাট",navAlerts:"অ্যালার্ট",navProfile:"প্রোফাইল",
+sharePh:"কিছু শেয়ার করুন…",msgPh:"মেসেজ লিখুন…",commentPh:"কমেন্ট লিখুন…"}
+};
+var lang = "en";
+function t(k){ return (I18N[lang] && I18N[lang][k]) || I18N.en[k] || k; }
+function setLang(l){
+  lang = l;
+  document.documentElement.lang = l === "bn" ? "bn" : "en";
+  var els = document.querySelectorAll("[data-i18n]");
+  for (var i=0;i<els.length;i++) els[i].textContent = t(els[i].getAttribute("data-i18n"));
+  ["langEn","langEn2"].forEach(function(id){var e=document.getElementById(id); if(e) e.classList.toggle("on", l==="en");});
+  ["langBn","langBn2"].forEach(function(id){var e=document.getElementById(id); if(e) e.classList.toggle("on", l==="bn");});
+  document.getElementById("postCaption").placeholder = t("sharePh");
+  document.getElementById("chatText").placeholder = t("msgPh");
+  renderAll();
+}
+
+/* ================= data (demo samples) ================= */
+var GRADS = [
+ "linear-gradient(135deg,#ff6b8a,#a4134c)","linear-gradient(135deg,#7c5cff,#3b2bb5)",
+ "linear-gradient(135deg,#ff9a5c,#e8365d)","linear-gradient(135deg,#12b5a5,#0b6e8c)",
+ "linear-gradient(135deg,#f5a623,#e85d04)","linear-gradient(135deg,#e8365d,#711844)",
+ "linear-gradient(135deg,#4cc9f0,#4361ee)","linear-gradient(135deg,#80ed99,#1b8a5a)"];
+var people = [
+ {id:"ayesha",name:"Ayesha",age:24,city:"Dhaka",km:3,grad:0,likesYou:true,online:true,status:"approved",
+  bio:"Teacher by day, chai-and-poetry person by evening. Looking for good conversation first.",
+  tags:["Poetry","Chai","Travel","Music"]},
+ {id:"tanvir",name:"Tanvir",age:27,city:"Chattogram",km:8,grad:1,likesYou:false,online:true,status:"approved",
+  bio:"Photographer. I chase sunsets at Patenga and good biryani everywhere.",
+  tags:["Photography","Food","Football"]},
+ {id:"priya",name:"Priya",age:23,city:"Sylhet",km:5,grad:2,likesYou:true,online:false,status:"approved",
+  bio:"Nurse, plant lover, terrible at Ludo but always up for a game.",
+  tags:["Plants","Movies","Ludo","Tea"]},
+ {id:"arif",name:"Arif",age:26,city:"Khulna",km:12,grad:3,likesYou:false,online:true,status:"approved",
+  bio:"Software developer. Weekend cyclist, weekday overthinker.",
+  tags:["Tech","Cycling","Books"]},
+ {id:"nusrat",name:"Nusrat",age:25,city:"Rajshahi",km:6,grad:4,likesYou:true,online:true,status:"approved",
+  bio:"Boutique owner. Love old Bangla songs and long rickshaw rides.",
+  tags:["Fashion","Music","Cooking"]},
+ {id:"sakib",name:"Sakib",age:28,city:"Dhaka",km:2,grad:5,likesYou:false,online:false,status:"approved",
+  bio:"Banker who'd rather be on a boat in Tanguar Haor.",
+  tags:["Travel","Cricket","Fishing"]},
+ {id:"farhana",name:"Farhana",age:22,city:"Barishal",km:9,grad:6,likesYou:true,online:true,status:"approved",
+  bio:"Final-year student. Sketchbook always in my bag.",
+  tags:["Art","Books","Coffee"]},
+ {id:"rafi",name:"Rafi",age:29,city:"Cumilla",km:15,grad:7,likesYou:false,online:true,status:"approved",
+  bio:"Restaurant manager. I will judge a place by its fuchka.",
+  tags:["Food","Movies","Gym"]},
+ {id:"mehedi",name:"Mehedi",age:21,city:"Dhaka",km:4,grad:1,likesYou:false,online:false,status:"pending",
+  bio:"New here, waiting for approval.",tags:["Games"]},
+ {id:"badguy",name:"Rasel99",age:26,city:"Dhaka",km:7,grad:5,likesYou:false,online:false,status:"banned",
+  bio:"Banned for spam messages.",tags:["—"]}
+];
+function person(id){ for(var i=0;i<people.length;i++) if(people[i].id===id) return people[i]; return null; }
+
+var me = {name:"",age:0,city:"Dhaka",bio:"",photo:null,tags:["Music","Travel"],likes:128};
+var posts = [
+ {id:1,author:"admin",text:"Welcome to BondhuMatch 💘 Post from your gallery, discover profiles, and remember: be kind, be real, 18+ only. Report anything that feels wrong — our team checks every report.",
+  art:"💘",artCap:"BondhuMatch is live — say hello!",grad:5,likes:342,liked:false,time:"2h",status:"approved",
+  comments:[{by:"priya",text:"Finally a friendly place like this! 🌸"},{by:"tanvir",text:"Salam everyone from Chattogram 👋"}]},
+ {id:2,author:"priya",text:"Evening tea in Sylhet hits different ☕ Who else is a cha-person?",
+  art:"☕",artCap:"Sylhet evenings",grad:2,likes:96,liked:false,time:"4h",status:"approved",
+  comments:[{by:"ayesha",text:"Cha person here! 🙋‍♀️"}]},
+ {id:3,author:"tanvir",text:"Caught this mood at Patenga today. Photography is my love language 📸",
+  art:"🌅",artCap:"Patenga sunset",grad:1,likes:158,liked:false,time:"7h",status:"approved",
+  comments:[{by:"sakib",text:"Bro, frame this one!"}]},
+ {id:4,author:"nusrat",text:"New collection day at the boutique ✨",art:"👗",artCap:"Boutique day",
+  grad:4,likes:0,liked:false,time:"10m",status:"pending",comments:[]}
+];
+var nextPostId = 5;
+var deckIds = people.filter(function(p){return p.status==="approved";}).map(function(p){return p.id;});
+var deckIdx = 0, blocked = {}, matches = {}, currentChat = null, adminTabName = "post";
+var seenStories = {};
+var notifs = [
+ {icon:"💘",text:"<b>3 people</b> liked your profile today. Keep your photos fresh!",time:"1h ago",read:false},
+ {icon:"👀",text:"<b>Ayesha</b> viewed your profile.",time:"3h ago",read:false},
+ {icon:"📣",text:"<b>BondhuMatch</b> posted: safety tips for first chats.",time:"Yesterday",read:true}
+];
+var reports = [
+ {id:1,against:"rasel99",by:"priya",reason:"Spam / scam messages",status:"open",time:"2h ago"}
+];
+var nextReportId = 2;
+var replies = ["Hi! Thanks for matching 😊","Haha, that's a nice opener!","Tell me something about your day?",
+ "I liked your profile too 💬","Cha or coffee — pick one ☕","What do you do in your city?"];
+var replyIdx = 0;
+
+/* ================= helpers ================= */
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s||"").replace(/[&<>"']/g,function(c){
+  return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+function initial(name){ return (name||"?").trim().charAt(0).toUpperCase() || "?"; }
+function avaHTML(p, cls){
+  if(p && p.photo) return '<span class="'+cls+'"><img src="'+p.photo+'" alt=""></span>';
+  var g = p ? GRADS[p.grad % GRADS.length] : GRADS[0];
+  return '<span class="'+cls+'" style="background:'+g+'">'+initial(p?p.name:"?")+'</span>';
+}
+var toastTimer = null;
+function toast(msg){
+  var el = $("toast"); el.textContent = msg; el.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(function(){ el.classList.remove("show"); }, 2600);
+}
+function notify(icon, text){
+  notifs.unshift({icon:icon, text:text, time: lang==="bn" ? "এখনই" : "Just now", read:false});
+  renderBadges();
+}
+function readFileAsDataURL(input, cb){
+  var f = input.files && input.files[0]; if(!f) return;
+  if(!/^image\//.test(f.type)){ toast(lang==="bn"?"শুধু ছবি দেওয়া যাবে":"Please choose an image file"); return; }
+  var r = new FileReader();
+  r.onload = function(){ cb(r.result); };
+  r.readAsDataURL(f);
+}
+
+/* ================= auth & setup ================= */
+var authMode = "login";
+function authTab(mode){
+  authMode = mode;
+  $("tabLogin").classList.toggle("on", mode==="login");
+  $("tabRegister").classList.toggle("on", mode==="register");
+  $("registerFields").classList.toggle("hidden", mode!=="register");
+  $("authBtn").textContent = t(mode==="login" ? "login" : "register");
+  $("authErr").textContent = "";
+}
+function submitAuth(){
+  if(!$("ageCheck").checked){
+    $("authErr").textContent = lang==="bn" ? "⚠️ আগে নিশ্চিত করুন আপনার বয়স ১৮+" : "⚠️ Please confirm you are 18 or older first.";
+    return;
+  }
+  if(authMode==="register" && !$("regName").value.trim()){
+    $("authErr").textContent = lang==="bn" ? "আপনার নাম লিখুন" : "Please write your name."; return;
+  }
+  if(!$("authId").value.trim() || $("authPass").value.length < 4){
+    $("authErr").textContent = lang==="bn" ? "ফোন/ইমেইল ও কমপক্ষে ৪ অক্ষরের পাসওয়ার্ড দিন" : "Enter phone/email and a password (4+ characters)."; return;
+  }
+  if(authMode==="register") $("pName").value = $("regName").value.trim();
+  showSetup();
+}
+function quickDemo(){
+  $("ageCheck").checked = true;
+  $("pName").value = "Nafiz"; $("pAge").value = 26;
+  $("pBio").value = "Shop owner from Sreenagar. Friendly, honest, here for good conversation.";
+  showSetup();
+  toast(lang==="bn" ? "ডেমো প্রোফাইল তৈরি — চেক করে শুরু করুন" : "Demo profile filled — check it and start");
+}
+function showSetup(){
+  $("authScreen").classList.add("hidden");
+  $("appWrap").classList.add("hidden");
+  $("setupScreen").classList.remove("hidden");
+  updateProfilePh();
+}
+var INTERESTS = ["Music","Travel","Food","Movies","Books","Cricket","Photography","Chai","Tech","Art","Football","Cooking"];
+function renderInterests(){
+  $("interestChips").innerHTML = INTERESTS.map(function(x){
+    return '<button type="button" class="chip'+(me.tags.indexOf(x)>-1?" on":"")+'" onclick="toggleTag(this,\''+x+'\')">'+x+"</button>";
+  }).join("");
+}
+function toggleTag(btn, x){
+  var i = me.tags.indexOf(x);
+  if(i>-1){ me.tags.splice(i,1); btn.classList.remove("on"); }
+  else { me.tags.push(x); btn.classList.add("on"); }
+}
+function updateProfilePh(){
+  var ph = $("profilePh");
+  if(ph) ph.textContent = initial($("pName").value || "?");
+}
+$("pName").addEventListener("input", updateProfilePh);
+$("profilePhoto").addEventListener("change", function(){
+  readFileAsDataURL(this, function(url){
+    me.photo = url;
+    $("profilePhotoWrap").innerHTML = '<img src="'+url+'" alt="Your profile photo">';
+    toast(lang==="bn" ? "ছবি যোগ হয়েছে ✓" : "Photo added ✓");
+  });
+});
+function finishSetup(){
+  var name = $("pName").value.trim(), age = parseInt($("pAge").value, 10);
+  if(!name){ $("setupErr").textContent = lang==="bn"?"নাম লিখুন":"Please write your name."; return; }
+  if(!age || age < 18){
+    $("setupErr").textContent = lang==="bn"
+      ? "⛔ দুঃখিত, BondhuMatch শুধু ১৮+ দের জন্য।"
+      : "⛔ Sorry, BondhuMatch is strictly 18+. You cannot continue.";
+    return;
+  }
+  me.name = name; me.age = age; me.city = $("pCity").value;
+  me.bio = $("pBio").value.trim() || (lang==="bn" ? "হ্যালো! ভালো কথোপকথনের জন্য এখানে।" : "Hello! Here for good conversation.");
+  $("setupErr").textContent = "";
+  $("setupScreen").classList.add("hidden");
+  $("authScreen").classList.add("hidden");
+  $("appWrap").classList.remove("hidden");
+  go("feed"); renderAll();
+  toast((lang==="bn" ? "স্বাগতম, " : "Welcome, ") + me.name + " 💘");
+}
+function editProfile(){
+  $("pName").value = me.name; $("pAge").value = me.age; $("pCity").value = me.city; $("pBio").value = me.bio;
+  showSetup();
+}
+function logout(){
+  closeChat();
+  $("appWrap").classList.add("hidden");
+  $("setupScreen").classList.add("hidden");
+  $("authScreen").classList.remove("hidden");
+  toast(lang==="bn" ? "লগ আউট হয়েছে" : "Logged out. See you soon!");
+}
+function safetyTips(){
+  openSheet('<div style="font-size:46px">🔒</div><h3>'+t("safety")+'</h3><p style="text-align:left">'
+    + (lang==="bn"
+      ? "• প্রথমে অ্যাপের ভিতরেই চ্যাট করুন<br>• টাকা বা OTP কাউকে দেবেন না<br>• দেখা করলে জনসমাগমের জায়গায়, বন্ধুকে জানিয়ে<br>• খারাপ আচরণে রিপোর্ট + ব্লক করুন"
+      : "• Chat inside the app first<br>• Never send money or OTP codes<br>• Meet in a public place and tell a friend<br>• Report + block any bad behaviour")
+    + '</p><div class="stack"><button class="btn" onclick="closeSheet()">OK</button></div>');
+}
+
+/* ================= navigation ================= */
+var currentView = "feed";
+function go(view){
+  currentView = view;
+  ["feed","discover","matches","alerts","profile"].forEach(function(v){
+    $("view-"+v).classList.toggle("hidden", v!==view);
+  });
+  var navs = document.querySelectorAll("#bottomNav button");
+  for(var i=0;i<navs.length;i++) navs[i].classList.toggle("on", navs[i].getAttribute("data-nav")===view);
+  $("appScreen").scrollTop = 0;
+  renderAll();
+}
+function renderAll(){
+  renderStories(); renderFeed(); renderDeck(); renderMatches(); renderNotifs();
+  renderProfile(); renderBadges();
+}
+function renderBadges(){
+  var unreadN = notifs.filter(function(n){return !n.read;}).length;
+  var unreadC = 0;
+  Object.keys(matches).forEach(function(k){ unreadC += matches[k].unread || 0; });
+  $("bellDot").style.display = unreadN ? "block" : "none";
+  var ab = $("alertBadge"); ab.textContent = unreadN; ab.classList.toggle("hidden", !unreadN);
+  var cb = $("chatBadge"); cb.textContent = unreadC; cb.classList.toggle("hidden", !unreadC);
+}
+
+/* ================= stories ================= */
+function renderStories(){
+  var html = '<button class="story" onclick="toast(\''+(lang==="bn"?"আপনার স্টোরি — ডেমোতে বন্ধ":"Your story — add one in the full version")+'\')">'
+    + '<span class="ring seen"><span class="ava" style="background:'+GRADS[0]+'">'
+    + (me.photo ? '<img src="'+me.photo+'" alt="">' : initial(me.name||"Y")) + '</span></span>'
+    + '<small>'+(lang==="bn"?"আপনার স্টোরি":"Your story")+'</small></button>';
+  people.filter(function(p){return p.status==="approved" && !blocked[p.id];}).slice(0,7).forEach(function(p){
+    html += '<button class="story" onclick="openStory(\''+p.id+'\')">'
+      + '<span class="ring'+(seenStories[p.id]?" seen":"")+'"><span class="ava" style="background:'+GRADS[p.grad]+'">'+initial(p.name)+'</span></span>'
+      + '<small>'+esc(p.name)+'</small></button>';
+  });
+  $("stories").innerHTML = html;
+}
+var storyTimer = null;
+function openStory(id){
+  var p = person(id); if(!p) return;
+  seenStories[id] = true;
+  $("overlayHost").innerHTML =
+    '<div class="overlay" onclick="if(event.target===this)closeSheet()">'
+    + '<div class="storyView" style="background:'+GRADS[p.grad]+'">'
+    + '<div class="storyBar"><i id="storyBarFill"></i></div>'
+    + '<div class="storyMeta">'+esc(p.name)+' · '+esc(p.city)+'</div>'
+    + '<button class="storyClose" onclick="closeSheet()" aria-label="Close">✕</button>'
+    + '<div class="sface"><div class="initial">'+initial(p.name)+'</div>'
+    + '<div style="font-weight:700;font-size:18px;line-height:1.45">'+esc(p.bio)+'</div>'
+    + '<div class="tagRow" style="justify-content:center">'+p.tags.map(function(x){return '<span class="tag">'+esc(x)+'</span>';}).join("")+'</div>'
+    + '</div></div></div>';
+  var w = 0;
+  clearInterval(storyTimer);
+  storyTimer = setInterval(function(){
+    w += 2.5; var bar = $("storyBarFill");
+    if(!bar){ clearInterval(storyTimer); return; }
+    bar.style.width = w + "%";
+    if(w >= 100){ clearInterval(storyTimer); closeSheet(); renderStories(); }
+  }, 100);
+}
+
+/* ================= feed & posts ================= */
+var postPhotoData = null;
+$("postPhoto").addEventListener("change", function(){
+  readFileAsDataURL(this, function(url){
+    postPhotoData = url;
+    $("postPreviewImg").src = url;
+    $("postPreview").classList.remove("hidden");
+    toast(lang==="bn" ? "গ্যালারির ছবি যোগ হয়েছে ✓" : "Gallery photo added ✓");
+  });
+});
+function clearPostPhoto(){
+  postPhotoData = null; $("postPhoto").value = "";
+  $("postPreview").classList.add("hidden");
+}
+function publishPost(){
+  var caption = $("postCaption").value.trim();
+  if(!caption && !postPhotoData){
+    toast(lang==="bn" ? "কিছু লিখুন বা গ্যালারি থেকে ছবি দিন" : "Write something or add a gallery photo first");
+    return;
+  }
+  posts.unshift({id:nextPostId++, author:"me", text:caption, img:postPhotoData, likes:0, liked:false,
+    time: lang==="bn"?"এখনই":"now", status:"approved", comments:[]});
+  $("postCaption").value = ""; clearPostPhoto();
+  renderFeed(); renderProfile();
+  toast(lang==="bn" ? "পোস্ট হয়েছে 🎉" : "Posted to your feed 🎉");
+}
+function authorOf(post){
+  if(post.author==="admin") return {name:"BondhuMatch", grad:5, official:true};
+  if(post.author==="me") return {name:me.name, photo:me.photo, grad:0};
+  return person(post.author) || {name:"User", grad:0};
+}
+function renderFeed(){
+  var list = posts.filter(function(p){
+    return p.status==="approved" && !blocked[p.author];
+  });
+  if(!list.length){
+    $("feedList").innerHTML = '<div class="empty"><div class="big">🌸</div><h3>'
+      + (lang==="bn"?"ফিড খালি":"Feed is quiet") + '</h3><p>'
+      + (lang==="bn"?"প্রথম পোস্টটা আপনিই করুন!":"Be the first to post something!") + '</p></div>';
+    return;
+  }
+  $("feedList").innerHTML = list.map(function(p){
+    var a = authorOf(p);
+    var media = "";
+    if(p.img) media = '<div class="postImg"><img src="'+p.img+'" alt="Post photo"></div>';
+    else if(p.art) media = '<div class="postImg"><div class="art" style="background:'+GRADS[p.grad||0]+'">'
+      + '<div class="big">'+p.art+'</div><div class="cap">'+esc(p.artCap||"")+'</div></div></div>';
+    var comments = p.comments.map(function(c){
+      var ca = c.by==="me" ? {name:me.name,photo:me.photo,grad:0} : (person(c.by)||{name:"User",grad:0});
+      return '<div class="comment">'+avaHTML(ca,"avaSm")+'<div><b>'+esc(ca.name)+'</b>'+esc(c.text)+'</div></div>';
+    }).join("");
+    return '<article class="card">'
+      + '<div class="postHead">'+avaHTML(a,"avaSm")
+      + '<div><b>'+esc(a.name)+(a.official?'<span class="official">ADMIN</span>':"")+'</b>'
+      + '<small>'+esc(p.time)+(a.city?" · "+esc(a.city):"")+'</small></div>'
+      + (p.author!=="me" && p.author!=="admin"
+          ? '<button class="menuBtn" onclick="openReport(\''+p.author+'\',\'post\')" aria-label="Report or block">•••</button>' : "")
+      + '</div>'
+      + (p.text ? '<p class="postText">'+esc(p.text)+'</p>' : "")
+      + media
+      + '<div class="postActions">'
+      + '<button class="'+(p.liked?"liked":"")+'" onclick="likePost('+p.id+')">'+(p.liked?"♥":"♡")+" "+p.likes+"</button>"
+      + '<button onclick="toggleComments('+p.id+')">💬 '+p.comments.length+"</button>"
+      + '<button onclick="sharePost()">↗ '+(lang==="bn"?"শেয়ার":"Share")+"</button>"
+      + '</div>'
+      + '<div class="comments hidden" id="comments-'+p.id+'">'+comments
+      + '<div class="addComment"><input id="commentInput-'+p.id+'" placeholder="'+t("commentPh")+'" '
+      + 'onkeydown="if(event.key===\'Enter\')addComment('+p.id+')">'
+      + '<button onclick="addComment('+p.id+')">'+(lang==="bn"?"পাঠান":"Send")+"</button></div></div>"
+      + '</article>';
+  }).join("");
+}
+function likePost(id){
+  var p = posts.filter(function(x){return x.id===id;})[0]; if(!p) return;
+  p.liked = !p.liked; p.likes += p.liked ? 1 : -1;
+  renderFeed();
+}
+function toggleComments(id){
+  var el = $("comments-"+id); if(!el) return;
+  el.classList.toggle("hidden");
+  if(!el.classList.contains("hidden")){ var inp = $("commentInput-"+id); if(inp) inp.focus(); }
+}
+function addComment(id){
+  var inp = $("commentInput-"+id); if(!inp || !inp.value.trim()) return;
+  var p = posts.filter(function(x){return x.id===id;})[0]; if(!p) return;
+  p.comments.push({by:"me", text:inp.value.trim()});
+  renderFeed();
+  var box = $("comments-"+id); if(box) box.classList.remove("hidden");
+}
+function sharePost(){ toast(lang==="bn" ? "লিংক কপি হয়েছে (ডেমো)" : "Post link copied (demo)"); }
+
+/* ================= discover / swipe ================= */
+function currentCard(){
+  while(deckIdx < deckIds.length){
+    var p = person(deckIds[deckIdx]);
+    if(p && p.status==="approved" && !blocked[p.id] && !matches[p.id]) return p;
+    deckIdx++;
+  }
+  return null;
+}
+function renderDeck(){
+  var deck = $("deck"); if(!deck) return;
+  var p = currentCard();
+  if(!p){
+    deck.innerHTML = '<div class="empty card" style="height:100%;display:flex;flex-direction:column;justify-content:center">'
+      + '<div class="big">🌙</div><h3>'+(lang==="bn"?"আজকের মতো শেষ!":"That's everyone for now!")+'</h3><p>'
+      + (lang==="bn"?"নতুন মানুষ প্রতিদিন যোগ হয়। ম্যাচদের মেসেজ করুন।":"New people join every day. Message your matches meanwhile.")
+      + '</p><div><button class="btn small" onclick="resetDeck()">'+(lang==="bn"?"আবার দেখুন":"See people again")+'</button></div></div>';
+    $("swipeBtns").style.display = "none";
+    return;
+  }
+  $("swipeBtns").style.display = "flex";
+  var next = person(deckIds[deckIdx+1]);
+  var behind = next ? '<div class="swipeCard" style="transform:scale(.95) translateY(14px);opacity:.65;background:'+GRADS[next.grad]+'">'
+    + '<div class="face"><span class="initial">'+initial(next.name)+'</span></div></div>' : "";
+  deck.innerHTML = behind
+    + '<div class="swipeCard" id="topCard" style="background:'+GRADS[p.grad]+'">'
+    + '<div class="stamp like" id="stampLike">LIKE</div><div class="stamp nope" id="stampNope">NOPE</div>'
+    + '<div class="face"><span class="initial">'+initial(p.name)+'</span></div>'
+    + '<div class="swipeInfo"><h3>'+esc(p.name)+", "+p.age+(p.online?' <span style="color:#2ee6a8;font-size:16px">●</span>':"")+'</h3>'
+    + '<div class="meta">📍 '+esc(p.city)+" · "+p.km+" km</div>"
+    + '<p>'+esc(p.bio)+'</p>'
+    + '<div class="tagRow">'+p.tags.map(function(x){return '<span class="tag">'+esc(x)+'</span>';}).join("")+'</div>'
+    + '</div></div>';
+  attachDrag($("topCard"));
+}
+function resetDeck(){ deckIdx = 0; renderDeck(); }
+function attachDrag(card){
+  if(!card) return;
+  var startX = 0, dx = 0, dragging = false;
+  card.addEventListener("pointerdown", function(e){
+    dragging = true; startX = e.clientX; dx = 0;
+    card.setPointerCapture(e.pointerId);
+    card.style.transition = "none";
+  });
+  card.addEventListener("pointermove", function(e){
+    if(!dragging) return;
+    dx = e.clientX - startX;
+    card.style.transform = "translateX("+dx+"px) rotate("+(dx/16)+"deg)";
+    $("stampLike").style.opacity = dx > 24 ? Math.min(1, dx/90) : 0;
+    $("stampNope").style.opacity = dx < -24 ? Math.min(1, -dx/90) : 0;
+  });
+  function end(){
+    if(!dragging) return; dragging = false;
+    if(dx > 95) flyOut(card, 1, "like");
+    else if(dx < -95) flyOut(card, -1, "pass");
+    else { card.style.transition = "transform .25s"; card.style.transform = "";
+      $("stampLike").style.opacity = 0; $("stampNope").style.opacity = 0; }
+  }
+  card.addEventListener("pointerup", end);
+  card.addEventListener("pointercancel", end);
+}
+function flyOut(card, dir, action){
+  card.style.transition = "transform .32s ease, opacity .32s";
+  card.style.transform = "translateX("+(dir*520)+"px) rotate("+(dir*22)+"deg)";
+  card.style.opacity = "0";
+  setTimeout(function(){ resolveSwipe(action); }, 300);
+}
+function swipe(action){
+  var card = $("topCard"); if(!card) return;
+  if(action==="pass") flyOut(card, -1, "pass");
+  else flyOut(card, 1, action);
+}
+function resolveSwipe(action){
+  var p = currentCard(); if(!p){ renderDeck(); return; }
+  deckIdx++;
+  if(action==="like" || action==="super"){
+    if(p.likesYou || action==="super"){
+      makeMatch(p, action==="super");
+    } else {
+      toast((lang==="bn" ? "লাইক পাঠানো হয়েছে " : "You liked ") + p.name + " ♥");
+      notify("♥", "<b>"+esc(p.name)+"</b> "+(lang==="bn"?"কে লাইক পাঠানো হয়েছে। সে লাইক করলেই ম্যাচ!":"got your like. If they like you back, it's a match!"));
+    }
+  }
+  renderDeck(); renderBadges();
+}
+function makeMatch(p, isSuper){
+  if(!matches[p.id]){
+    matches[p.id] = {unread:1, msgs:[
+      {from:"sys", text:(lang==="bn" ? "আপনারা ম্যাচ করেছেন! সম্মান দিয়ে কথা শুরু করুন 💘" : "You matched! Start kindly and be respectful 💘")},
+      {from:"them", text:"Hi "+(me.name||"")+"! "+(isSuper ? "Wow, a super like ⭐ " : "")+"Nice to meet you 😊"}
+    ]};
+  }
+  notify("💘", (lang==="bn" ? "<b>"+esc(p.name)+"</b> এর সাথে ম্যাচ হয়েছে!" : "You matched with <b>"+esc(p.name)+"</b>!"));
+  openSheet(
+    '<div style="font-size:15px;font-weight:800;letter-spacing:.14em;color:var(--rose)">'
+    + (lang==="bn" ? "ম্যাচ হয়েছে!" : "IT'S A MATCH!") + '</div>'
+    + '<div class="matchFaces"><i style="background:'+GRADS[0]+'">'
+    + (me.photo ? '<img src="'+me.photo+'" alt="">' : initial(me.name)) + '</i>'
+    + '<i style="background:'+GRADS[p.grad]+'">'+initial(p.name)+'</i></div>'
+    + '<h3>'+esc(me.name)+" 💘 "+esc(p.name)+'</h3>'
+    + '<p>'+(lang==="bn" ? "দুজনেই একে অপরকে লাইক করেছেন। এখন মেসেজ করা যাবে।"
+                          : "You liked each other. Now you can message safely inside the app.")+'</p>'
+    + '<div class="stack">'
+    + '<button class="btn" onclick="closeSheet();openChat(\''+p.id+'\')">💬 '+(lang==="bn"?"মেসেজ পাঠান":"Send a message")+'</button>'
+    + '<button class="btn ghost" onclick="closeSheet()">'+(lang==="bn"?"আরো দেখুন":"Keep discovering")+'</button>'
+    + '</div>');
+  renderMatches(); renderProfile(); renderBadges();
+}
+
+/* ================= matches & chat ================= */
+function renderMatches(){
+  var ids = Object.keys(matches).filter(function(id){ return !blocked[id]; });
+  if(!ids.length){
+    $("matchList").innerHTML = '<div class="empty"><div class="big">💬</div><h3>'
+      + (lang==="bn"?"এখনো ম্যাচ নেই":"No matches yet")+'</h3><p>'
+      + (lang==="bn"?"ডিসকভারে গিয়ে কাউকে লাইক করুন — দুজন লাইক করলেই চ্যাট খুলবে।"
+                   :"Head to Discover and like someone — chat opens when you both like each other.")
+      + '</p><button class="btn small" onclick="go(\'discover\')">💘 '+t("navDiscover")+'</button></div>';
+    return;
+  }
+  $("matchList").innerHTML = ids.map(function(id){
+    var p = person(id), m = matches[id];
+    var last = m.msgs[m.msgs.length-1];
+    var preview = last.from==="me" ? (lang==="bn"?"আপনি: ":"You: ")+last.text : last.text;
+    return '<button class="matchRow" onclick="openChat(\''+id+'\')">'
+      + '<span style="position:relative;display:inline-block">'+avaHTML(p,"avaSm")
+      + (p.online ? '<span class="online"></span>' : "") + '</span>'
+      + '<span style="flex:1;min-width:0"><b>'+esc(p.name)+", "+p.age+'</b><small>'+esc(preview)+'</small></span>'
+      + (m.unread ? '<span class="unread">'+m.unread+'</span>' : "")
+      + '</button>';
+  }).join("");
+}
+function openChat(id){
+  var p = person(id); if(!p || !matches[id]) return;
+  currentChat = id;
+  matches[id].unread = 0;
+  $("chatAva").outerHTML = avaHTML(p, "avaSm").replace('class="avaSm"', 'class="avaSm" id="chatAva"');
+  $("chatName").textContent = p.name + ", " + p.age + " · " + p.city;
+  $("chatStatus").textContent = p.online ? "● Online" : (lang==="bn" ? "অফলাইন" : "Offline");
+  $("chatStatus").style.color = p.online ? "var(--teal)" : "var(--muted)";
+  $("chatWrap").classList.remove("hidden");
+  renderChat(); renderMatches(); renderBadges();
+  setTimeout(function(){ $("chatText").focus(); }, 60);
+}
+function closeChat(){
+  $("chatWrap").classList.add("hidden");
+  currentChat = null;
+}
+function renderChat(){
+  if(!currentChat) return;
+  var m = matches[currentChat];
+  $("chatBody").innerHTML = m.msgs.map(function(msg){
+    if(msg.from==="sys") return '<div class="chatSys">'+esc(msg.text)+'</div>';
+    return '<div class="bubble '+msg.from+'">'+esc(msg.text)+'</div>';
+  }).join("");
+  var body = $("chatBody"); body.scrollTop = body.scrollHeight;
+}
+function sendChat(){
+  var inp = $("chatText"), text = inp.value.trim();
+  if(!text || !currentChat) return;
+  var id = currentChat;
+  matches[id].msgs.push({from:"me", text:text});
+  inp.value = ""; renderChat(); renderMatches();
+  setTimeout(function(){
+    if(blocked[id]) return;
+    matches[id].msgs.push({from:"them", text:replies[replyIdx++ % replies.length]});
+    if(currentChat === id) renderChat();
+    else { matches[id].unread++; renderBadges(); }
+    renderMatches();
+  }, 1100);
+}
+$("chatText").addEventListener("keydown", function(e){ if(e.key==="Enter") sendChat(); });
+
+/* ================= notifications ================= */
+function renderNotifs(){
+  $("notifList").innerHTML = notifs.length ? notifs.map(function(n, i){
+    return '<button class="notif'+(n.read?"":" unreadN")+'" onclick="readNotif('+i+')">'
+      + '<span class="nic">'+n.icon+'</span><span><p>'+n.text+'</p><small>'+esc(n.time)+'</small></span></button>';
+  }).join("") : '<div class="empty"><div class="big">🔕</div><h3>'
+    + (lang==="bn"?"কিছু নেই":"All quiet")+'</h3></div>';
+}
+function readNotif(i){ notifs[i].read = true; renderNotifs(); renderBadges(); }
+function markAllRead(){
+  notifs.forEach(function(n){ n.read = true; });
+  renderNotifs(); renderBadges();
+  toast(lang==="bn" ? "সব পড়া হয়েছে ✓" : "All marked as read ✓");
+}
+
+/* ================= profile ================= */
+function renderProfile(){
+  if(!me.name) return;
+  $("myAvaBig").innerHTML = me.photo ? '<img src="'+me.photo+'" alt="Your photo">' : initial(me.name);
+  $("myNameAge").textContent = me.name + ", " + me.age;
+  $("myCityBio").textContent = "📍 " + me.city + " — " + me.bio;
+  $("myTags").innerHTML = me.tags.map(function(x){ return '<span class="tag">'+esc(x)+'</span>'; }).join("");
+  var myPosts = posts.filter(function(p){ return p.author==="me" && p.status==="approved"; });
+  $("stPosts").textContent = myPosts.length;
+  $("stMatches").textContent = Object.keys(matches).length;
+  $("stLikes").textContent = me.likes;
+  var ca = $("composerAva");
+  if(me.photo) ca.innerHTML = '<img src="'+me.photo+'" alt="">';
+  else ca.textContent = initial(me.name);
+  var tiles = "";
+  if(me.photo) tiles += '<div class="g"><img src="'+me.photo+'" alt="Profile photo"></div>';
+  myPosts.forEach(function(p){
+    if(p.img) tiles += '<div class="g"><img src="'+p.img+'" alt="My post photo"></div>';
+  });
+  var fillers = [["🌸",2],["☕",4],["🌅",6]];
+  var fi = 0;
+  while((tiles.match(/class="g"/g)||[]).length < 6 && fi < fillers.length){
+    tiles += '<div class="g" style="background:'+GRADS[fillers[fi][1]]+'">'+fillers[fi][0]+'</div>'; fi++;
+  }
+  tiles += '<label class="g" for="postPhoto" style="background:var(--soft);color:var(--rose);cursor:pointer" '
+    + 'onclick="go(\'feed\')" title="Add from gallery">＋</label>';
+  $("myGallery").innerHTML = tiles;
+}
+
+/* ================= report / block ================= */
+function openReport(id, where){
+  if(!id) return;
+  var p = person(id); if(!p) return;
+  var reasons = lang==="bn"
+    ? ["ভুয়া প্রোফাইল","খারাপ আচরণ / হয়রানি","স্প্যাম / প্রতারণা","অশালীন ছবি","অন্য কারণ"]
+    : ["Fake profile","Harassment / bad behaviour","Spam / scam","Inappropriate photo","Other"];
+  openSheet('<div style="font-size:44px">🛡️</div><h3>'
+    + (lang==="bn" ? esc(p.name)+" কে রিপোর্ট করুন" : "Report "+esc(p.name)) + '</h3><p>'
+    + (lang==="bn" ? "কারণ বেছে নিন। অ্যাডমিন রিপোর্টটি দেখবে।" : "Choose a reason. An admin will review this report.")
+    + '</p>'
+    + reasons.map(function(r){
+        return '<button class="reasonBtn" onclick="submitReport(\''+id+'\',\''+r.replace(/'/g,"")+'\')">⚠️ '+r+'</button>';
+      }).join("")
+    + '<div class="stack" style="margin-top:14px">'
+    + '<button class="btn" style="background:var(--plum)" onclick="blockUser(\''+id+'\')">🚫 '
+    + (lang==="bn" ? esc(p.name)+" কে ব্লক করুন" : "Block "+esc(p.name)) + '</button>'
+    + '<button class="btn ghost" onclick="closeSheet()">'+(lang==="bn"?"বাতিল":"Cancel")+'</button></div>');
+}
+function submitReport(id, reason){
+  reports.unshift({id:nextReportId++, against:id, by:"me", reason:reason, status:"open",
+    time: lang==="bn" ? "এখনই" : "Just now"});
+  closeSheet(); renderAdmin();
+  toast(lang==="bn" ? "রিপোর্ট পাঠানো হয়েছে ✓ অ্যাডমিন দেখবে" : "Report sent ✓ An admin will review it");
+}
+function blockUser(id){
+  blocked[id] = true;
+  delete matches[id];
+  closeSheet(); closeChat();
+  renderAll();
+  toast(lang==="bn" ? "ব্লক করা হয়েছে 🚫 সে আর আপনাকে দেখতে পাবে না" : "Blocked 🚫 They can no longer see or message you");
+}
+
+/* Admin is a separate page (admin.html) — no admin view in the main app. */
+var adminPhotoData = null;
+function adminTab(){}
+function renderAdmin(){}
+function clearAdminPhoto(){}
+function publishAdminPost(){}
+function setUserStatus(){}
+function deleteUser(){}
+function approvePost(){}
+function deletePost(){}
+function resolveReport(){}
+
+/* ================= sheets ================= */
+function openSheet(html){
+  $("overlayHost").innerHTML =
+    '<div class="overlay" onclick="if(event.target===this)closeSheet()"><div class="sheet">'+html+'</div></div>';
+}
+function closeSheet(){
+  clearInterval(storyTimer);
+  $("overlayHost").innerHTML = "";
+  renderStories();
+}
+
+/* ================= init ================= */
+$("heroFaces").innerHTML = people.slice(0,5).map(function(p){
+  return '<i style="background:'+GRADS[p.grad]+'">'+initial(p.name)+'</i>';
+}).join("") + '<i style="background:rgba(255,255,255,.28)">+</i>';
+renderInterests();
+authTab("login");
+</script>
+<style>
+/* ===== v2 enhancements ===== */
+.carousel{position:relative;border-radius:20px;overflow:hidden;background:#2b1220}
+.carTrack{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;scroll-behavior:smooth}
+.carTrack::-webkit-scrollbar{display:none}
+.carSlide{flex:0 0 100%;scroll-snap-align:start;aspect-ratio:4/5;max-height:520px;display:grid;place-items:center;color:#fff;position:relative}
+.carSlide img{width:100%;height:100%;object-fit:cover;display:block}
+.carSlide .big{font-size:84px}.carSlide .cap{position:absolute;bottom:44px;left:0;right:0;text-align:center;font-weight:800;text-shadow:0 2px 12px rgba(0,0,0,.45);padding:0 16px}
+.carCount{position:absolute;top:12px;right:12px;background:rgba(0,0,0,.55);color:#fff;font-weight:800;font-size:12px;padding:5px 10px;border-radius:999px;z-index:3}
+.carDots{position:absolute;bottom:14px;left:0;right:0;display:flex;gap:6px;justify-content:center;z-index:3}
+.carDots i{width:7px;height:7px;border-radius:99px;background:rgba(255,255,255,.55);transition:.25s}
+.carDots i.on{width:22px;background:#fff}
+.carArrow{position:absolute;top:50%;transform:translateY(-50%);width:38px;height:38px;border-radius:50%;background:rgba(0,0,0,.4);color:#fff;font-size:22px;z-index:3;display:grid;place-items:center}
+.multiPrev{display:flex;gap:10px;overflow-x:auto;padding:12px 2px 4px;scrollbar-width:none}
+.multiPrev::-webkit-scrollbar{display:none}
+.mpItem{flex:0 0 92px;position:relative}
+.mpItem img{width:92px;height:112px;object-fit:cover;border-radius:16px;display:block}
+.mpItem .n{position:absolute;top:6px;left:6px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;font-weight:800;border-radius:99px;padding:2px 8px}
+.mpItem .x{position:absolute;top:4px;right:4px;width:26px;height:26px;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;font-size:13px}
+.mpItem .mv{display:flex;gap:4px;margin-top:5px}.mpItem .mv button{flex:1;background:var(--soft);border-radius:9px;font-weight:800;min-height:28px}
+.hubGrid{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin:14px 0}
+.hubCard{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;text-align:left;box-shadow:0 8px 24px rgba(74,16,48,.07)}
+.hubCard .ic{font-size:27px}.hubCard b{display:block;margin:7px 0 3px}.hubCard small{color:var(--muted);line-height:1.4;display:block}
+.bannerCard{border-radius:22px;padding:18px;color:#fff;margin:14px 0;background:linear-gradient(135deg,#711844,#e8365d 65%,#ff8a5c);position:relative;overflow:hidden}
+.bannerCard h3{margin:0 0 6px}.bannerCard p{margin:0 0 12px;opacity:.94;line-height:1.5;font-size:14px}
+.bannerCard .btn{background:#fff;color:#c21847;box-shadow:none;width:auto;padding:10px 18px}
+.tierRow{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:13px 14px;margin-bottom:9px}
+.tierRow.locked{opacity:.62}.tierRow .grow{flex:1}.tierRow small{color:var(--muted);display:block;line-height:1.4}
+.pill2{font-size:11px;font-weight:800;padding:5px 10px;border-radius:99px;background:var(--soft);color:var(--rose);white-space:nowrap}
+.pill2.ok{background:#e2f7f1;color:#0b7c6c}
+.progress{height:10px;background:var(--soft);border-radius:99px;overflow:hidden;margin:10px 0}
+.progress i{display:block;height:100%;background:linear-gradient(90deg,var(--rose),var(--gold));border-radius:99px;transition:.4s}
+.chipRow{display:flex;gap:8px;overflow-x:auto;padding:4px 0 12px;scrollbar-width:none}.chipRow::-webkit-scrollbar{display:none}
+.chipRow .chip{white-space:nowrap}
+.verified{color:#1d9bf0;font-weight:900}
+.coinBar{display:flex;gap:10px;margin:14px 0}.coinBar .stat{flex:1}
+.giftRow{display:flex;gap:8px;padding:8px 14px;background:var(--nav);border-top:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.giftRow button{background:var(--soft);border-radius:99px;padding:7px 13px;font-weight:700;white-space:nowrap;min-height:34px}
+.noticeBar{margin:14px 0 0;background:linear-gradient(135deg,#fff3e2,#fdeef3);border:1px solid var(--line);color:var(--ink);border-radius:18px;padding:14px 16px;line-height:1.5;font-size:14px}
+@media(prefers-color-scheme:dark){.noticeBar{background:var(--soft)}}
+.profileSlider{margin:0 0 16px}.profileSlider .carSlide{aspect-ratio:1/1}
+</style>
+<script>
+/* ================= v2: multi-photo + advanced ================= */
+var BM={coins:120,refers:0,verified:false,premium:false,level:3,xp:64,dailyClaimed:false,contestVotes:{},notice:"",cloud:{name:"",preset:""}};
+var TIERS=[{n:1,ic:"🖼️",en:"Profile frame + extra likes",bn:"প্রোফাইল ফ্রেম + বাড়তি লাইক",hi:"Profile frame + extra likes"},
+{n:3,ic:"👀",en:"See who liked you",bn:"কে লাইক করলো দেখুন",hi:"Kisne like kiya dekho"},
+{n:5,ic:"👑",en:"Premium 7 days + unlimited messages",bn:"প্রিমিয়াম ৭ দিন + আনলিমিটেড মেসেজ",hi:"Premium 7 din + unlimited message"},
+{n:10,ic:"✅",en:"Verified badge + clear blurred photos",bn:"ভেরিফাইড ব্যাজ + ব্লার ছবি ক্লিয়ার",hi:"Verified badge + blur photo clear"},
+{n:20,ic:"🏆",en:"VIP badge + top profile",bn:"VIP ব্যাজ + টপ প্রোফাইল",hi:"VIP badge + top profile"}];
+function L(en,bn,hi){return lang==="bn"?bn:(lang==="hi"?(hi||en):en);}
+/* Hindi */
+I18N.hi=Object.assign({},I18N.en,{heroT:"Milo, match karo, chat karo — demo",login:"Login",register:"Account banao",yourName:"Aapka naam",phoneEmail:"Phone ya email",password:"Password",quickDemo:"▶ Demo abhi dekho",setupT:"Apni profile banao",age:"Umar (18+)",city:"Sheher",bio:"Bio",interests:"Pasand",startBtn:"Matching shuru karo 💘",gallery:"Gallery",post:"Post",discoverT:"Discover",matchesT:"Match aur message",alertsT:"Notification",posts:"Post",matches:"Match",likes:"Like",myGallery:"Meri gallery",editProfile:"Profile edit",adminPanel:"Admin panel (demo)",safety:"Safety tips",logout:"Logout",users:"User",pending:"Pending",reports:"Report",navFeed:"Feed",navDiscover:"Discover",navChats:"Chat",navAlerts:"Alert",navProfile:"Profile",sharePh:"Kuch share karo…",msgPh:"Message likho…",commentPh:"Comment likho…"});
+var _setLang=setLang;
+setLang=function(l){ if(l==="hi"){lang="hi";document.documentElement.lang="hi";
+ document.querySelectorAll("[data-i18n]").forEach(function(e){e.textContent=t(e.getAttribute("data-i18n"));});
+ document.getElementById("postCaption").placeholder=t("sharePh");document.getElementById("chatText").placeholder=t("msgPh");
+ ["langEn","langEn2","langBn","langBn2","langHi","langHi2"].forEach(function(id){var e=document.getElementById(id);if(e)e.classList.toggle("on",id.toLowerCase().indexOf("hi")>-1);});
+ renderAll(); } else { _setLang(l); ["langHi","langHi2"].forEach(function(id){var e=document.getElementById(id);if(e)e.classList.remove("on");}); }
+ renderHub(); };
+/* HI buttons */
+[["langBn","langHi"],["langBn2","langHi2"]].forEach(function(pair){var b=document.getElementById(pair[0]);if(b&&!document.getElementById(pair[1])){var n=document.createElement("button");n.id=pair[1];n.textContent="हिं";n.onclick=function(){setLang("hi")};b.parentNode.appendChild(n);}});
+/* sample multi-photo post (5 slides) */
+posts.splice(1,0,{id:90,author:"ayesha",text:L("My week in 5 photos 📸 Swipe to see all →","আমার সপ্তাহ ৫ ছবিতে 📸 সোয়াইপ করে সব দেখুন →","Mera hafta 5 photo mein 📸 Swipe karke sab dekho →"),
+ slides:[{art:"☕",cap:"Morning cha",grad:0},{art:"🌸",cap:"Campus flowers",grad:2},{art:"📚",cap:"Poetry hour",grad:1},{art:"🌇",cap:"Evening walk",grad:3},{art:"🎶",cap:"Music night",grad:5}],
+ likes:214,liked:false,time:"1h",status:"approved",comments:[{by:"priya",text:"Slide 3 is my favourite! 💖"}]});
+/* ---------- carousel ---------- */
+function carouselHTML(slides,id){
+ var inner=slides.map(function(s){return '<div class="carSlide" style="background:'+(s.img?"#111":GRADS[s.grad||0])+'">'
+  +(s.img?'<img src="'+s.img+'" alt="Post photo">':'<div class="big">'+(s.art||"🖼️")+'</div>')
+  +(s.cap?'<div class="cap">'+esc(s.cap)+'</div>':'')+'</div>';}).join("");
+ var dots=slides.map(function(_,i){return '<i class="'+(i===0?"on":"")+'"></i>';}).join("");
+ return '<div class="carousel" id="car-'+id+'"><span class="carCount" id="carCount-'+id+'">1/'+slides.length+'</span>'
+  +'<div class="carTrack" onscroll="carScroll(this,\''+id+'\')">'+inner+'</div>'
+  +(slides.length>1?'<button class="carArrow" style="left:10px" onclick="carMove(\''+id+'\',-1)" aria-label="Previous photo">‹</button>'
+  +'<button class="carArrow" style="right:10px" onclick="carMove(\''+id+'\',1)" aria-label="Next photo">›</button>'
+  +'<div class="carDots" id="carDots-'+id+'">'+dots+'</div>':"")+'</div>';
+}
+function carScroll(track,id){var i=Math.round(track.scrollLeft/track.clientWidth);
+ var c=document.getElementById("carCount-"+id);if(c)c.textContent=(i+1)+"/"+track.children.length;
+ var d=document.getElementById("carDots-"+id);if(d)[].forEach.call(d.children,function(x,j){x.classList.toggle("on",j===i);});}
+function carMove(id,dir){var car=document.getElementById("car-"+id);if(!car)return;var tr=car.querySelector(".carTrack");
+ tr.scrollBy({left:dir*tr.clientWidth,behavior:"smooth"});}
+/* ---------- multi-photo composer ---------- */
+var postPhotos=[];
+var pp=document.getElementById("postPhoto"); pp.setAttribute("multiple","");
+var prev=document.getElementById("postPreview"); prev.outerHTML='<div id="multiPrevWrap" class="hidden"><div class="multiPrev" id="multiPrev"></div>'
+ +'<small style="color:var(--muted)" id="multiHint"></small></div>';
+pp.addEventListener("change",function(){
+ var files=[].slice.call(this.files||[]).filter(function(f){return /^image\//.test(f.type);});
+ if(!files.length)return;
+ var room=5-postPhotos.length;
+ if(files.length>room)toast(L("Max 5 photos in one post","এক পোস্টে সর্বোচ্চ ৫ ছবি","Ek post mein max 5 photo"));
+ files.slice(0,room).forEach(function(f){var r=new FileReader();r.onload=function(){postPhotos.push(r.result);renderMultiPrev();};r.readAsDataURL(f);});
+ this.value="";
+});
+function renderMultiPrev(){
+ var w=document.getElementById("multiPrevWrap");if(!w)return;
+ w.classList.toggle("hidden",!postPhotos.length);
+ document.getElementById("multiPrev").innerHTML=postPhotos.map(function(src,i){
+  return '<div class="mpItem"><img src="'+src+'" alt="Photo '+(i+1)+'"><span class="n">'+(i+1)+'</span>'
+  +'<button class="x" onclick="removePhoto('+i+')" aria-label="Remove">✕</button>'
+  +'<div class="mv"><button onclick="movePhoto('+i+',-1)" aria-label="Move left">◀</button>'
+  +'<button onclick="movePhoto('+i+',1)" aria-label="Move right">▶</button></div></div>';}).join("");
+ document.getElementById("multiHint").textContent=postPhotos.length+"/5 · "+L("Swipe order: first photo shows first. Use ◀ ▶ to reorder.","প্রথম ছবিটাই আগে দেখাবে। ◀ ▶ দিয়ে সাজান।","Pehli photo pehle dikhegi. ◀ ▶ se order badlo.");
+}
+function removePhoto(i){postPhotos.splice(i,1);renderMultiPrev();}
+function movePhoto(i,d){var j=i+d;if(j<0||j>=postPhotos.length)return;var x=postPhotos[i];postPhotos[i]=postPhotos[j];postPhotos[j]=x;renderMultiPrev();}
+clearPostPhoto=function(){postPhotos=[];postPhotoData=null;renderMultiPrev();};
+publishPost=function(){
+ var caption=document.getElementById("postCaption").value.trim();
+ if(!caption&&!postPhotos.length){toast(L("Write something or add up to 5 gallery photos","কিছু লিখুন বা গ্যালারি থেকে ৫টি পর্যন্ত ছবি দিন","Kuch likho ya gallery se 5 photo tak add karo"));return;}
+ var slides=postPhotos.map(function(src){return{img:src};});
+ posts.unshift({id:nextPostId++,author:"me",text:caption,img:slides.length===1?slides[0].img:null,
+  slides:slides.length>1?slides:null,likes:0,liked:false,time:L("now","এখনই","abhi"),status:"approved",comments:[]});
+ document.getElementById("postCaption").value="";clearPostPhoto();
+ renderFeed();renderProfile();
+ toast(L("Posted 🎉 People can swipe your photos","পোস্ট হয়েছে 🎉 ছবি সোয়াইপ করে দেখা যাবে","Post ho gaya 🎉 Photo swipe karke dekhenge"));
+};
+/* feed with carousel */
+var _renderFeed=renderFeed;
+renderFeed=function(){
+ _renderFeed();
+ /* upgrade media: replace single art/img with carousel where slides exist */
+ posts.forEach(function(p){ if(!p.slides||p.slides.length<2)return;
+  var cards=document.querySelectorAll("#feedList .card");
+ });
+ /* rebuild properly */
+ var list=posts.filter(function(p){return p.status==="approved"&&!blocked[p.author];});
+ if(!list.length)return;
+ document.getElementById("feedList").innerHTML=list.map(function(p){
+  var a=authorOf(p),media="";
+  if(p.slides&&p.slides.length)media=carouselHTML(p.slides,"post"+p.id);
+  else if(p.img)media='<div class="postImg"><img src="'+p.img+'" alt="Post photo"></div>';
+  else if(p.art)media='<div class="postImg"><div class="art" style="background:'+GRADS[p.grad||0]+'"><div class="big">'+p.art+'</div><div class="cap">'+esc(p.artCap||"")+'</div></div></div>';
+  var comments=p.comments.map(function(c){var ca=c.by==="me"?{name:me.name,photo:me.photo,grad:0}:(person(c.by)||{name:"User",grad:0});
+   return '<div class="comment">'+avaHTML(ca,"avaSm")+'<div><b>'+esc(ca.name)+'</b>'+esc(c.text)+'</div></div>';}).join("");
+  var vb=(p.author==="me"&&BM.verified)?' <span class="verified">✔</span>':"";
+  return '<article class="card"><div class="postHead">'+avaHTML(a,"avaSm")
+   +'<div><b>'+esc(a.name)+vb+(a.official?'<span class="official">ADMIN</span>':"")+'</b><small>'+esc(p.time)+(a.city?" · "+esc(a.city):"")+'</small></div>'
+   +(p.author!=="me"&&p.author!=="admin"?'<button class="menuBtn" onclick="openReport(\''+p.author+'\',\'post\')" aria-label="Report or block">•••</button>':"")
+   +'</div>'+(p.text?'<p class="postText">'+esc(p.text)+'</p>':"")+media
+   +'<div class="postActions"><button class="'+(p.liked?"liked":"")+'" onclick="likePost('+p.id+')">'+(p.liked?"♥":"♡")+" "+p.likes+'</button>'
+   +'<button onclick="toggleComments('+p.id+')">💬 '+p.comments.length+'</button>'
+   +'<button onclick="sendGift()">🎁 '+L("Gift","গিফট","Gift")+'</button>'
+   +'<button onclick="sharePost()">↗ '+L("Share","শেয়ার","Share")+'</button></div>'
+   +'<div class="comments hidden" id="comments-'+p.id+'">'+comments
+   +'<div class="addComment"><input id="commentInput-'+p.id+'" placeholder="'+t("commentPh")+'" onkeydown="if(event.key===\'Enter\')addComment('+p.id+')">'
+   +'<button onclick="addComment('+p.id+')">'+L("Send","পাঠান","Bhejo")+'</button></div></div></article>';
+ }).join("");
+};
+/* ---------- hub (feed top + profile) ---------- */
+function hubHTML(){
+ var next=TIERS.filter(function(x){return BM.refers<x.n;})[0];
+ return (BM.notice?'<div class="noticeBar">📣 <b>'+L("Admin notice","অ্যাডমিন নোটিশ","Admin notice")+':</b> '+esc(BM.notice)+'</div>':"")
+ +'<div class="bannerCard"><h3>💘 '+L("Today's Daily Match","আজকের ডেইলি ম্যাচ","Aaj ka Daily Match")+'</h3>'
+ +'<p>'+L("Ayesha (3 km, loves Poetry & Chai) liked you. Match before midnight!","আয়েশা (৩ কিমি, কবিতা ও চা পছন্দ) আপনাকে লাইক করেছে। মধ্যরাতের আগে ম্যাচ করুন!","Ayesha (3 km, Poetry aur Chai pasand) ne like kiya. Aadhi raat se pehle match karo!")+'</p>'
+ +'<button class="btn" onclick="dailyMatch()">'+L("See Daily Match","ডেইলি ম্যাচ দেখুন","Daily Match dekho")+'</button></div>'
+ +'<div class="coinBar"><div class="stat"><b>🪙 '+BM.coins+'</b><small>Coins</small></div>'
+ +'<div class="stat"><b>'+(BM.premium?"👑 Premium":"Free")+'</b><small>'+L("Plan","প্ল্যান","Plan")+'</small></div>'
+ +'<div class="stat"><b>⭐ Lv '+BM.level+'</b><small>'+BM.xp+' XP</small></div>'
+ +'<div class="stat"><b>👫 '+BM.refers+'</b><small>'+L("Refers","রেফার","Refer")+'</small></div></div>'
+ +'<div class="progress"><i style="width:'+BM.xp+'%"></i></div>'
+ +'<div class="hubGrid">'
+ +hubBtn("🎁",L("Daily Bonus","ডেইলি বোনাস","Daily Bonus"),BM.dailyClaimed?L("Claimed today ✓","আজ নেওয়া হয়েছে ✓","Aaj le liya ✓"):L("Claim +20 coins","নিন +২০ কয়েন","Lo +20 coin"),"claimDaily()")
+ +hubBtn("👫",L("Refer & Unlock","রেফার করে আনলক","Refer karke Unlock"),next?L("Next: "+next.n+" refers → ","পরের: "+next.n+" রেফার → ","Agla: "+next.n+" refer → ")+next[lang==="bn"?"bn":(lang==="hi"?"hi":"en")]:L("All unlocked 🏆","সব আনলক 🏆","Sab unlock 🏆"),"openRefer()")
+ +hubBtn("🎲",L("Random Chat","র‍্যান্ডম চ্যাট","Random Chat"),L("5-min chat with someone new","নতুন কারো সাথে ৫ মিনিট চ্যাট","Naye kisi se 5-min chat"),"randomChat()")
+ +hubBtn("📸",L("Photo Contest","ফটো কনটেস্ট","Photo Contest"),L("This week: Best Smile 😊","এই সপ্তাহ: সেরা হাসি 😊","Is hafte: Best Smile 😊"),"openContest()")
+ +hubBtn("✅",L("Verified Badge","ভেরিফাইড ব্যাজ","Verified Badge"),BM.verified?L("Verified ✔","ভেরিফাইড ✔","Verified ✔"):L("Selfie verify (demo)","সেলফি ভেরিফাই (ডেমো)","Selfie verify (demo)"),"verifyMe()")
+ +hubBtn("👑",L("Premium & Coins","প্রিমিয়াম ও কয়েন","Premium aur Coin"),L("Gifts, super like, who liked you","গিফট, সুপার লাইক, কে লাইক করলো","Gift, super like, kisne like kiya"),"openPremium()")
+ +'</div>';
+}
+function hubBtn(ic,title,sub,fn){return '<button class="hubCard" onclick="'+fn+'"><span class="ic">'+ic+'</span><b>'+title+'</b><small>'+sub+'</small></button>';}
+function renderHub(){
+ var feed=document.getElementById("view-feed");if(!feed)return;
+ var old=document.getElementById("hubBox");if(old)old.remove();
+ var d=document.createElement("div");d.id="hubBox";d.innerHTML=hubHTML();
+ var stories=document.getElementById("stories");
+ stories.parentNode.insertBefore(d,stories.nextSibling);
+ var prof=document.getElementById("view-profile");
+ var old2=document.getElementById("hubBox2");if(old2)old2.remove();
+ var d2=document.createElement("div");d2.id="hubBox2";d2.innerHTML=hubHTML()
+  +'<div class="profileSlider" id="profileSlider"></div>';
+ prof.insertBefore(d2,prof.children[1]||null);
+ renderProfileSlider();
+}
+function renderProfileSlider(){
+ var el=document.getElementById("profileSlider");if(!el)return;
+ var mine=posts.filter(function(p){return p.author==="me";});
+ var slides=[];
+ mine.forEach(function(p){if(p.slides)p.slides.forEach(function(s){slides.push(s);});else if(p.img)slides.push({img:p.img});});
+ if(me.photo)slides.unshift({img:me.photo,cap:me.name});
+ if(slides.length<2){el.innerHTML="";return;}
+ el.innerHTML='<h3 style="margin:6px 0 10px">🖼️ '+L("My photo slider","আমার ছবির স্লাইডার","Meri photo slider")+'</h3>'+carouselHTML(slides,"profile");
+}
+var _renderAll=renderAll;
+renderAll=function(){_renderAll();renderHub();renderDiscoverTools();renderAdminExtra();};
+/* ---------- actions ---------- */
+function dailyMatch(){go("discover");toast(L("Daily Match is first in Discover 💘","ডেইলি ম্যাচ ডিসকভারে প্রথমে আছে 💘","Daily Match Discover mein pehle hai 💘"));}
+function claimDaily(){if(BM.dailyClaimed){toast(L("Already claimed today","আজ ইতিমধ্যে নিয়েছেন","Aaj already le liya"));return;}
+ BM.dailyClaimed=true;BM.coins+=20;BM.xp=Math.min(100,BM.xp+5);notify("🎁",L("<b>+20 coins</b> daily bonus claimed.","<b>+২০ কয়েন</b> ডেইলি বোনাস নেওয়া হয়েছে।","<b>+20 coin</b> daily bonus mila."));renderHub();toast("🎁 +20 coins");}
+function verifyMe(){BM.verified=true;renderAll();toast(L("Verified ✔ badge added (demo selfie check)","ভেরিফাইড ✔ ব্যাজ যোগ হয়েছে (ডেমো সেলফি চেক)","Verified ✔ badge mil gaya (demo selfie check)"));}
+function sendGift(){if(BM.coins<10){toast(L("Need 10 coins for a gift","গিফটের জন্য ১০ কয়েন লাগবে","Gift ke liye 10 coin chahiye"));return;}
+ BM.coins-=10;renderHub();toast(L("🌹 Gift sent! -10 coins","🌹 গিফট পাঠানো হয়েছে! -১০ কয়েন","🌹 Gift bheja! -10 coin"));}
+function openRefer(){
+ var rows=TIERS.map(function(x){var ok=BM.refers>=x.n;
+  return '<div class="tierRow '+(ok?"":"locked")+'"><span style="font-size:24px">'+x.ic+'</span><div class="grow"><b>'+x.n+" "+L("refers","রেফার","refer")+'</b><small>'+x[lang==="bn"?"bn":(lang==="hi"?"hi":"en")]+'</small></div>'
+  +'<span class="pill2 '+(ok?"ok":"")+'">'+(ok?L("UNLOCKED ✓","আনলক ✓","UNLOCK ✓"):L("LOCKED 🔒","লক 🔒","LOCK 🔒"))+'</span></div>';}).join("");
+ openSheet('<div class="sheetHead"><h3>👫 '+L("Refer & Unlock","রেফার করে আনলক","Refer karke Unlock")+'</h3><button class="storyClose" style="position:static" onclick="closeSheet()">✕</button></div>'
+ +'<p class="sub">'+L("Invite friends. Both of you get coins, and special features unlock step by step.","বন্ধুদের আনুন। দুজনেই কয়েন পাবেন, ধাপে ধাপে স্পেশাল ফিচার আনলক হবে।","Doston ko bulao. Dono ko coin milega, step by step special feature unlock hoga.")+'</p>'
+ +'<div class="progress"><i style="width:'+Math.min(100,BM.refers/20*100)+'%"></i></div>'
+ +'<p><b>'+BM.refers+'</b> '+L("friends joined","বন্ধু যোগ দিয়েছে","dost join hue")+'</p>'+rows
+ +'<div class="field"><label>'+L("Your refer link","আপনার রেফার লিংক","Aapka refer link")+'</label>'
+ +'<input readonly value="https://bondhumatch.app/r/BM-'+esc((me.name||"YOU").toUpperCase().replace(/\s+/g,""))+'"></div>'
+ +'<button class="btn" onclick="copyRefer()">📋 '+L("Copy link","লিংক কপি","Link copy")+'</button>'
+ +'<button class="btn ghost" style="margin-top:10px" onclick="simulateRefer()">▶ '+L("Demo: a friend joined (+1)","ডেমো: বন্ধু যোগ দিলো (+১)","Demo: dost join hua (+1)")+'</button>');
+}
+function copyRefer(){toast(L("Refer link copied 📋","রেফার লিংক কপি হয়েছে 📋","Refer link copy ho gaya 📋"));}
+function simulateRefer(){BM.refers++;BM.coins+=30;
+ TIERS.forEach(function(x){if(BM.refers===x.n){if(x.n===5)BM.premium=true;if(x.n===10)BM.verified=true;
+  notify("🎉",L("<b>Unlocked:</b> ","<b>আনলক:</b> ","<b>Unlock:</b> ")+x[lang==="bn"?"bn":(lang==="hi"?"hi":"en")]);}});
+ closeSheet();renderAll();openRefer();toast(L("Friend joined! +30 coins 🎉","বন্ধু যোগ দিয়েছে! +৩০ কয়েন 🎉","Dost join hua! +30 coin 🎉"));}
+function openPremium(){
+ openSheet('<div class="sheetHead"><h3>👑 Premium & Coins</h3><button class="storyClose" style="position:static" onclick="closeSheet()">✕</button></div>'
+ +'<p class="sub">🪙 '+BM.coins+' coins · '+(BM.premium?"👑 Premium active":L("Free plan","ফ্রি প্ল্যান","Free plan"))+'</p>'
+ +'<div class="tierRow"><span style="font-size:24px">👀</span><div class="grow"><b>'+L("Who liked you","কে লাইক করলো","Kisne like kiya")+'</b><small>'+(BM.refers>=3||BM.premium?L("Unlocked: Ayesha, Priya, Farhana","আনলক: আয়েশা, প্রিয়া, ফারহানা","Unlock: Ayesha, Priya, Farhana"):L("Unlock with 3 refers or Premium","৩ রেফার বা প্রিমিয়ামে আনলক","3 refer ya Premium se unlock"))+'</small></div></div>'
+ +'<div class="tierRow"><span style="font-size:24px">🎁</span><div class="grow"><b>'+L("Gifts","গিফট","Gift")+'</b><small>🌹 10 · ❤️ 20 · 💎 50 coins</small></div><button class="mini go" onclick="sendGift()">Send 🌹</button></div>'
+ +'<button class="btn" onclick="buyPremium()">👑 '+L("Get Premium (demo)","প্রিমিয়াম নিন (ডেমো)","Premium lo (demo)")+'</button>'
+ +'<button class="btn ghost" style="margin-top:10px" onclick="BM.coins+=100;renderHub();openPremium();toast(\'+100 coins (demo)\')">🪙 +100 coins (demo)</button>');
+}
+function buyPremium(){BM.premium=true;closeSheet();renderAll();toast("👑 Premium active (demo)");}
+function randomChat(){var pool=people.filter(function(p){return p.status==="approved"&&p.online&&!blocked[p.id];});
+ var p=pool[Math.floor(Math.random()*pool.length)];if(!p)return;
+ if(!matches[p.id])matches[p.id]={msgs:[],unread:0};
+ toast("🎲 "+L("Random chat with ","র‍্যান্ডম চ্যাট: ","Random chat: ")+p.name+" (5 min)");
+ openChat(p.id);}
+function openContest(){
+ var entries=[["ayesha","😊"],["priya","🌸"],["tanvir","📸"]];
+ openSheet('<div class="sheetHead"><h3>📸 '+L("Photo Contest — Best Smile","ফটো কনটেস্ট — সেরা হাসি","Photo Contest — Best Smile")+'</h3><button class="storyClose" style="position:static" onclick="closeSheet()">✕</button></div>'
+ +entries.map(function(e){var p=person(e[0]);var v=BM.contestVotes[e[0]]||0;
+  return '<div class="tierRow"><span style="font-size:30px">'+e[1]+'</span><div class="grow"><b>'+esc(p.name)+'</b><small>'+v+' '+L("votes","ভোট","vote")+'</small></div>'
+  +'<button class="mini go" onclick="voteContest(\''+e[0]+'\')">♥ '+L("Vote","ভোট","Vote")+'</button></div>';}).join("")
+ +'<p class="sub">'+L("Winner gets VIP badge + 200 coins. Post 4–5 photos with the slider to join!","বিজয়ী পাবে VIP ব্যাজ + ২০০ কয়েন। স্লাইডারে ৪–৫ ছবি পোস্ট করে যোগ দিন!","Winner ko VIP badge + 200 coin. Slider mein 4–5 photo post karke join karo!")+'</p>');
+}
+function voteContest(id){BM.contestVotes[id]=(BM.contestVotes[id]||0)+1;openContest();toast(L("Vote counted ♥","ভোট হয়েছে ♥","Vote ho gaya ♥"));}
+/* discover tools: nearby / interest */
+function renderDiscoverTools(){
+ var view=document.getElementById("view-discover");if(!view||document.getElementById("discTools"))return;
+ var d=document.createElement("div");d.id="discTools";
+ d.innerHTML='<div class="chipRow">'
+ +'<button class="chip on" onclick="sortDeck(\'near\',this)">📍 '+L("Nearby first","কাছের আগে","Paas wale pehle")+'</button>'
+ +'<button class="chip" onclick="sortDeck(\'interest\',this)">🎯 '+L("Interest match","আগ্রহ মিল","Pasand match")+'</button>'
+ +'<button class="chip" onclick="sortDeck(\'online\',this)">🟢 Online</button>'
+ +'<button class="chip" onclick="randomChat()">🎲 '+L("Random Chat","র‍্যান্ডম চ্যাট","Random Chat")+'</button></div>';
+ var deck=document.getElementById("deck");view.insertBefore(d,deck);
+}
+function sortDeck(mode,btn){
+ document.querySelectorAll("#discTools .chip").forEach(function(c){c.classList.remove("on");});if(btn)btn.classList.add("on");
+ var ids=deckIds.slice(deckIdx);
+ ids.sort(function(a,b){var pa=person(a),pb=person(b);if(!pa||!pb)return 0;
+  if(mode==="near")return pa.km-pb.km;
+  if(mode==="online")return (pb.online?1:0)-(pa.online?1:0);
+  var sa=pa.tags.filter(function(x){return me.tags.indexOf(x)>-1;}).length;
+  var sb=pb.tags.filter(function(x){return me.tags.indexOf(x)>-1;}).length;return sb-sa;});
+ deckIds=deckIds.slice(0,deckIdx).concat(ids);renderDeck();
+ toast(mode==="near"?L("Nearest people first 📍","কাছের মানুষ আগে 📍","Paas wale pehle 📍"):L("Best interest match first 🎯","আগ্রহ মিল অনুযায়ী 🎯","Pasand match ke hisaab se 🎯"));
+}
+/* chat: ice-breaker + gifts */
+var _openChat=openChat;
+openChat=function(id){_openChat(id);
+ var wrap=document.getElementById("chatWrap");
+ if(!document.getElementById("giftRow")){
+  var g=document.createElement("div");g.className="giftRow";g.id="giftRow";
+  g.innerHTML='<button onclick="iceBreaker()">💬 '+L("Ice-breaker","কথা শুরু","Baat shuru")+'</button>'
+  +'<button onclick="sendGift()">🌹 10</button><button onclick="sendGift()">❤️ 20</button><button onclick="sendGift()">💎 50</button>';
+  var input=wrap.querySelector(".chatInput");wrap.insertBefore(g,input);
+ }};
+function iceBreaker(){var qs=[L("Cha or coffee? ☕","চা নাকি কফি? ☕","Chai ya coffee? ☕"),
+ L("Your favourite place in your city?","তোমার শহরে প্রিয় জায়গা কোনটা?","Tumhare sheher mein pasandida jagah?"),
+ L("One song on repeat right now? 🎶","এখন কোন গান বারবার শুনছো? 🎶","Abhi kaun sa gaana repeat par hai? 🎶")];
+ var inp=document.getElementById("chatText");inp.value=qs[Math.floor(Math.random()*qs.length)];inp.focus();}
+/* notice + cloudinary settings live in admin.html / bondhu_settings */
+function renderAdminExtra(){}
+function publishNotice(){}
+function saveCloud(){}
+/* init */
+renderHub();renderDiscoverTools();renderAdminExtra();
+</script>
+<style>
+/* ===== v3 easy use only ===== */
+html[data-theme="dark"]{--bg:#160a12;--app:#21101b;--card:#2c1724;--ink:#fdf2f6;--muted:#c4a3b2;--line:#452637;--plum:#2a0a1e;--plum2:#4a1030;--soft:#3a1a2c;--soft2:#3a2a18;--nav:rgba(33,16,27,.96);--shadow:0 18px 50px rgba(0,0,0,.5);color-scheme:dark}
+html[data-theme="light"]{--bg:#f6eef2;--app:#fffafc;--card:#ffffff;--ink:#2b1220;--muted:#7d6470;--line:#f0dde6;--plum:#4a1030;--plum2:#711844;--soft:#fdeef3;--soft2:#fff3e2;--nav:rgba(255,250,252,.96);color-scheme:light}
+html.bigText .shell{font-size:18px}
+html.bigText .view p,html.bigText .sub,html.bigText .postText,html.bigText .hubCard small{font-size:16.5px;line-height:1.55}
+html.bigText button,html.bigText input,html.bigText select,html.bigText textarea{font-size:17px}
+html.bigText .bottomNav button{font-size:13px;min-height:60px}
+html.bigText .btn{font-size:18px;padding:17px}
+.socialBtns{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin:18px 0 4px}
+.socialBtn{display:flex;align-items:center;justify-content:center;gap:9px;min-height:56px;border-radius:16px;font-weight:800;font-size:16px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);box-shadow:0 6px 18px rgba(74,16,48,.08)}
+.socialBtn .g{font-size:21px;font-weight:900;color:#4285f4}.socialBtn .f{width:26px;height:26px;border-radius:50%;background:#1877f2;color:#fff;display:grid;place-items:center;font-weight:900}
+.orRow{display:flex;align-items:center;gap:12px;color:var(--muted);font-weight:700;font-size:13px;margin:16px 0 2px}.orRow:before,.orRow:after{content:"";height:1px;background:var(--line);flex:1}
+.easyHome{margin:2px 0 16px}
+.easyHello{background:linear-gradient(135deg,#711844,#e8365d 65%,#ff8a5c);color:#fff;border-radius:24px;padding:19px;margin-bottom:12px}
+.easyHello h3{margin:0 0 5px;font-size:23px}.easyHello p{margin:0;opacity:.94;line-height:1.5}
+.easyActions{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.easyActions button{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px 8px;font-weight:800;box-shadow:0 8px 22px rgba(74,16,48,.07)}
+.easyActions span{display:block;font-size:29px;margin-bottom:6px}
+.swipeBtns{gap:18px!important;align-items:center;justify-content:center}
+.swipeBtns button{min-width:76px;height:76px;border-radius:999px!important;font-size:17px!important;font-weight:900;padding:0 18px;box-shadow:0 12px 28px rgba(74,16,48,.2)}
+.swipeBtns .pass{background:var(--card);color:#d92d20;border:2px solid #ffd3d0}
+.swipeBtns .like{background:linear-gradient(135deg,#e8365d,#c21847);color:#fff}
+.swipeBtns .super{min-width:58px;height:58px;background:#fff3e2;color:#b54708;border:2px solid #ffd9a8}
+.quickRow{display:flex;gap:8px;padding:9px 14px;background:var(--nav);border-top:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.quickRow::-webkit-scrollbar{display:none}
+.quickRow button{background:var(--soft);color:var(--rose);border-radius:999px;padding:10px 15px;font-weight:800;white-space:nowrap;min-height:42px}
+.filterCard{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:15px;margin-bottom:14px}
+.filterCard h3{margin:0 0 11px}
+.filterGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.filterGrid label{font-size:12px;font-weight:800;color:var(--muted);display:block;margin-bottom:5px}
+.filterGrid input,.filterGrid select{width:100%;border:1.5px solid var(--line);background:var(--app);border-radius:13px;padding:11px}
+.filterWide{grid-column:1/-1}
+.toggleRow{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:17px;padding:14px 15px;margin-bottom:10px;width:100%;text-align:left}
+.toggleRow .grow{flex:1}.toggleRow small{color:var(--muted);display:block;line-height:1.4}
+.switch{width:54px;height:31px;border-radius:999px;background:var(--line);position:relative;flex:none;transition:.25s}
+.switch:after{content:"";position:absolute;top:4px;left:4px;width:23px;height:23px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.25);transition:.25s}
+.switch.on{background:var(--rose)}.switch.on:after{left:27px}
+.guideStep{display:flex;gap:13px;text-align:left;background:var(--soft);border-radius:17px;padding:14px;margin-bottom:10px}
+.guideStep b.num{width:36px;height:36px;border-radius:50%;background:var(--rose);color:#fff;display:grid;place-items:center;flex:none}
+.guideStep small{color:var(--muted);display:block;line-height:1.45;margin-top:2px}
+.notifTop{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.notifTop .count{background:var(--rose);color:#fff;border-radius:999px;padding:5px 11px;font-weight:800;font-size:13px}
+</style>
+<script>
+/* ================= v3: easy use only ================= */
+var BM3={dark:false,bigText:false,autoLang:true};
+try{BM3.dark=localStorage.getItem("bmDark")==="1";BM3.bigText=localStorage.getItem("bmBig")==="1";}catch(e){}
+var COUNTRY={ayesha:["Bangladesh","Bangla"],tanvir:["Bangladesh","Bangla"],priya:["Bangladesh","Bangla"],arif:["Bangladesh","English"],nusrat:["Bangladesh","Bangla"],sakib:["Bangladesh","Bangla"],farhana:["Bangladesh","Bangla"],rafi:["India","Hindi"],mehedi:["Bangladesh","Bangla"],badguy:["Bangladesh","Bangla"]};
+people.forEach(function(p){var c=COUNTRY[p.id]||["Bangladesh","Bangla"];p.country=c[0];p.language=c[1];});
+function applyEasyPrefs(){
+ document.documentElement.setAttribute("data-theme",BM3.dark?"dark":"light");
+ document.documentElement.classList.toggle("bigText",BM3.bigText);
+ document.querySelectorAll("[data-dark-state]").forEach(function(e){e.classList.toggle("on",BM3.dark);});
+ document.querySelectorAll("[data-big-state]").forEach(function(e){e.classList.toggle("on",BM3.bigText);});
+}
+function toggleDark(){BM3.dark=!BM3.dark;try{localStorage.setItem("bmDark",BM3.dark?"1":"0");}catch(e){}applyEasyPrefs();renderEasySettings();toast(BM3.dark?L("Dark mode on 🌙","ডার্ক মোড চালু 🌙","Dark mode on 🌙"):L("Light mode on ☀️","লাইট মোড চালু ☀️","Light mode on ☀️"));}
+function toggleBigText(){BM3.bigText=!BM3.bigText;try{localStorage.setItem("bmBig",BM3.bigText?"1":"0");}catch(e){}applyEasyPrefs();renderEasySettings();toast(BM3.bigText?L("Big text on 🔠","বড় লেখা চালু 🔠","Bada text on 🔠"):L("Normal text","সাধারণ লেখা","Normal text"));}
+
+/* one-click login */
+(function(){
+ var tabs=document.querySelector(".tabs");if(!tabs||document.getElementById("socialBtns"))return;
+ var d=document.createElement("div");d.id="socialBtns";
+ d.innerHTML='<div class="socialBtns"><button class="socialBtn" onclick="oneClickLogin(\'Google\')"><span class="g">G</span><span id="googleBtnText">Google</span></button>'
+ +'<button class="socialBtn" onclick="oneClickLogin(\'Facebook\')"><span class="f">f</span><span id="fbBtnText">Facebook</span></button></div>'
+ +'<div class="orRow" id="orRow">or</div>';
+ tabs.parentNode.insertBefore(d,tabs);
+})();
+function oneClickLogin(provider){
+ if(!document.getElementById("ageCheck").checked){
+  document.getElementById("authErr").textContent=L("⚠️ Please confirm you are 18+ first, then tap "+provider+".","⚠️ আগে ১৮+ নিশ্চিত করুন, তারপর "+provider+" চাপুন।","⚠️ Pehle 18+ confirm karo, phir "+provider+" dabao.");
+  document.getElementById("ageCheck").focus();return;
+ }
+ document.getElementById("pName").value=document.getElementById("pName").value||"Nafiz";
+ document.getElementById("pAge").value=document.getElementById("pAge").value||26;
+ showSetup();
+ toast(provider+" "+L("login ready ✓ Check your profile","লগইন তৈরি ✓ প্রোফাইল চেক করুন","login ready ✓ Profile check karo"));
+}
+
+/* bottom menu: Home / Match / Message / Profile */
+function relabelNav(){
+ var map={feed:["Home","হোম","Home"],discover:["Match","ম্যাচ","Match"],matches:["Message","মেসেজ","Message"],profile:["Profile","প্রোফাইল","Profile"]};
+ document.querySelectorAll("#bottomNav button").forEach(function(b){
+  var v=b.getAttribute("data-nav");
+  if(v==="alerts"){b.style.display="none";return;}
+  var label=b.querySelector("span:not(.ic):not(.bdg)");
+  if(label&&map[v])label.textContent=L(map[v][0],map[v][1],map[v][2]);
+ });
+ var sb=document.querySelectorAll(".swipeBtns button");
+ if(sb[0])sb[0].innerHTML="✕ "+L("Pass","বাদ","Pass");
+ if(sb[2])sb[2].innerHTML="♥ "+L("Like","লাইক","Like");
+ var g=document.getElementById("googleBtnText"),f=document.getElementById("fbBtnText"),o=document.getElementById("orRow");
+ if(g)g.textContent=L("Continue with Google","Google দিয়ে ঢুকুন","Google se aao");
+ if(f)f.textContent=L("Continue with Facebook","Facebook দিয়ে ঢুকুন","Facebook se aao");
+ if(o)o.textContent=L("or use phone / email","অথবা ফোন / ইমেইল","ya phone / email");
+}
+
+/* clean home; full advanced hub stays in Profile */
+var _hubHTML=hubHTML;
+renderHub=function(){
+ var feed=document.getElementById("view-feed");if(!feed)return;
+ var old=document.getElementById("hubBox");if(old)old.remove();
+ var d=document.createElement("div");d.id="hubBox";d.className="easyHome";
+ d.innerHTML=(BM.notice?'<div class="noticeBar">📣 <b>'+L("Admin notice","অ্যাডমিন নোটিশ","Admin notice")+':</b> '+esc(BM.notice)+'</div>':"")
+ +'<div class="easyHello"><h3>'+L("Hello","হ্যালো","Hello")+(me.name?", "+esc(me.name):"")+' 👋</h3><p>'
+ +L("Tap Match to meet people, Message to chat, or post a photo below.","মানুষ দেখতে Match, চ্যাট করতে Message, নিচে ছবি পোস্ট করুন।","Logo se milne Match, chat ke liye Message, neeche photo post karo.")+'</p></div>'
+ +'<div class="easyActions">'
+ +'<button onclick="go(\'discover\')"><span>💘</span>'+L("Match","ম্যাচ","Match")+'</button>'
+ +'<button onclick="go(\'matches\')"><span>💬</span>'+L("Message","মেসেজ","Message")+'</button>'
+ +'<button onclick="document.getElementById(\'postPhoto\').click()"><span>📸</span>'+L("Add Photo","ছবি দিন","Photo do")+'</button>'
+ +'</div>';
+ var stories=document.getElementById("stories");stories.parentNode.insertBefore(d,stories.nextSibling);
+ var prof=document.getElementById("view-profile");
+ var old2=document.getElementById("hubBox2");if(old2)old2.remove();
+ var d2=document.createElement("div");d2.id="hubBox2";d2.innerHTML=_hubHTML()+'<div class="profileSlider" id="profileSlider"></div><div id="easySettings"></div>';
+ prof.insertBefore(d2,prof.children[1]||null);
+ renderProfileSlider();renderEasySettings();relabelNav();
+};
+function renderEasySettings(){
+ var el=document.getElementById("easySettings");if(!el)return;
+ el.innerHTML='<h3 style="margin:16px 0 11px">⚙️ '+L("Easy settings","সহজ সেটিং","Easy setting")+'</h3>'
+ +'<button class="toggleRow" onclick="toggleDark()"><span style="font-size:24px">🌙</span><span class="grow"><b>'+L("Dark mode","ডার্ক মোড","Dark mode")+'</b><small>'+L("Easy on the eyes at night","রাতে চোখের জন্য ভালো","Raat mein aankh ke liye achha")+'</small></span><span class="switch '+(BM3.dark?"on":"")+'" data-dark-state></span></button>'
+ +'<button class="toggleRow" onclick="toggleBigText()"><span style="font-size:24px">🔠</span><span class="grow"><b>'+L("Big text","বড় লেখা","Bada text")+'</b><small>'+L("Bigger words and buttons","লেখা ও বাটন বড় হবে","Text aur button bade honge")+'</small></span><span class="switch '+(BM3.bigText?"on":"")+'" data-big-state></span></button>'
+ +'<button class="toggleRow" onclick="openHelp()"><span style="font-size:24px">❓</span><span class="grow"><b>'+L("Help guide","সাহায্য গাইড","Help guide")+'</b><small>'+L("How to use, step by step","কীভাবে ব্যবহার করবেন, ধাপে ধাপে","Kaise use karein, step by step")+'</small></span><span>›</span></button>'
+ +'<div class="toggleRow"><span style="font-size:24px">🌐</span><span class="grow"><b>'+L("Language","ভাষা","Language")+'</b><small>'+L("Auto from your phone. Change anytime: EN / বাংলা / हिं","ফোন থেকে অটো। যেকোনো সময় বদলান: EN / বাংলা / हिं","Phone se auto. Kabhi bhi badlo: EN / বাংলা / हिं")+'</small></span></div>';
+ applyEasyPrefs();
+}
+
+/* help guide */
+function openHelp(){
+ var steps=[
+  ["💘",L("Tap Match","Match চাপুন","Match dabao"),L("See people. Tap the big ♥ Like or ✕ Pass button.","মানুষ দেখুন। বড় ♥ লাইক বা ✕ বাদ বাটন চাপুন।","Logo ko dekho. Bada ♥ Like ya ✕ Pass dabao.")],
+  ["💬",L("Tap Message","Message চাপুন","Message dabao"),L("Chat only after both like each other. Use ready messages for a fast start.","দুজন লাইক করলেই চ্যাট। তাড়াতাড়ি শুরু করতে তৈরি মেসেজ ব্যবহার করুন।","Dono like karein tab chat. Jaldi shuru karne ready message use karo.")],
+  ["📸",L("Add photos","ছবি দিন","Photo do"),L("Choose 4–5 gallery photos. They auto-crop and slide beautifully.","গ্যালারি থেকে ৪–৫ ছবি নিন। অটো-ক্রপ হয়ে সুন্দর স্লাইড হবে।","Gallery se 4–5 photo lo. Auto-crop hokar sundar slide hoga.")],
+  ["🔔",L("Check notifications","নোটিফিকেশন দেখুন","Notification dekho"),L("Tap the bell on top for matches, likes and messages.","ম্যাচ, লাইক ও মেসেজের জন্য উপরের ঘণ্টা চাপুন।","Match, like aur message ke liye upar bell dabao.")],
+  ["🛡️",L("Stay safe","নিরাপদ থাকুন","Safe raho"),L("Never send money or OTP. Report and block bad behaviour.","টাকা বা OTP পাঠাবেন না। খারাপ আচরণে রিপোর্ট ও ব্লক করুন।","Paise ya OTP mat bhejo. Galat behaviour par report aur block karo.")]];
+ openSheet('<div class="sheetHead"><h3>❓ '+L("Easy help guide","সহজ সাহায্য গাইড","Easy help guide")+'</h3><button class="storyClose" style="position:static" onclick="closeSheet()">✕</button></div>'
+ +steps.map(function(s,i){return '<div class="guideStep"><b class="num">'+(i+1)+'</b><div><b>'+s[0]+" "+s[1]+'</b><small>'+s[2]+'</small></div></div>';}).join("")
+ +'<button class="btn" onclick="closeSheet();go(\'discover\')">💘 '+L("Start matching","ম্যাচ শুরু করুন","Match shuru karo")+'</button>');
+}
+(function(){
+ var top=document.querySelector(".topActions");if(!top||document.getElementById("helpBtn"))return;
+ var b=document.createElement("button");b.className="iconBtn";b.id="helpBtn";b.textContent="❓";b.setAttribute("aria-label","Help guide");b.onclick=openHelp;
+ top.insertBefore(b,top.children[1]||null);
+ var d=document.createElement("button");d.className="iconBtn";d.id="darkBtn";d.textContent="🌙";d.setAttribute("aria-label","Dark mode");d.onclick=toggleDark;
+ top.insertBefore(d,top.children[1]||null);
+})();
+
+/* ready messages in chat */
+var _openChat3=openChat;
+openChat=function(id){_openChat3(id);
+ var wrap=document.getElementById("chatWrap");if(!wrap)return;
+ var old=document.getElementById("quickRow");if(old)old.remove();
+ var msgs=[L("Hi! 😊","হাই! 😊","Hi! 😊"),L("How are you?","কেমন আছো?","Kaise ho?"),L("Cha or coffee? ☕","চা নাকি কফি? ☕","Chai ya coffee? ☕"),L("Nice profile! 💘","সুন্দর প্রোফাইল! 💘","Sundar profile! 💘"),L("Where are you from?","তুমি কোথা থেকে?","Tum kahan se ho?")];
+ var q=document.createElement("div");q.className="quickRow";q.id="quickRow";
+ q.innerHTML=msgs.map(function(m){return '<button onclick="quickSend(this.textContent)">'+m+'</button>';}).join("");
+ var gift=document.getElementById("giftRow"),input=wrap.querySelector(".chatInput");
+ wrap.insertBefore(q,gift||input);
+};
+function quickSend(text){var inp=document.getElementById("chatText");inp.value=text;sendChat();}
+
+/* notification center header */
+var _renderNotifs=renderNotifs;
+renderNotifs=function(){_renderNotifs();
+ var view=document.getElementById("view-alerts");if(!view)return;
+ var old=document.getElementById("notifTop");if(old)old.remove();
+ var unread=notifs.filter(function(n){return !n.read;}).length;
+ var d=document.createElement("div");d.className="notifTop";d.id="notifTop";
+ d.innerHTML='<b>🔔 '+L("Notification center","নোটিফিকেশন সেন্টার","Notification center")+'</b><span class="count">'+unread+" "+L("new","নতুন","naye")+'</span>';
+ var list=document.getElementById("notifList");view.insertBefore(d,list);
+};
+
+/* search + filter in Discover */
+function renderEasyFilter(){
+ var view=document.getElementById("view-discover");if(!view)return;
+ var old=document.getElementById("easyFilter");if(old)old.remove();
+ var cities=[""].concat(people.map(function(p){return p.city;}).filter(function(v,i,a){return a.indexOf(v)===i;}));
+ var d=document.createElement("div");d.className="filterCard";d.id="easyFilter";
+ d.innerHTML='<h3>🔍 '+L("Find people easily","সহজে মানুষ খুঁজুন","Logo ko asani se dhundo")+'</h3><div class="filterGrid">'
+ +'<div class="filterWide"><label>'+L("Search name, city or interest","নাম, শহর বা আগ্রহ খুঁজুন","Naam, sheher ya pasand dhundo")+'</label><input id="fSearch" placeholder="'+L("e.g. Ayesha, Dhaka, Music","যেমন: Ayesha, Dhaka, Music","jaise: Ayesha, Dhaka, Music")+'"></div>'
+ +'<div><label>'+L("Age from","বয়স থেকে","Umar se")+'</label><input id="fAgeMin" type="number" min="18" max="99" placeholder="18"></div>'
+ +'<div><label>'+L("Age to","বয়স পর্যন্ত","Umar tak")+'</label><input id="fAgeMax" type="number" min="18" max="99" placeholder="40"></div>'
+ +'<div><label>'+L("City","শহর","Sheher")+'</label><select id="fCity"><option value="">'+L("All cities","সব শহর","Sab sheher")+'</option>'+cities.slice(1).map(function(c){return '<option>'+esc(c)+'</option>';}).join("")+'</select></div>'
+ +'<div><label>'+L("Country","দেশ","Desh")+'</label><select id="fCountry"><option value="">'+L("All countries","সব দেশ","Sab desh")+'</option><option>Bangladesh</option><option>India</option></select></div>'
+ +'<div><label>'+L("Language","ভাষা","Language")+'</label><select id="fLang"><option value="">'+L("All languages","সব ভাষা","Sab language")+'</option><option>Bangla</option><option>English</option><option>Hindi</option></select></div>'
+ +'<div><label>Online</label><select id="fOnline"><option value="">'+L("Everyone","সবাই","Sab")+'</option><option value="1">'+L("Online only 🟢","শুধু অনলাইন 🟢","Sirf online 🟢")+'</option></select></div>'
+ +'</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:13px">'
+ +'<button class="btn" onclick="applyFilter()">🔍 '+L("Search","খুঁজুন","Dhundo")+'</button>'
+ +'<button class="btn ghost" onclick="resetFilter()">↺ '+L("Reset","আবার সব","Reset")+'</button></div>'
+ +'<p class="sub" id="filterCount" style="margin:11px 0 0"></p>';
+ var tools=document.getElementById("discTools"),deck=document.getElementById("deck");
+ view.insertBefore(d,tools||deck);
+}
+function applyFilter(){
+ var q=(document.getElementById("fSearch").value||"").toLowerCase().trim();
+ var min=parseInt(document.getElementById("fAgeMin").value,10)||18;
+ var max=parseInt(document.getElementById("fAgeMax").value,10)||99;
+ var city=document.getElementById("fCity").value,country=document.getElementById("fCountry").value;
+ var language=document.getElementById("fLang").value,online=document.getElementById("fOnline").value;
+ var ids=people.filter(function(p){
+  if(p.status!=="approved"||blocked[p.id]||matches[p.id])return false;
+  if(p.age<min||p.age>max)return false;
+  if(city&&p.city!==city)return false;
+  if(country&&p.country!==country)return false;
+  if(language&&p.language!==language)return false;
+  if(online&&!p.online)return false;
+  if(q&&(p.name+" "+p.city+" "+p.country+" "+p.language+" "+p.tags.join(" ")).toLowerCase().indexOf(q)<0)return false;
+  return true;
+ }).sort(function(a,b){return a.km-b.km;}).map(function(p){return p.id;});
+ deckIds=ids;deckIdx=0;renderDeck();
+ var c=document.getElementById("filterCount");
+ if(c)c.textContent=ids.length+" "+L("people found","জন পাওয়া গেছে","log mile");
+ toast("🔍 "+ids.length+" "+L("people found","জন পাওয়া গেছে","log mile"));
+}
+function resetFilter(){
+ deckIds=people.filter(function(p){return p.status==="approved";}).map(function(p){return p.id;});
+ deckIdx=0;renderEasyFilter();renderDeck();
+ toast(L("Showing everyone again","আবার সবাইকে দেখাচ্ছে","Phir sab ko dikha raha hai"));
+}
+
+/* easy upload: auto-crop center */
+function cropFile(file,w,h,cb){
+ var r=new FileReader();r.onload=function(){
+  var img=new Image();img.onload=function(){
+   var target=w/h,src=img.width/img.height,sw,sh,sx,sy;
+   if(src>target){sh=img.height;sw=sh*target;sx=(img.width-sw)/2;sy=0;}
+   else{sw=img.width;sh=sw/target;sx=0;sy=(img.height-sh)/2;}
+   var c=document.createElement("canvas");c.width=w;c.height=h;
+   c.getContext("2d").drawImage(img,sx,sy,sw,sh,0,0,w,h);
+   cb(c.toDataURL("image/jpeg",.86));
+  };img.src=r.result;
+ };r.readAsDataURL(file);
+}
+(function(){
+ var oldProfile=document.getElementById("profilePhoto");
+ if(oldProfile){var np=oldProfile.cloneNode();oldProfile.parentNode.replaceChild(np,oldProfile);
+  np.addEventListener("change",function(){var f=this.files&&this.files[0];if(!f)return;
+   cropFile(f,800,800,function(url){me.photo=url;
+    document.getElementById("profilePhotoWrap").innerHTML='<img src="'+url+'" alt="Your profile photo">';
+    toast(L("Photo auto-cropped ✓","ছবি অটো-ক্রপ হয়েছে ✓","Photo auto-crop ho gayi ✓"));});
+   this.value="";});}
+ var oldPost=document.getElementById("postPhoto");
+ if(oldPost){var npost=oldPost.cloneNode();npost.setAttribute("multiple","");oldPost.parentNode.replaceChild(npost,oldPost);
+  npost.addEventListener("change",function(){
+   var files=[].slice.call(this.files||[]).filter(function(f){return /^image\//.test(f.type);});
+   if(!files.length)return;var room=5-postPhotos.length;
+   if(files.length>room)toast(L("Max 5 photos in one post","এক পোস্টে সর্বোচ্চ ৫ ছবি","Ek post mein max 5 photo"));
+   files.slice(0,room).forEach(function(f){cropFile(f,900,1125,function(url){postPhotos.push(url);renderMultiPrev();});});
+   toast(L("Photos auto-cropped ✓","ছবি অটো-ক্রপ হয়েছে ✓","Photo auto-crop ho gayi ✓"));
+   this.value="";});}
+})();
+
+/* language: auto first, manual after; relabel every change */
+var _setLang3=setLang;
+setLang=function(l){_setLang3(l);relabelNav();renderEasyFilter();renderEasySettings();};
+(function(){
+ var nav=(navigator.language||"en").toLowerCase();
+ var auto=nav.indexOf("bn")===0?"bn":(nav.indexOf("hi")===0?"hi":"en");
+ applyEasyPrefs();
+ if(auto!=="en")setLang(auto);else{relabelNav();renderEasyFilter();}
+ renderHub();renderNotifs();
+})();
+</script>
+
+
+<style>
+.msgCounter{display:flex;align-items:center;gap:10px;margin:10px 14px 0;padding:11px 14px;border-radius:16px;background:var(--soft);border:1px solid var(--line);font-weight:800}
+.msgCounter .grow{flex:1}.msgCounter small{display:block;color:var(--muted);font-weight:700;margin-top:2px}
+.msgBar{height:8px;background:var(--line);border-radius:99px;overflow:hidden;margin-top:7px}.msgBar i{display:block;height:100%;background:linear-gradient(90deg,var(--rose),#ff9a3d);border-radius:99px;transition:width .3s}
+.msgCounter.low{background:#fff1f2}.msgCounter.premium{background:linear-gradient(135deg,#fff3c4,#ffe0ec)}
+.limitHero{text-align:center;padding:8px 4px 4px}.limitHero .big{font-size:58px}.limitHero h3{font-size:24px;margin:8px 0}
+.adminMsgSettings{margin-top:16px}.adminMsgSettings .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+</style>
+<script>
+/* ================= v4: message limit + refer unlock ================= */
+BM.msgFree=50; BM.msgPerRefer=100; BM.msgSent=0; BM.msgAllowance=50;
+function msgLeft(){return BM.premium?Infinity:Math.max(0,BM.msgAllowance-BM.msgSent);}
+function msgText(){
+ if(BM.premium)return L("👑 Premium — unlimited messages","👑 প্রিমিয়াম — আনলিমিটেড মেসেজ","👑 Premium — unlimited message");
+ return "💬 "+msgLeft()+" "+L("messages left","মেসেজ বাকি","message baki")+" · "+BM.msgSent+"/"+BM.msgAllowance;
+}
+function renderMsgCounter(){
+ var wrap=document.getElementById("chatWrap"); if(!wrap)return;
+ var el=document.getElementById("msgCounter");
+ if(!el){el=document.createElement("div");el.id="msgCounter";
+   var input=wrap.querySelector(".chatInput"); wrap.insertBefore(el,input);}
+ var left=msgLeft(), pct=BM.premium?100:(BM.msgAllowance?Math.min(100,BM.msgSent/BM.msgAllowance*100):100);
+ el.className="msgCounter"+(BM.premium?" premium":(left<=10?" low":""));
+ el.innerHTML='<span style="font-size:24px">'+(BM.premium?"👑":(left?"💬":"🔒"))+'</span><span class="grow">'+msgText()
+  +'<small>'+(BM.premium?L("No limit. Chat freely!","কোনো লিমিট নেই। মন খুলে চ্যাট করুন!","Koi limit nahi. Dil khol ke chat karo!")
+    :L("Refer 1 friend = +"+BM.msgPerRefer+" messages","১ জন রেফার = +"+BM.msgPerRefer+" মেসেজ","1 dost refer = +"+BM.msgPerRefer+" message"))+'</small>'
+  +'<span class="msgBar"><i style="width:'+pct+'%"></i></span></span>'
+  +(BM.premium?"":'<button class="mini go" onclick="openMsgLimit()">👫 '+L("Refer","রেফার","Refer")+'</button>');
+ var inp=document.getElementById("chatText");
+ if(inp){inp.disabled=!BM.premium&&left<=0;
+  inp.placeholder=(!BM.premium&&left<=0)?L("Message limit finished — refer to unlock","মেসেজ লিমিট শেষ — রেফার করে আনলক করুন","Message limit khatam — refer karke unlock karo"):t("msgPh");}
+}
+function referLink(){return "https://bondhumatch.app/r/BM-"+((me.name||"YOU").toUpperCase().replace(/\s+/g,""));}
+function openMsgLimit(){
+ openSheet('<div class="limitHero"><div class="big">🔒💬</div><h3>'+L("Message limit finished!","মেসেজ লিমিট শেষ!","Message limit khatam!")+'</h3>'
+ +'<p class="sub">'+L("You used "+BM.msgSent+" messages. Refer just <b>1 friend</b> and get <b>+"+BM.msgPerRefer+" messages</b> instantly. Every new friend = +"+BM.msgPerRefer+" more.",
+   "আপনি "+BM.msgSent+" মেসেজ ব্যবহার করেছেন। মাত্র <b>১ জন বন্ধু</b> রেফার করলেই সাথে সাথে <b>+"+BM.msgPerRefer+" মেসেজ</b> পাবেন। প্রতি নতুন বন্ধু = আরও +"+BM.msgPerRefer+"।",
+   "Aapne "+BM.msgSent+" message use kiye. Sirf <b>1 dost</b> refer karo aur turant <b>+"+BM.msgPerRefer+" message</b> pao. Har naya dost = +"+BM.msgPerRefer+" aur.")+'</p></div>'
+ +'<div class="field"><label>'+L("Your refer link","আপনার রেফার লিংক","Aapka refer link")+'</label><input id="msgRefLink" readonly value="'+referLink()+'"></div>'
+ +'<button class="btn" onclick="shareRefer()">📤 '+L("Share refer link","রেফার লিংক শেয়ার করুন","Refer link share karo")+'</button>'
+ +'<button class="btn ghost" style="margin-top:10px" onclick="copyRefer()">📋 '+L("Copy link","লিংক কপি","Link copy")+'</button>'
+ +'<button class="btn ghost" style="margin-top:10px" onclick="simulateRefer()">▶ '+L("Demo: a friend joined (+1 refer, +"+BM.msgPerRefer+" messages)","ডেমো: বন্ধু যোগ দিলো (+১ রেফার, +"+BM.msgPerRefer+" মেসেজ)","Demo: dost join hua (+1 refer, +"+BM.msgPerRefer+" message)")+'</button>'
+ +'<button class="btn ghost" style="margin-top:10px" onclick="buyPremium();renderMsgCounter()">👑 '+L("Premium = unlimited messages","প্রিমিয়াম = আনলিমিটেড মেসেজ","Premium = unlimited message")+'</button>');
+}
+function shareRefer(){
+ var data={title:"BondhuMatch",text:L("Join BondhuMatch with my link 💘","আমার লিংক দিয়ে BondhuMatch-এ যোগ দাও 💘","Mere link se BondhuMatch join karo 💘"),url:referLink()};
+ if(navigator.share){navigator.share(data).catch(function(){});}
+ else copyRefer();
+}
+copyRefer=function(){
+ var link=referLink();
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(link).catch(function(){});
+ toast(L("Refer link copied 📋","রেফার লিংক কপি হয়েছে 📋","Refer link copy ho gaya 📋"));
+};
+/* wrap sendChat with limit */
+var _sendChat=sendChat;
+sendChat=function(){
+ var inp=document.getElementById("chatText");
+ if(!inp||!inp.value.trim()||!currentChat)return;
+ if(!BM.premium&&msgLeft()<=0){openMsgLimit();return;}
+ BM.msgSent++; _sendChat(); renderMsgCounter();
+ if(!BM.premium&&msgLeft()===10)toast(L("⚠️ Only 10 messages left — refer 1 friend for +"+BM.msgPerRefer,"⚠️ মাত্র ১০ মেসেজ বাকি — ১ জন রেফার করলে +"+BM.msgPerRefer,"⚠️ Sirf 10 message baki — 1 dost refer = +"+BM.msgPerRefer));
+ if(!BM.premium&&msgLeft()<=0)setTimeout(openMsgLimit,450);
+};
+/* wrap refer: +100 messages per friend */
+var _simulateRefer=simulateRefer;
+simulateRefer=function(){
+ BM.msgAllowance+=BM.msgPerRefer;
+ _simulateRefer(); renderMsgCounter();
+ toast(L("🎉 +"+BM.msgPerRefer+" messages unlocked! Now "+msgLeft()+" left","🎉 +"+BM.msgPerRefer+" মেসেজ আনলক! এখন "+msgLeft()+" বাকি","🎉 +"+BM.msgPerRefer+" message unlock! Ab "+msgLeft()+" baki"));
+};
+/* premium unlimited */
+var _buyPremium=buyPremium;
+buyPremium=function(){_buyPremium();renderMsgCounter();};
+/* counter refresh on chat open + language */
+var _openChat4=openChat;
+openChat=function(id){_openChat4(id);renderMsgCounter();};
+var _setLang4=setLang;
+setLang=function(l){_setLang4(l);renderMsgCounter();};
+/* message-limit settings live in admin.html / bondhu_settings */
+function saveMsgSettings(){}
+function resetMsgCounter(){}
+renderAdmin=function(){};
+renderMsgCounter();
+</script>
+<link rel="stylesheet" href="live.css">
+<script src="config.js"></script>
+<script src="live.js"></script>
+</body>
+</html>

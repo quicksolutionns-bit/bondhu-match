@@ -1,0 +1,109 @@
+# BondhuMatch — LIVE
+
+Dating + social app (18+): gallery photo posts (multi-photo slider), discover/swipe,
+match, chat with message limit + refer unlock, notifications, report/block.
+Built from the demo in `~/workspace/your_files/bondhu-match/index.html` — same UI,
+now backed by Firebase (project **ns-it-student-platform**, shared with NS IT
+student platform + Sheru game; all BondhuMatch data is in `bondhu_*` collections).
+
+## Files
+
+| File | What |
+|---|---|
+| `index.html` | Main app (demo UI, admin view removed — admin is separate) |
+| `live.js` | Firebase live layer: auth, feed, swipe/match, chat, refer, report/block |
+| `live.css` | Live-layer styles (live pill, refer banner, badges) |
+| `config.js` | Firebase web config (copied from sheru-boss-game) |
+| `admin.html` | Separate admin panel (login: quicksolutionns@gmail.com or `admins/{uid}`) |
+| `firestore.rules` | **Merged** rules: student platform + Sheru + BondhuMatch |
+
+## Deploy steps (do in this order)
+
+1. **Publish Firestore rules** — Firebase Console → project `ns-it-student-platform`
+   → Firestore → Rules → paste the whole `firestore.rules` from this folder → Publish.
+   ⚠️ This file already contains the student-platform and Sheru rules — do not
+   publish a BondhuMatch-only file, or those apps break. Until rules are published,
+   live login works but profile/feed reads will say "permission denied".
+2. **Enable sign-in methods** — Console → Authentication → Sign-in method:
+   enable **Email/Password** and **Google** (if not already on).
+3. **Authorized domains** — Authentication → Settings → Authorized domains:
+   add your deploy domain (e.g. `bondhu-match.vercel.app`) or Google login fails.
+4. **Deploy the folder** as a static site (Vercel / Netlify / Firebase Hosting):
+   `index.html`, `admin.html`, `live.js`, `live.css`, `config.js`.
+   Main app = `/`, admin = `/admin.html`.
+5. **First admin login** — open `/admin.html`, log in with
+   **quicksolutionns@gmail.com** (same Firebase account as the shop Gmail).
+   If that account has no password yet, create it once via the main app
+   Register, then use it in admin. Extra admins: create doc `admins/{uid}`.
+6. **Settings (optional, in admin → ⚙️ Settings)** — message limit, announcement,
+   Cloudinary. Defaults work without touching anything: **50 free messages,
+   +100 per refer**.
+
+## How it works
+
+- **Auth**: email/password register+login and Google, with 18+ checkbox.
+  Profile setup enforces age ≥ 18. Banned accounts are signed out.
+- **Profile**: `bondhu_users/{uid}` — name, age, city, bio, photo, interests,
+  `referCode`, `referredBy`, `referCount`, `msgUsed`, `msgAllowance`,
+  `premium`, `verified`, `banned`, `status`, `blocked[]`.
+- **Feed**: `bondhu_posts` realtime (newest 60). Multi-photo posts (max 5,
+  slider). Like/comment update Firestore and notify the author.
+  Admin can turn on "posts need approval" in Settings; otherwise posts are live
+  immediately and admin can hide/delete.
+- **Photos**: if Cloudinary cloud name + unsigned preset are set in admin
+  Settings, photos upload there. Otherwise each photo is compressed in the
+  browser (max ~700px JPEG) and stored as a data URL in Firestore.
+- **Discover/swipe**: profiles from `bondhu_users` (approved, 18+, not blocked).
+  Like/super/pass → `bondhu_likes/{from}_{to}`. Mutual like →
+  `bondhu_matches/{uidA_uidB}` + match sheet + notification.
+- **Chat**: `bondhu_messages` (matchId, participants, sender, text, ts).
+  Only matched users can chat. **Message limit = 50 free + 100 per refer**
+  (admin-editable); counter shows in chat, limit popup offers refer/premium.
+  Premium (admin-granted, or 5 refers) = unlimited.
+- **Refer**: share link `?ref=BM-XXXXXX`. When a referred friend finishes
+  profile setup, the referrer gets `msgAllowance +100`, `referCount +1` and a
+  notification (rules allow exactly that credit, nothing else).
+  Unlock tiers are computed from refer count: 1 frame/likes, 3 see-who-liked,
+  5 Premium, 10 Verified, 20 VIP.
+- **Notifications**: `bondhu_notifications` (match, like, comment, refer).
+- **Report/block**: reports → `bondhu_reports` (admin resolves/bans);
+  block adds to own `blocked[]` and hides them everywhere.
+- **Admin** (`admin.html`): stats, admin picture post to feed, announcement,
+  users approve/ban/unban/premium/+100 msgs/delete, posts approve/hide/delete,
+  reports resolve/ban, settings (msg free/per-refer, premium price text,
+  post approval, Cloudinary cloud+preset, announcement) saved to
+  `bondhu_settings/config`.
+- **Offline fallback**: if Firebase/CDN fails, a toast says so and the demo
+  mode (sample profiles, on-device only) keeps working via "Try demo (offline)".
+
+## Cloudinary (optional, recommended for many photos)
+
+1. Free account at cloudinary.com → note your **cloud name**.
+2. Settings → Upload → add an **unsigned** upload preset (e.g. `bondhu_unsigned`).
+3. Admin → ⚙️ Settings → paste cloud name + preset → Save.
+   New post/profile/admin photos then upload to Cloudinary automatically.
+
+## Test checklist after deploy
+
+- [ ] Register with email (18+ ticked) → profile setup → feed opens
+- [ ] Google login works on the deploy domain
+- [ ] Post 2–5 photos → slider shows; second account sees it realtime
+- [ ] Like + comment from second account → author gets notification
+- [ ] Both accounts like each other in Discover → match → chat both ways
+- [ ] Send messages → counter decreases; at 0 the refer popup appears
+- [ ] Open refer link in a fresh browser, register → referrer +100 msgs, +1 refer
+- [ ] Report + block a user → they disappear; report shows in admin
+- [ ] Admin: post a picture, set announcement, change msg limit, ban/unban
+- [ ] Under-18 age in setup is rejected
+
+## Notes / honest limits
+
+- Message-limit and refer credit are enforced in app + rules (a user cannot
+  inflate their own allowance; refer credit is exactly +msgRefer/+1), but a
+  determined user with direct API access could still send messages past the
+  limit — the counter is a product limit, not a hard server quota.
+- Without Cloudinary, photos live inside Firestore documents (~700px JPEG).
+  Fine for launch; switch Cloudinary on before heavy photo traffic.
+- Coins/gifts/contest in the profile hub are still local demo features
+  (not stored in Firestore); premium activation is admin-granted or via
+  5 refers — there is no payment gateway wired yet.
