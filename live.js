@@ -1,5 +1,5 @@
 /* ============================================================
-   BondhuMatch LIVE layer (Firebase compat)
+   Fantasy BD LIVE layer (Firebase compat)
    Demo UI in index.html stays; this file overrides its actions
    with real Firestore data when signed in. If Firebase fails to
    load, the offline demo keeps working (toast explains).
@@ -345,8 +345,8 @@ window.finishSetup=function(){
   var name=$id("pName").value.trim(), age=parseInt($id("pAge").value,10);
   if(!name){$id("setupErr").textContent=L3("Please write your name.","নাম লিখুন","Naam likho.");return;}
   if(!age||age<18){
-    $id("setupErr").textContent=L3("⛔ Sorry, BondhuMatch is strictly 18+. You cannot continue.",
-      "⛔ দুঃখিত, BondhuMatch শুধু ১৮+ দের জন্য।","⛔ BondhuMatch sirf 18+ ke liye hai.");
+    $id("setupErr").textContent=L3("⛔ Sorry, Fantasy BD is strictly 18+. You cannot continue.",
+      "⛔ দুঃখিত, Fantasy BD শুধু ১৮+ দের জন্য।","⛔ Fantasy BD sirf 18+ ke liye hai.");
     return;
   }
   $id("setupErr").textContent="";
@@ -386,8 +386,8 @@ function applyReferral(){
       return db.collection("bondhu_users").doc(liveUser.uid)
         .update({referredBy:referrerUid,referredCode:refParam});
     }).then(function(){
-      notifyUser(referrerUid,"👫",L3("Your friend joined BondhuMatch! +"+settings.msgRefer+" messages unlocked 🎉",
-        "আপনার বন্ধু BondhuMatch-এ যোগ দিয়েছে! +"+settings.msgRefer+" মেসেজ আনলক 🎉",
+      notifyUser(referrerUid,"👫",L3("Your friend joined Fantasy BD! +"+settings.msgRefer+" messages unlocked 🎉",
+        "আপনার বন্ধু Fantasy BD-এ যোগ দিয়েছে! +"+settings.msgRefer+" মেসেজ আনলক 🎉",
         "Dost join hua! +"+settings.msgRefer+" message unlock 🎉"),"refer");
     });
   });
@@ -533,7 +533,7 @@ function postToLocal(id,d){
 }
 window.authorOf=function(post){
   if(post.official||post.author==="admin")
-    return {name:post.authorName||"BondhuMatch",photo:post.authorPhoto||null,grad:5,official:true};
+    return {name:post.authorName||"Fantasy BD",photo:post.authorPhoto||null,grad:5,official:true};
   if(isLive()&&post.author===liveUser.uid)
     return {name:me.name,photo:me.photo,grad:0};
   if(!isLive()&&post.author==="me")return {name:me.name,photo:me.photo,grad:0};
@@ -808,7 +808,7 @@ window.publishPost=function(){
     /* share preview age thekei ready rakha (data-URL photo hole) */
     if(ref&&savedUrls.length)
       window.bmEnsureShareDoc("post",ref.id,liveUser.uid,
-        profile.name+" shared a post on BondhuMatch 💘",
+        profile.name+" shared a post on Fantasy BD 💘",
         caption||"Tap to see the photo, match and message. 18+ only.",
         savedUrls[0]);
     notifyFollowersNewPost();
@@ -1477,7 +1477,7 @@ function renderSpotlight(){
   });
   slides=slides.slice(0,5);
   if(!slides.length){
-    el.innerHTML='<div class="spotlight"><div class="spotInfo"><span class="spotBadge">💘 BondhuMatch</span>'
+    el.innerHTML='<div class="spotlight"><div class="spotInfo"><span class="spotBadge">💘 Fantasy BD</span>'
       +'<h3>'+L3("Meet, match & chat","মিট, ম্যাচ ও চ্যাট","Meet, match aur chat")+'</h3><p>'
       +L3("Post 4–5 photos, follow people, get notified on new posts.",
         "৪–৫ ছবি পোস্ট করুন, ফলো করুন, নতুন পোস্টে নোটিফিকেশন পান।",

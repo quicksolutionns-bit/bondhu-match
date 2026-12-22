@@ -5,18 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:,">
-<title>BondhuMatch — 18+ Dating & Social</title>
-<meta name="description" content="Milo, match karo, chat karo 💘 BondhuMatch — 18+ dating & social. Post, match, message.">
+<title>Fantasy BD — 18+ Dating & Social</title>
+<meta name="description" content="Milo, match karo, chat karo 💘 Fantasy BD — 18+ dating & social. Post, match, message.">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="BondhuMatch">
-<meta property="og:title" content="BondhuMatch — 18+ Dating & Social 💘">
+<meta property="og:site_name" content="Fantasy BD">
+<meta property="og:title" content="Fantasy BD — 18+ Dating & Social 💘">
 <meta property="og:description" content="Milo, match karo, chat karo. Post dekho, match koro, message koro. 18+ only.">
 <meta property="og:url" content="https://bondhu-match.vercel.app/">
 <meta property="og:image" content="https://bondhu-match.vercel.app/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="BondhuMatch — 18+ Dating & Social 💘">
+<meta name="twitter:title" content="Fantasy BD — 18+ Dating & Social 💘">
 <meta name="twitter:description" content="Milo, match karo, chat karo. 18+ only.">
 <meta name="twitter:image" content="https://bondhu-match.vercel.app/og-image.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -357,7 +357,7 @@ input,select,textarea{min-height:44px}
   <aside class="side">
     <span class="badge18"><b>18+</b> ADULTS ONLY</span>
     <h1>Meet someone<br><em>worth your</em><br>hello.</h1>
-    <p>BondhuMatch brings dating and social together — post from your gallery, discover profiles, match, and chat. Safe, simple, and made for Bangladesh.</p>
+    <p>Fantasy BD brings dating and social together — post from your gallery, discover profiles, match, and chat. Safe, simple, and made for Bangladesh.</p>
     <ul>
       <li><span>💘</span> Swipe, match, then message</li>
       <li><span>🖼️</span> Post photos from your own gallery</li>
@@ -372,7 +372,7 @@ input,select,textarea{min-height:44px}
     <div class="screen" id="authScreen">
       <div class="auth">
         <div class="logoRow">
-          <div class="logo"><span class="logoMark">💘</span>BondhuMatch</div>
+          <div class="logo"><span class="logoMark">💘</span>Fantasy BD</div>
           <div class="langBtn" role="group" aria-label="Language">
             <button id="langEn" class="on" onclick="setLang('en')">EN</button>
             <button id="langBn" onclick="setLang('bn')">বাংলা</button>
@@ -412,7 +412,7 @@ input,select,textarea{min-height:44px}
     <div class="screen hidden" id="setupScreen">
       <div class="auth">
         <div class="logoRow">
-          <div class="logo"><span class="logoMark">💘</span>BondhuMatch</div>
+          <div class="logo"><span class="logoMark">💘</span>Fantasy BD</div>
           <span class="badge18"><b>18+</b></span>
         </div>
         <h2 style="font-size:26px;margin:24px 0 6px" data-i18n="setupT">Create your profile</h2>
@@ -450,7 +450,7 @@ input,select,textarea{min-height:44px}
     <!-- ============ APP ============ -->
     <div id="appWrap" class="hidden" style="display:flex;flex-direction:column;flex:1;min-height:0">
       <header class="topbar">
-        <div class="logo"><span class="logoMark">💘</span>BondhuMatch</div>
+        <div class="logo"><span class="logoMark">💘</span>Fantasy BD</div>
         <div class="topActions">
           <div class="langBtn" role="group" aria-label="Language">
             <button id="langEn2" class="on" onclick="setLang('en')">EN</button>
@@ -662,8 +662,8 @@ function person(id){ for(var i=0;i<people.length;i++) if(people[i].id===id) retu
 
 var me = {name:"",age:0,city:"Dhaka",bio:"",photo:null,tags:["Music","Travel"],likes:128};
 var posts = [
- {id:1,author:"admin",text:"Welcome to BondhuMatch 💘 Post from your gallery, discover profiles, and remember: be kind, be real, 18+ only. Report anything that feels wrong — our team checks every report.",
-  art:"💘",artCap:"BondhuMatch is live — say hello!",grad:5,likes:342,liked:false,time:"2h",status:"approved",
+ {id:1,author:"admin",text:"Welcome to Fantasy BD 💘 Post from your gallery, discover profiles, and remember: be kind, be real, 18+ only. Report anything that feels wrong — our team checks every report.",
+  art:"💘",artCap:"Fantasy BD is live — say hello!",grad:5,likes:342,liked:false,time:"2h",status:"approved",
   comments:[{by:"priya",text:"Finally a friendly place like this! 🌸"},{by:"tanvir",text:"Salam everyone from Chattogram 👋"}]},
  {id:2,author:"priya",text:"Evening tea in Sylhet hits different ☕ Who else is a cha-person?",
   art:"☕",artCap:"Sylhet evenings",grad:2,likes:96,liked:false,time:"4h",status:"approved",
@@ -681,7 +681,7 @@ var seenStories = {};
 var notifs = [
  {icon:"💘",text:"<b>3 people</b> liked your profile today. Keep your photos fresh!",time:"1h ago",read:false},
  {icon:"👀",text:"<b>Ayesha</b> viewed your profile.",time:"3h ago",read:false},
- {icon:"📣",text:"<b>BondhuMatch</b> posted: safety tips for first chats.",time:"Yesterday",read:true}
+ {icon:"📣",text:"<b>Fantasy BD</b> posted: safety tips for first chats.",time:"Yesterday",read:true}
 ];
 var reports = [
  {id:1,against:"rasel99",by:"priya",reason:"Spam / scam messages",status:"open",time:"2h ago"}
@@ -783,8 +783,8 @@ function finishSetup(){
   if(!name){ $("setupErr").textContent = lang==="bn"?"নাম লিখুন":"Please write your name."; return; }
   if(!age || age < 18){
     $("setupErr").textContent = lang==="bn"
-      ? "⛔ দুঃখিত, BondhuMatch শুধু ১৮+ দের জন্য।"
-      : "⛔ Sorry, BondhuMatch is strictly 18+. You cannot continue.";
+      ? "⛔ দুঃখিত, Fantasy BD শুধু ১৮+ দের জন্য।"
+      : "⛔ Sorry, Fantasy BD is strictly 18+. You cannot continue.";
     return;
   }
   me.name = name; me.age = age; me.city = $("pCity").value;
@@ -905,7 +905,7 @@ function publishPost(){
   toast(lang==="bn" ? "পোস্ট হয়েছে 🎉" : "Posted to your feed 🎉");
 }
 function authorOf(post){
-  if(post.author==="admin") return {name:"BondhuMatch", grad:5, official:true};
+  if(post.author==="admin") return {name:"Fantasy BD", grad:5, official:true};
   if(post.author==="me") return {name:me.name, photo:me.photo, grad:0};
   return person(post.author) || {name:"User", grad:0};
 }
@@ -1250,7 +1250,7 @@ function openUserProfile(id){
   clearInterval(storyTimer);
   var isMe=(id==="me"), isAdmin=(id==="admin");
   var u=isMe?{name:me.name,age:me.age,city:me.city,bio:me.bio,photo:me.photo,tags:me.tags||[],grad:0,online:true}
-    :isAdmin?{name:"BondhuMatch",city:"Official",bio:"Official BondhuMatch admin account. Be kind, be real, 18+ only.",tags:["Official","Safety"],grad:5,online:true,official:true}
+    :isAdmin?{name:"Fantasy BD",city:"Official",bio:"Official Fantasy BD admin account. Be kind, be real, 18+ only.",tags:["Official","Safety"],grad:5,online:true,official:true}
     :person(id);
   if(!u){toast(L("Profile not found","প্রোফাইল পাওয়া যায়নি","Profile nahi mila"));return;}
   var mine=posts.filter(function(x){return x.author===id&&x.status==="approved";});
@@ -1885,7 +1885,7 @@ function openMsgLimit(){
  +'<button class="btn ghost" style="margin-top:10px" onclick="buyPremium();renderMsgCounter()">👑 '+L("Premium = unlimited messages","প্রিমিয়াম = আনলিমিটেড মেসেজ","Premium = unlimited message")+'</button>');
 }
 function shareRefer(){
- var data={title:"BondhuMatch",text:L("Join BondhuMatch with my link 💘","আমার লিংক দিয়ে BondhuMatch-এ যোগ দাও 💘","Mere link se BondhuMatch join karo 💘"),url:referLink()};
+ var data={title:"Fantasy BD",text:L("Join Fantasy BD with my link 💘","আমার লিংক দিয়ে Fantasy BD-এ যোগ দাও 💘","Mere link se Fantasy BD join karo 💘"),url:referLink()};
  if(navigator.share){navigator.share(data).catch(function(){});}
  else copyRefer();
 }
@@ -2208,9 +2208,9 @@ function bmPrepareAndOpen(kind,id,owner,title,desc,raw){
   catch(e){finish("");}}
 function sharePost(id){
   var p=(typeof posts!=="undefined"?posts:[]).filter(function(x){return String(x.id)===String(id);})[0];
-  var a=p&&typeof authorOf==="function"?authorOf(p):{name:"BondhuMatch"};
+  var a=p&&typeof authorOf==="function"?authorOf(p):{name:"Fantasy BD"};
   var caption=p?(p.text||p.caption||""):"";
-  var title=(a.name||"BondhuMatch")+" "+L("shared a post on BondhuMatch 💘","BondhuMatch এ পোস্ট করেছে 💘","ne BondhuMatch par post kiya 💘");
+  var title=(a.name||"Fantasy BD")+" "+L("shared a post on Fantasy BD 💘","Fantasy BD এ পোস্ট করেছে 💘","ne Fantasy BD par post kiya 💘");
   var desc=caption||L("Tap to see the photo, match and message. 18+ only.","ছবি দেখতে, ম্যাচ ও মেসেজ করতে ক্লিক করুন। শুধু ১৮+।","Photo dekhne, match aur message ke liye tap karo. 18+ only.");
   bmPrepareAndOpen("post",id,p?p.author:"",title,desc,bmPostPhotoRaw(p));}
 function shareProfile(id){
@@ -2219,9 +2219,9 @@ function shareProfile(id){
   else if(typeof person==="function")u=person(id);
   if(!u&&typeof posts!=="undefined"){var p=posts.filter(function(x){return String(x.author)===String(id);})[0];
     if(p&&typeof authorOf==="function")u=authorOf(p);}
-  u=u||{name:"BondhuMatch"};
-  var title=(u.name||"BondhuMatch")+(u.age?", "+u.age:"")+(u.city?" · "+u.city:"")+" — BondhuMatch 💘";
-  var desc=u.bio||((u.tags&&u.tags.length)?u.tags.join(", "):L("BondhuMatch e profile dekho, match koro, message koro. 18+ only.","BondhuMatch এ প্রোফাইল দেখো, ম্যাচ করো, মেসেজ করো। শুধু ১৮+।","BondhuMatch par profile dekho, match karo. 18+ only."));
+  u=u||{name:"Fantasy BD"};
+  var title=(u.name||"Fantasy BD")+(u.age?", "+u.age:"")+(u.city?" · "+u.city:"")+" — Fantasy BD 💘";
+  var desc=u.bio||((u.tags&&u.tags.length)?u.tags.join(", "):L("Fantasy BD e profile dekho, match koro, message koro. 18+ only.","Fantasy BD এ প্রোফাইল দেখো, ম্যাচ করো, মেসেজ করো। শুধু ১৮+।","Fantasy BD par profile dekho, match karo. 18+ only."));
   bmPrepareAndOpen("profile",id,id,title,desc,u.photo||"");}
 function openShareSheet(d){
   window._bmShare=d;
@@ -2230,7 +2230,7 @@ function openShareSheet(d){
    +'<div class="sharePreview"><img src="'+esc(preview)+'" alt="Share preview"><div class="spBody"><b>'+esc(d.title)+'</b><small>'+esc(d.desc)+'</small><small>bondhu-match.vercel.app</small></div></div>'
    +'<p style="font-size:13px">'+(d.warn
      ?L("⚠️ Share picture could not be prepared — banner may show instead. Try again.","⚠️ শেয়ার ছবি তৈরি হয়নি — ব্যানার দেখাতে পারে। আবার চেষ্টা করুন।","⚠️ Share photo taiyaar nahi hui — banner dikh sakta hai.")
-     :L("Wherever you share, this big picture will show. Tap opens BondhuMatch.","যেখানে শেয়ার করবে, এই বড় ছবিটাই দেখাবে। ক্লিক করলে BondhuMatch খুলবে।","Jahan share karoge, yahi badi photo dikhegi. Tap karne par BondhuMatch khulega."))+'</p>' 
+     :L("Wherever you share, this big picture will show. Tap opens Fantasy BD.","যেখানে শেয়ার করবে, এই বড় ছবিটাই দেখাবে। ক্লিক করলে Fantasy BD খুলবে।","Jahan share karoge, yahi badi photo dikhegi. Tap karne par Fantasy BD khulega."))+'</p>' 
    +'<div class="shareGrid">'
    +'<button class="wa" onclick="shareTo(\'wa\')">💬 WhatsApp</button>'
    +'<button class="fb" onclick="shareTo(\'fb\')">f Facebook</button>'

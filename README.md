@@ -1,10 +1,10 @@
-# BondhuMatch — LIVE
+# Fantasy BD — LIVE
 
 Dating + social app (18+): gallery photo posts (multi-photo slider), discover/swipe,
 match, chat with message limit + refer unlock, notifications, report/block.
 Built from the demo in `~/workspace/your_files/bondhu-match/index.html` — same UI,
 now backed by Firebase (project **ns-it-student-platform**, shared with NS IT
-student platform + Sheru game; all BondhuMatch data is in `bondhu_*` collections).
+student platform + Sheru game; all Fantasy BD data is in `bondhu_*` collections).
 
 ## Files
 
@@ -15,14 +15,14 @@ student platform + Sheru game; all BondhuMatch data is in `bondhu_*` collections
 | `live.css` | Live-layer styles (live pill, refer banner, badges) |
 | `config.js` | Firebase web config (copied from sheru-boss-game) |
 | `admin.html` | Separate admin panel (login: quicksolutionns@gmail.com or `admins/{uid}`) |
-| `firestore.rules` | **Merged** rules: student platform + Sheru + BondhuMatch |
+| `firestore.rules` | **Merged** rules: student platform + Sheru + Fantasy BD |
 
 ## Deploy steps (do in this order)
 
 1. **Publish Firestore rules** — Firebase Console → project `ns-it-student-platform`
    → Firestore → Rules → paste the whole `firestore.rules` from this folder → Publish.
    ⚠️ This file already contains the student-platform and Sheru rules — do not
-   publish a BondhuMatch-only file, or those apps break. Until rules are published,
+   publish a Fantasy BD-only file, or those apps break. Until rules are published,
    live login works but profile/feed reads will say "permission denied".
 2. **Enable sign-in methods** — Console → Authentication → Sign-in method:
    enable **Email/Password** and **Google** (if not already on).

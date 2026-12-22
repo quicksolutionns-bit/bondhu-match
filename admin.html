@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BondhuMatch Admin — Control Center</title>
+<title>Fantasy BD Admin — Control Center</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#f6eef2;color:#2b1220}
 header{background:linear-gradient(135deg,#4a1030,#711844 55%,#e8365d);color:#fff;padding:18px 20px;position:sticky;top:0;z-index:20}
@@ -64,7 +64,7 @@ body.simple .side button{padding:15px}
 </style>
 </head>
 <body>
-<header><div class="headRow"><div><h1>🛡️ BondhuMatch Admin</h1><p>Control Center · Users, posts, reports, refer, message limit</p></div>
+<header><div class="headRow"><div><h1>🛡️ Fantasy BD Admin</h1><p>Control Center · Users, posts, reports, refer, message limit</p></div>
 <span class="liveDot"><i></i><span id="liveTxt">Admin</span></span></div></header>
 <div class="wrap">
   <div class="card" id="loginCard" style="max-width:560px;margin:24px auto">
@@ -347,7 +347,7 @@ function renderSettings(b){
     +'<h3>☁️ Cloudinary photo hosting</h3><p class="muted">Free cloud name + <b>unsigned</b> preset. Empty = compressed photo Firestore e thakbe.</p><div class="grid2">'
     +'<div><label>Cloud name</label><input id="sCloud" value="'+esc(settings.cloudinaryCloud||"")+'" placeholder="e.g. bondhumatch"></div>'
     +'<div><label>Upload preset (unsigned)</label><input id="sPreset" value="'+esc(settings.cloudinaryPreset||"")+'" placeholder="e.g. bondhu_unsigned"></div></div>'
-    +'<label>Telegram bot username (e.g. BondhuMatchBot) — token website e rakhba na, server bot e thakbe</label><input id="sTelegram" value="'+esc(settings.telegramBot||"")+'" placeholder="BondhuMatchBot">'
+    +'<label>Telegram bot username (e.g. FantasyBDBot) — token website e rakhba na, server bot e thakbe</label><input id="sTelegram" value="'+esc(settings.telegramBot||"")+'" placeholder="FantasyBDBot">'
     +'<label>Announcement / notice</label><textarea id="sAnn" rows="2">'+esc(settings.announcement||"")+'</textarea>'
     +'<button class="btn" onclick="saveSettings()">💾 Save settings</button></div>'
     +'<div class="card adv"><h3>📥 Report &amp; Backup</h3>'
@@ -478,7 +478,7 @@ function publishAdminPost(){
   if(!caption&&!adminPhotos.length){toast("Write something or add a photo first");return;}
   toast("Publishing…");
   Promise.all(adminPhotos.map(uploadPhoto)).then(function(urls){
-    return db.collection("bondhu_posts").add({author:me.uid,authorName:"BondhuMatch",authorPhoto:"",official:true,photos:urls,caption:caption,likes:[],comments:[],approved:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+    return db.collection("bondhu_posts").add({author:me.uid,authorName:"Fantasy BD",authorPhoto:"",official:true,photos:urls,caption:caption,likes:[],comments:[],approved:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
   }).then(function(){adminPhotos=[];render();toast("Admin post is live 🎉 Check the feed");}).catch(err);
 }
 </script>
