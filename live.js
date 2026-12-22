@@ -532,7 +532,8 @@ function userToPerson(uid,d){
     status:d.banned?"banned":(d.status||"approved"),
     bio:d.bio||"",tags:d.interests||[],photo:d.photo||null,
     country:d.country||"Bangladesh",language:d.language||"Bangla",
-    premium:!!d.premium,verified:!!d.verified,wishlist:d.wishlist||[],wishlistPublic:d.wishlistPublic!==false,points:d.points||0,streak:d.streak||0
+    premium:!!d.premium,verified:!!d.verified,wishlist:d.wishlist||[],wishlistPublic:d.wishlistPublic!==false,points:d.points||0,streak:d.streak||0,
+    msgPrivacy:(d.msgPrivacy==="matches"||d.msgPrivacy==="nobody")?d.msgPrivacy:"everyone"
   };
 }
 function postToLocal(id,d){
@@ -664,11 +665,16 @@ function startListeners(){
         var other=(d.participants||[]).filter(function(x){return x!==uid;})[0];
         if(!other||blocked[other])return;
         seen[other]=true;matchIdByOther[other]=doc.id;
+        var isMatched=d.matched===true||d.direct!==true; /* purono match doc e direct flag nai */
         if(!matches[other])matches[other]={unread:0,msgs:[
-          {from:"sys",text:L3("You matched! Start kindly and be respectful 💘",
+          {from:"sys",text:isMatched?L3("You matched! Start kindly and be respectful 💘",
             "আপনারা ম্যাচ করেছেন! সম্মান দিয়ে কথা শুরু করুন 💘",
-            "Match ho gaya! Respect se baat shuru karo 💘")}]};
+            "Match ho gaya! Respect se baat shuru karo 💘")
+            :L3("Direct message — be kind and respectful 💬",
+            "ডাইরেক্ট মেসেজ — ভদ্র ও সম্মান দিয়ে কথা বলুন 💬",
+            "Direct message — respect se baat karo 💬")}]};
         matches[other].matchId=doc.id;
+        matches[other].matched=isMatched;matches[other].direct=!isMatched;
       });
       Object.keys(matches).forEach(function(k){if(!seen[k])delete matches[k];});
       rebuildDeck();
@@ -710,15 +716,24 @@ function startListeners(){
         var temps=(matches[other].msgs||[]).filter(function(m){
           return m._temp&&!docClientIds[m._temp];
         });
-        var msgs=[{from:"sys",text:L3("You matched! Start kindly and be respectful 💘",
+        var msgs=[{from:"sys",text:(matches[other].matched?L3("You matched! Start kindly and be respectful 💘",
           "আপনারা ম্যাচ করেছেন! সম্মান দিয়ে কথা শুরু করুন 💘",
-          "Match ho gaya! Respect se baat shuru karo 💘")}];
+          "Match ho gaya! Respect se baat shuru karo 💘")
+          :L3("Direct message — be kind and respectful 💬",
+          "ডাইরেক্ট মেসেজ — ভদ্র ও সম্মান দিয়ে কথা বলুন 💬",
+          "Direct message — respect se baat karo 💬"))}];
         docs.forEach(function(d){
           msgs.push({from:d.sender===uid?"me":"them",text:d.text||"",id:d._id||"",
             kind:d.kind||"text",photo:d.photo||"",timerSec:d.timerSec||10,
             viewedAt:d.viewedAt||0,deleted:!!d.deleted,
             ts:d.ts&&d.ts.toMillis?d.ts.toMillis():(d.clientTs||0)});
         });
+        /* legacy message-request text (accept system bondho) chat ei dekhabe */
+        var legacyIn=msgReqIn[other],legacyOut=msgReqOut[other];
+        if(legacyIn&&legacyIn.text&&!docs.some(function(d){return d.text===legacyIn.text;}))
+          msgs.push({from:"them",text:legacyIn.text,ts:legacyIn.clientTs||0});
+        if(legacyOut&&legacyOut.text&&!docs.some(function(d){return d.text===legacyOut.text;}))
+          msgs.push({from:"me",text:legacyOut.text,ts:legacyOut.clientTs||0});
         matches[other].msgs=msgs.concat(temps);
         var readAt=lastRead[mid]||0;
         matches[other].unread=(currentChat===other)?0:docs.filter(function(d){
@@ -744,7 +759,7 @@ function startListeners(){
       if(typeof renderProfile==="function")renderProfile();
       if(typeof renderFollowStats==="function")renderFollowStats();
     },onErr));
-  /* message requests (inbox request system) */
+  /* legacy message requests (accept system off; shown as direct chats) */
   unsubs.push(db.collection("bondhu_msg_requests").where("to","==",uid).limit(100)
     .onSnapshot(function(snap){
       msgReqIn={};snap.forEach(function(doc){var d=doc.data()||{};d._id=doc.id;msgReqIn[d.from]=d;});
@@ -1113,7 +1128,7 @@ window.resolveSwipe=function(action){
         var mid=participants.join("_");
         matchIdByOther[p.id]=mid;
         return db.collection("bondhu_matches").doc(mid).set({
-          participants:participants,
+          participants:participants,matched:true,
           createdAt:firebase.firestore.FieldValue.serverTimestamp(),
           lastText:"",lastTs:firebase.firestore.FieldValue.serverTimestamp()
         },{merge:true}).then(function(){
@@ -1132,7 +1147,7 @@ window.resolveSwipe=function(action){
 };
 
 
-/* ---------- message everywhere: match = chat, no match = inbox request ---------- */
+/* ---------- direct message everywhere: no match/accept needed ---------- */
 function ensurePerson(id){
   if(typeof person==="function"&&person(id))return person(id);
   var p={id:id,name:"User",age:"",city:"",km:0,grad:gradFor(id),likesYou:false,
@@ -1155,7 +1170,8 @@ function createMatchWith(p){
   if(!matches[p.id])matches[p.id]={unread:0,msgs:[{from:"sys",
     text:L3("You matched! Start kindly and be respectful 💘","আপনারা ম্যাচ করেছেন! সম্মান দিয়ে কথা শুরু করুন 💘","Match ho gaya 💘")}]};
   matches[p.id].matchId=mid;
-  return db.collection("bondhu_matches").doc(mid).set({participants:participants,
+  if(matches[p.id])matches[p.id].matched=true;
+  return db.collection("bondhu_matches").doc(mid).set({participants:participants,matched:true,
     createdAt:firebase.firestore.FieldValue.serverTimestamp(),lastText:"",
     lastTs:firebase.firestore.FieldValue.serverTimestamp()},{merge:true}).then(function(){return true;});
 }
@@ -1183,120 +1199,130 @@ function likePerson(id){
   }).catch(function(e){toast("⚠️ "+friendlyErr(e));return false;});
 }
 window.bmLikeFromMsg=function(id){likePerson(id);};
+function msgPrivacyOf(p){
+  return (p&&(p.msgPrivacy==="matches"||p.msgPrivacy==="nobody"))?p.msgPrivacy:"everyone";
+}
+/* Direct message: accept lagbe na. Privacy: everyone (default) /
+   matches (sudhu mutual match) / nobody (keu na). Block sobsomoy kaj kore. */
+function canMessagePerson(p){
+  if(!p||blocked[p.id])return false;
+  var priv=msgPrivacyOf(p);
+  if(priv==="everyone")return true;
+  if(priv==="matches")return !!(matches[p.id]&&matches[p.id].matched);
+  return false; /* nobody */
+}
+function ensureDirectChat(p){
+  if(matches[p.id])return Promise.resolve(true);
+  var sys={from:"sys",text:L3("Direct message — be kind and respectful 💬",
+    "ডাইরেক্ট মেসেজ — ভদ্র ও সম্মান দিয়ে কথা বলুন 💬",
+    "Direct message — respect se baat karo 💬")};
+  matches[p.id]={unread:0,msgs:[sys],direct:true,matched:false};
+  if(!isLive())return Promise.resolve(true);
+  var participants=[liveUser.uid,p.id].sort(),mid=participants.join("_");
+  matchIdByOther[p.id]=mid;matches[p.id].matchId=mid;
+  var ref=db.collection("bondhu_matches").doc(mid);
+  return ref.get().then(function(doc){
+    if(doc.exists){ /* purono match/chat doc overwrite na */
+      var d=doc.data()||{};
+      matches[p.id].matched=d.matched===true||d.direct!==true;
+      matches[p.id].direct=!matches[p.id].matched;
+      return true;
+    }
+    return ref.set({participants:participants,
+      direct:true,createdBy:liveUser.uid,
+      createdAt:firebase.firestore.FieldValue.serverTimestamp(),lastText:"",
+      lastTs:firebase.firestore.FieldValue.serverTimestamp()})
+      .then(function(){return true;});
+  });
+}
+function seedLegacyRequest(id){
+  var inc=msgReqIn[id],out=msgReqOut[id];
+  if(!matches[id])return;
+  function has(text){return matches[id].msgs.some(function(m){return m.text===text;});}
+  if(inc&&inc.text&&!has(inc.text))matches[id].msgs.push({from:"them",text:inc.text,ts:inc.clientTs||0});
+  if(out&&out.text&&!has(out.text))matches[id].msgs.push({from:"me",text:out.text,ts:out.clientTs||0});
+  if(isLive()&&inc&&inc.status==="pending"){
+    inc.status="accepted"; /* legacy request ekhn direct chat */
+    db.collection("bondhu_msg_requests").doc(id+"_"+liveUser.uid)
+      .update({status:"accepted",ts:firebase.firestore.FieldValue.serverTimestamp()}).catch(function(){});
+  }
+}
+function openDirectChat(p){
+  return ensureDirectChat(p).then(function(){
+    seedLegacyRequest(p.id);
+    if(typeof closeSheet==="function")closeSheet();
+    openChat(p.id);
+    if(typeof renderMatches== "function")renderMatches();
+    return true;
+  }).catch(function(e){
+    delete matches[p.id];delete matchIdByOther[p.id];
+    toast("🔒 "+L3("This person is not accepting messages right now.",
+      "এই ব্যক্তি এখন মেসেজ নিচ্ছেন না।","Ye abhi message nahi le raha."));
+    return false;
+  });
+}
+function msgPrivacySheet(p){
+  var priv=msgPrivacyOf(p);
+  var head='<div style="text-align:center">'+avaHTML(p,"avaLg")+"<h3>"+escHtml(p.name)
+    +(p.age?", "+p.age:"")+'</h3><p class="sub">📍 '+escHtml(p.city||"")+"</p></div>";
+  openSheet(head+"<p>🔒 <b>"+escHtml(p.name)+"</b> "
+    +(priv==="nobody"
+      ?L3("has turned messages off for everyone.",
+          "সবার জন্য মেসেজ বন্ধ করে রেখেছেন।","ne sabke liye message band rakha hai.")
+      :L3("only accepts messages from people they matched with. Like them — if they like you back, chat opens instantly.",
+          "শুধু ম্যাচ করা মানুষের মেসেজ নেন। লাইক করুন — সে লাইক ফেরত দিলেই চ্যাট খুলবে।",
+          "sirf match walo ka message leta hai. Like karo — like back aate hi chat khulega."))
+    +'</p><div class="stack">'
+    +(priv==="nobody"?"":'<button class="btn" onclick="bmLikeFromMsg(\''+p.id+'\')">♥ '
+      +L3("Like to match","ম্যাচ করতে লাইক করুন","Match ke liye like karo")+"</button>")
+    +'<button class="btn ghost" onclick="openUserProfile(\''+p.id+'\')">👁 '
+    +L3("View profile","প্রোফাইল দেখুন","Profile dekho")+"</button>"
+    +'<button class="btn ghost" onclick="openReport(\''+p.id+'\',\'profile\')">⚠️ '
+    +L3("Report / Block","রিপোর্ট / ব্লক","Report / Block")+"</button>"
+    +'<button class="btn ghost" onclick="closeSheet()">'+L3("Close","বন্ধ করুন","Band karo")+"</button></div>");
+}
 window.bmMessage=function(id){
-  if(!id)return;
-  if(isLive()&&id===liveUser.uid){toast(L3("This is your own profile","এটা আপনার নিজের প্রোফাইল","Ye aapka profile hai"));return;}
+  if(!id)return Promise.resolve(false);
+  if(isLive()&&id===liveUser.uid){toast(L3("This is your own profile","এটা আপনার নিজের প্রোফাইল","Ye aapka profile hai"));return Promise.resolve(false);}
   if(id==="admin"||id==="me"){
-    openSheet("<h3>💘 Fantasy BD</h3><p>"+L3("Official account — post, match and message real people from Discover or the feed.",
+    openSheet("<h3>💘 Fantasy BD</h3><p>"+L3("Official account — message real people from Discover or the feed.",
       "অফিসিয়াল অ্যাকাউন্ট — ডিসকভার বা ফিড থেকে আসল মানুষকে মেসেজ করুন।","Official account — Discover ya feed se logo ko message karo.")
       +'</p><div class="stack"><button class="btn" onclick="closeSheet();go(\'discover\')">💘 '
       +L3("Discover people","মানুষ খুঁজুন","Log dhundo")+'</button><button class="btn ghost" onclick="closeSheet()">'
-      +L3("Close","বন্ধ করুন","Band karo")+"</button></div>");return;
+      +L3("Close","বন্ধ করুন","Band karo")+"</button></div>");return Promise.resolve(false);
   }
-  if(blocked[id]){toast(L3("This user is blocked 🚫","এই ইউজার ব্লক করা 🚫","User blocked hai 🚫"));return;}
+  if(blocked[id]){toast(L3("This user is blocked 🚫","এই ইউজার ব্লক করা 🚫","User blocked hai 🚫"));return Promise.resolve(false);}
   var p=ensurePerson(id);
-  if(matches[id]){if(typeof closeSheet==="function")closeSheet();openChat(id);return;}
-  var inc=msgReqIn[id],out=msgReqOut[id];
-  var head='<div style="text-align:center">'+avaHTML(p,"avaLg")+"<h3>"+escHtml(p.name)
-    +(p.age?", "+p.age:"")+"</h3><p class=\"sub\">📍 "+escHtml(p.city||"")+"</p></div>";
-  if(inc&&inc.status==="pending"){
-    openSheet(head+"<p>✉️ <b>"+escHtml(p.name)+"</b> "
-      +L3("sent you a message request:","আপনাকে মেসেজ রিকোয়েস্ট পাঠিয়েছে:","ne message request bheja:")
-      +'</p><div class="bubble them" style="max-width:100%">'+escHtml(inc.text||"")+'</div>'
-      +'<div class="stack" style="margin-top:14px"><button class="btn" onclick="bmAcceptMsgRequest(\''+id+'\')">💬 '
-      +L3("Accept & chat","গ্রহণ করে চ্যাট করুন","Accept karke chat karo")+'</button>'
-      +'<button class="btn ghost" onclick="bmDeclineMsgRequest(\''+id+'\')">'
-      +L3("Decline","না করুন","Decline")+'</button>'
-      +'<button class="btn ghost" onclick="openUserProfile(\''+id+'\')">👁 '
-      +L3("View profile","প্রোফাইল দেখুন","Profile dekho")+"</button></div>");return;
+  function go(){
+    if(matches[id]){if(typeof closeSheet==="function")closeSheet();seedLegacyRequest(id);openChat(id);return Promise.resolve(true);} /* purono chat history/report dekha jabe, send privacy diye block hobe */
+    if(!canMessagePerson(p)){msgPrivacySheet(p);return Promise.resolve(false);}
+    return openDirectChat(p); /* accept charai direct chat */
   }
-  var sent=out&&out.status==="pending";
-  openSheet(head
-    +"<p>"+(sent
-      ?L3("⏳ Request sent — chat opens when they accept. You can update your first message below.",
-          "⏳ রিকোয়েস্ট পাঠানো হয়েছে — সে গ্রহণ করলেই চ্যাট খুলবে। নিচে প্রথম মেসেজ বদলাতে পারেন।",
-          "⏳ Request bheja — accept karte hi chat khulega.")
-      :L3("Not matched yet. Send a <b>message request</b> — chat opens when they accept. Be kind 💘",
-          "এখনো ম্যাচ হয়নি। <b>মেসেজ রিকোয়েস্ট</b> পাঠান — সে গ্রহণ করলেই চ্যাট খুলবে। ভদ্র থাকুন 💘",
-          "Abhi match nahi. <b>Message request</b> bhejo — accept karte hi chat khulega 💘"))
-    +'</p><div class="field"><label>'+L3("First message","প্রথম মেসেজ","Pehla message")
-    +'</label><textarea id="bmReqText" rows="3" maxlength="300" placeholder="'
-    +L3("Hi! I liked your profile 😊","হাই! আপনার প্রোফাইল ভালো লেগেছে 😊","Hi! Profile achha laga 😊")
-    +'">'+escHtml(sent?(out.text||""):"")+"</textarea></div>"
-    +'<div class="stack"><button class="btn" onclick="bmSendMsgRequest(\''+id+'\')">✉️ '
-    +(sent?L3("Update request","রিকোয়েস্ট আপডেট করুন","Request update karo")
-          :L3("Send message request","মেসেজ রিকোয়েস্ট পাঠান","Message request bhejo"))+"</button>"
-    +'<button class="btn ghost" onclick="bmLikeFromMsg(\''+id+'\')">♥ '
-    +L3("Like to match","ম্যাচ করতে লাইক করুন","Match ke liye like karo")+"</button>"
-    +'<button class="btn ghost" onclick="openUserProfile(\''+id+'\')">👁 '
-    +L3("View profile","প্রোফাইল দেখুন","Profile dekho")+"</button>"
-    +'<button class="btn ghost" onclick="closeSheet()">'+L3("Close","বন্ধ করুন","Band karo")+"</button></div>");
-  setTimeout(function(){var t=$id("bmReqText");if(t)t.focus();},80);
-};
-window.bmSendMsgRequest=function(id){
-  var p=ensurePerson(id),el=$id("bmReqText");
-  var text=((el&&el.value)||"").trim()||L3("Hi! I liked your profile 😊","হাই! আপনার প্রোফাইল ভালো লেগেছে 😊","Hi! Profile achha laga 😊");
-  if(matches[id]){closeSheet();openChat(id);return;}
-  var already=msgReqOut[id]&&msgReqOut[id].status==="pending";
-  if(!already&&!unlimitedNow()&&typeof msgLeft==="function"&&msgLeft()<=0){window.openMsgLimit();return;}
-  if(!isLive()){
-    msgReqOut[id]={from:"me",to:id,text:text,status:"pending"};
-    closeSheet();toast(L3("✉️ Message request sent to ","✉️ মেসেজ রিকোয়েস্ট পাঠানো হয়েছে ","✉️ Request bheja ")+p.name);
-    if(typeof renderMatches==="function")renderMatches();return;
+  if(isLive()&&!matches[id]){
+    /* fresh privacy + recipient block check (people list purono hote pare) */
+    return db.collection("bondhu_users").doc(id).get().then(function(doc){
+      if(doc.exists){
+        var d=doc.data()||{};
+        p.msgPrivacy=(d.msgPrivacy==="matches"||d.msgPrivacy==="nobody")?d.msgPrivacy:"everyone";
+        if(Array.isArray(d.blocked)&&d.blocked.indexOf(liveUser.uid)>-1)p.msgPrivacy="nobody";
+        if(d.banned||d.status==="banned")p.msgPrivacy="nobody";
+      }
+      return go();
+    }).catch(function(){return go();});
   }
-  var FV=firebase.firestore.FieldValue;
-  var req={from:liveUser.uid,to:id,fromName:profile.name||"User",text:text.slice(0,300),
-    status:"pending",clientTs:Date.now(),ts:FV.serverTimestamp()};
-  msgReqOut[id]=Object.assign({},req,{ts:null});
-  db.collection("bondhu_msg_requests").doc(liveUser.uid+"_"+id).set(req)
-  .then(function(){
-    /* request er sathe like-o jay, tai like-back hole match hobe */
-    return db.collection("bondhu_likes").doc(liveUser.uid+"_"+id).set({
-      from:liveUser.uid,to:id,action:"like",ts:FV.serverTimestamp()}).catch(function(){});
-  }).then(function(){
-    if(!already&&!unlimitedNow()){
-      profile.msgUsed=(profile.msgUsed||0)+1;syncMsgCounter();
-      return db.collection("bondhu_users").doc(liveUser.uid).update({msgUsed:FV.increment(1)}).catch(function(){});
-    }
-  }).then(function(){
-    notifyUser(id,"✉️",profile.name+L3(" sent you a message request 💬 Open Message tab to accept.",
-      " আপনাকে মেসেজ রিকোয়েস্ট পাঠিয়েছে 💬 গ্রহণ করতে Message ট্যাব খুলুন।",
-      " ne message request bheja 💬 Message tab mein accept karo."),"msg_request");
-    closeSheet();
-    toast(L3("✉️ Request sent — chat opens when ","✉️ রিকোয়েস্ট গেছে — গ্রহণ করলেই চ্যাট খুলবে: ","✉️ Request bheja — accept par chat: ")+p.name);
-    if(typeof renderMatches==="function")renderMatches();
-  }).catch(function(e){toast("⚠️ "+friendlyErr(e));});
+  return go();
 };
-window.bmAcceptMsgRequest=function(id){
-  var p=ensurePerson(id),inc=msgReqIn[id]||{};
-  function done(){
-    if(inc.text&&matches[id])matches[id].msgs.push({from:"them",text:inc.text,ts:Date.now()});
-    delete msgReqIn[id];
-    if(typeof closeSheet==="function")closeSheet();
-    toast(L3("💬 Chat opened with ","💬 চ্যাট খুলেছে: ","💬 Chat khula: ")+p.name);
-    openChat(id);
-    if(typeof renderMatches==="function")renderMatches();
-  }
-  if(!isLive()){createMatchWith(p).then(done);return;}
-  var FV=firebase.firestore.FieldValue;
-  db.collection("bondhu_likes").doc(liveUser.uid+"_"+id).set({
-    from:liveUser.uid,to:id,action:"like",ts:FV.serverTimestamp()}).catch(function(){})
-  .then(function(){return createMatchWith(p);})
-  .then(function(){
-    return db.collection("bondhu_msg_requests").doc(id+"_"+liveUser.uid)
-      .update({status:"accepted",ts:FV.serverTimestamp()}).catch(function(){});
-  }).then(function(){
-    notifyUser(id,"💬",profile.name+L3(" accepted your message request — chat is open!",
-      " আপনার মেসেজ রিকোয়েস্ট গ্রহণ করেছে — চ্যাট খুলেছে!"," ne request accept kiya — chat khul gaya!"),"msg_request");
-    done();
-  }).catch(function(e){toast("⚠️ "+friendlyErr(e));});
-};
+/* Legacy naam rakha holo (purono button/cache): accept/decline nai,
+   request text shoho direct chat khulbe. */
+window.bmSendMsgRequest=function(id){return window.bmMessage(id);};
+window.bmAcceptMsgRequest=function(id){return window.bmMessage(id);};
 window.bmDeclineMsgRequest=function(id){
   var p=ensurePerson(id);delete msgReqIn[id];
   if(isLive())db.collection("bondhu_msg_requests").doc(id+"_"+liveUser.uid)
     .update({status:"declined",ts:firebase.firestore.FieldValue.serverTimestamp()}).catch(function(){});
   if(typeof closeSheet==="function")closeSheet();
-  toast(L3("Request declined","রিকোয়েস্ট না করা হয়েছে","Request decline ho gaya"));
+  toast(L3("Hidden. You can block from their profile if needed 🚫",
+    "লুকানো হয়েছে। দরকার হলে প্রোফাইল থেকে ব্লক করুন 🚫","Hide ho gaya. Zarurat ho to profile se block karo 🚫"));
   if(typeof renderMatches==="function")renderMatches();
 };
 
@@ -1459,14 +1485,12 @@ window.bmStoryReply=function(authorId){
   var el=$id("storyReplyText"),text=((el&&el.value)||"").trim();
   if(!text){toast(L3("Write a reply first","আগে উত্তর লিখুন","Pehle reply likho"));return;}
   clearInterval(storyTimer);
-  if(matches[authorId]){
-    closeSheet();openChat(authorId);
-    setTimeout(function(){var inp=$id("chatText");if(inp){inp.value="📸 "+text;window.sendChat();}},150);
-    return;
-  }
-  /* match na hole story reply = message request */
-  window.bmMessage(authorId);
-  setTimeout(function(){var t=$id("bmReqText");if(t)t.value="📸 "+L3("Story reply: ","স্টোরির উত্তর: ","Story reply: ")+text;},60);
+  /* story reply = direct message (accept lagbe na) */
+  window.bmMessage(authorId).then(function(ok){
+    if(!ok||currentChat!==authorId)return;
+    var inp=$id("chatText");
+    if(inp){inp.value="📸 "+L3("Story reply: ","স্টোরির উত্তর: ","Story reply: ")+text;window.sendChat();}
+  });
 };
 window.bmDeleteStory=function(id){
   stories=stories.filter(function(s){return s.id!==id;});
@@ -1514,26 +1538,27 @@ setInterval(function(){window.bmReferProgress(false);},30*60*1000);
 window.renderMatches=function(){
   var el=$id("matchList");if(!el)return;
   var ids=Object.keys(matches).filter(function(id){return !blocked[id];});
-  var inIds=Object.keys(msgReqIn).filter(function(id){
-    return msgReqIn[id].status==="pending"&&!blocked[id]&&!matches[id];});
-  var outIds=Object.keys(msgReqOut).filter(function(id){
-    return msgReqOut[id].status==="pending"&&!blocked[id]&&!matches[id];});
+  /* legacy pending request = ekhn direct chat row (accept/decline nai) */
+  var legacyIds={};
+  Object.keys(msgReqIn).forEach(function(id){
+    if(msgReqIn[id].status==="pending"&&!blocked[id]&&!matches[id])legacyIds[id]=msgReqIn[id].text||"";});
+  Object.keys(msgReqOut).forEach(function(id){
+    if(msgReqOut[id].status==="pending"&&!blocked[id]&&!matches[id]&&!(id in legacyIds))
+      legacyIds[id]=L3("You: ","আপনি: ","Aap: ")+(msgReqOut[id].text||"");});
+  var legacyList=Object.keys(legacyIds);
   var html="";
-  if(inIds.length){
-    html+='<h3 style="margin:6px 0 10px">✉️ '+L3("Message requests","মেসেজ রিকোয়েস্ট","Message requests")
-      +' <span class="unread">'+inIds.length+"</span></h3>"
-      +inIds.map(function(id){
-        var p=ensurePerson(id),r=msgReqIn[id];
-        return '<div class="matchRow"><button class="profileLink" onclick="openUserProfile(\''+id+'\')" aria-label="View profile">'
+  if(ids.length||legacyList.length){
+    html+='<h3 style="margin:6px 0 10px">💬 '+L3("Your chats","আপনার চ্যাট","Aapki chat")+"</h3>"
+      +legacyList.map(function(id){
+        var p=ensurePerson(id);
+        return '<div class="matchRow" onclick="bmMessage(\''+id+'\')" role="button">'
+          +'<button class="profileLink" onclick="event.stopPropagation();openUserProfile(\''+id+'\')" aria-label="View profile">'
           +avaHTML(p,"avaSm")+'</button><span style="flex:1;min-width:0"><b>'+escHtml(p.name)
-          +(p.age?", "+p.age:"")+"</b><small>"+escHtml(r.text||"")+"</small></span>"
-          +'<button class="followBtn" onclick="bmAcceptMsgRequest(\''+id+'\')">💬 '
-          +L3("Accept","গ্রহণ","Accept")+'</button>'
-          +'<button class="favBtn" onclick="bmDeclineMsgRequest(\''+id+'\')" aria-label="Decline">✕</button></div>';
-      }).join("");
-  }
-  if(ids.length){
-    html+='<h3 style="margin:14px 0 10px">💬 '+L3("Your chats","আপনার চ্যাট","Aapki chat")+"</h3>"
+          +(p.age?", "+p.age:"")+"</b><small>"+escHtml(legacyIds[id])+"</small></span>"
+          +'<span class="unread">1</span>'
+          +'<button class="followBtn" onclick="event.stopPropagation();bmMessage(\''+id+'\')">✉️ '
+          +L3("Message","মেসেজ","Message")+"</button></div>";
+      }).join("")
       +ids.map(function(id){
         var p=ensurePerson(id),m=matches[id];
         var real=(m.msgs||[]).filter(function(x){return x.from!=="sys";});
@@ -1550,25 +1575,15 @@ window.renderMatches=function(){
           +L3("Message","মেসেজ","Message")+"</button></div>";
       }).join("");
   }
-  if(outIds.length){
-    html+='<h3 style="margin:14px 0 10px">⏳ '+L3("Requests you sent","আপনার পাঠানো রিকোয়েস্ট","Bheje hue requests")+"</h3>"
-      +outIds.map(function(id){
-        var p=ensurePerson(id);
-        return '<div class="matchRow"><button class="profileLink" onclick="openUserProfile(\''+id+'\')">'
-          +avaHTML(p,"avaSm")+'</button><span style="flex:1;min-width:0"><b>'+escHtml(p.name)
-          +"</b><small>"+L3("Waiting for accept…","গ্রহণের অপেক্ষায়…","Accept ka wait…")+"</small></span>"
-          +msgBtnHTML(id)+"</div>";
-      }).join("");
-  }
-  if(!ids.length){
+  if(!ids.length&&!legacyList.length){
     var sug=(typeof people!=="undefined"?people:[]).filter(function(p){
       return p.status==="approved"&&!blocked[p.id]&&!matches[p.id]
         &&!(isLive()&&p.id===liveUser.uid);}).slice(0,6);
     html+='<div class="empty"><div class="big">💬</div><h3>'
-      +L3("No matches yet — message anyone","এখনো ম্যাচ নেই — কাউকে মেসেজ করুন","Abhi match nahi — kisi ko message karo")
-      +"</h3><p>"+L3("Tap Message on any profile and send a request. Chat opens when they accept — or like each other in Discover for an instant match.",
-        "যেকোনো প্রোফাইলে Message চাপুন, রিকোয়েস্ট পাঠান। সে গ্রহণ করলেই চ্যাট খুলবে — অথবা ডিসকভারে দুজন লাইক করলেই ম্যাচ।",
-        "Kisi profile par Message dabao, request bhejo. Accept karte hi chat khulega.")
+      +L3("No chats yet — message anyone","এখনো চ্যাট নেই — কাউকে মেসেজ করুন","Abhi chat nahi — kisi ko message karo")
+      +"</h3><p>"+L3("Tap Message on any profile and chat directly — no match or accept needed. Their privacy setting may limit who can message.",
+        "যেকোনো প্রোফাইলে Message চাপলেই সরাসরি চ্যাট — ম্যাচ বা গ্রহণ লাগবে না। তার প্রাইভেসি সেটিং অনুযায়ী সীমা থাকতে পারে।",
+        "Kisi profile par Message dabate hi direct chat — match ya accept nahi chahiye.")
       +'</p><button class="btn small" onclick="go(\'discover\')">💘 '+t("navDiscover")+"</button></div>";
     if(sug.length){
       html+='<h3 style="margin:14px 0 10px">💘 '+L3("People you can message","যাদের মেসেজ করতে পারেন","Jinhe message kar sakte ho")+"</h3>"
@@ -1607,10 +1622,13 @@ window.sendChat=function(){
   if(!text||!currentChat)return;
   var other=currentChat,mid=matchIdByOther[other];
   if(!mid||!matches[other]){
-    toast(L3("Chat opens after a match 💘","ম্যাচের পর চ্যাট খুলবে 💘","Match ke baad chat 💘"));
+    toast(L3("Tap Message on their profile to start 💬","শুরু করতে প্রোফাইলে Message চাপুন 💬","Profile par Message dabao 💬"));
     return;
   }
   if(blocked[other]){toast(L3("This user is blocked 🚫","এই ইউজার ব্লক করা 🚫","User blocked hai 🚫"));return;}
+  if(!canMessagePerson(ensurePerson(other))){
+    toast("🔒 "+L3("This person is not accepting messages right now.",
+      "এই ব্যক্তি এখন মেসেজ নিচ্ছেন না।","Ye abhi message nahi le raha."));return;}
   var premium=unlimitedNow();
   var left=(typeof msgLeft==="function")?msgLeft():99;
   if(!premium&&left<=0){window.openMsgLimit();return;}
@@ -1633,7 +1651,10 @@ window.sendChat=function(){
       lastText:text.slice(0,120),lastTs:FV.serverTimestamp()}).catch(function(){});
   }).catch(function(e){
     profile.msgUsed=Math.max(0,(profile.msgUsed||1)-1);syncMsgCounter();
-    toast("⚠️ "+friendlyErr(e));
+    matches[other].msgs=matches[other].msgs.filter(function(m){return m._temp!==clientMsgId;});
+    if(currentChat===other&&typeof renderChat==="function")renderChat();
+    toast("🔒 "+L3("Message could not be sent — they may have changed privacy or blocked you.",
+      "মেসেজ যায়নি — সে প্রাইভেসি বদলেছে বা ব্লক করেছে হতে পারে।","Message nahi gaya — privacy/block ho sakta hai."));
   });
   if(!premium){
     var leftNow=(typeof msgLeft==="function")?msgLeft():99;
@@ -2073,14 +2094,50 @@ function toggleRow(key,icon,title,sub,def){
     +'</b><small>'+sub+'</small></div><button class="switch '+(on?"on":"")
     +'" aria-label="'+title+'" onclick="bmTogglePref(\''+key+'\')"></button></div>';
 }
+window.bmSetMsgPrivacy=function(val){
+  if(val!=="everyone"&&val!=="matches"&&val!=="nobody")return;
+  if(profile)profile.msgPrivacy=val;
+  if(typeof BM!=="undefined")BM.msgPrivacy=val;
+  try{localStorage.setItem("bmMsgPrivacy",val);}catch(e){}
+  if(isLive())db.collection("bondhu_users").doc(liveUser.uid).update({msgPrivacy:val})
+    .catch(function(e){toast("⚠️ "+friendlyErr(e));});
+  renderPrivacyBox();
+  toast(val==="everyone"?L3("💬 Everyone can message you directly","💬 সবাই সরাসরি মেসেজ করতে পারবে","💬 Sab direct message kar sakenge")
+    :val==="matches"?L3("💘 Only matched people can message you","💘 শুধু ম্যাচ করা মানুষ মেসেজ করতে পারবে","💘 Sirf match wale message kar sakenge")
+    :L3("🔒 Messages off — nobody can message you","🔒 মেসেজ বন্ধ — কেউ মেসেজ করতে পারবে না","🔒 Message band — koi message nahi kar sakega"));
+};
+function myMsgPrivacy(){
+  if(profile&&(profile.msgPrivacy==="matches"||profile.msgPrivacy==="nobody"))return profile.msgPrivacy;
+  if(typeof BM!=="undefined"&&(BM.msgPrivacy==="matches"||BM.msgPrivacy==="nobody"))return BM.msgPrivacy;
+  try{var v=localStorage.getItem("bmMsgPrivacy");if(v==="matches"||v==="nobody")return v;}catch(e){}
+  return "everyone";
+}
+function msgPrivacyRow(){
+  var cur=myMsgPrivacy();
+  function opt(val,icon,label){
+    return '<button class="chip'+(cur===val?" on":"")+'" style="flex:1" onclick="bmSetMsgPrivacy(\''+val+'\')">'
+      +icon+" "+label+"</button>";
+  }
+  return '<div style="margin:12px 0"><b>💬 '+L3("Who can message me?","কে আমাকে মেসেজ করতে পারবে?","Mujhe kaun message kar sakta hai?")
+    +'</b><small style="display:block;color:var(--muted);margin:4px 0 8px">'
+    +L3("Default: everyone, directly — no accept needed. Block/report always available in chat.",
+        "ডিফল্ট: সবাই, সরাসরি — গ্রহণ লাগবে না। চ্যাটে ব্লক/রিপোর্ট সবসময় আছে।",
+        "Default: sab, direct — accept nahi chahiye. Chat mein block/report hamesha hai.")
+    +'</small><div style="display:flex;gap:8px">'
+    +opt("everyone","🌍",L3("Everyone","সবাই","Sab"))
+    +opt("matches","💘",L3("Matches only","শুধু ম্যাচ","Sirf match"))
+    +opt("nobody","🔒",L3("Nobody","কেউ না","Koi nahi"))
+    +"</div></div>";
+}
 function renderPrivacyBox(){
   var el=$id("privacyBox");if(!el)return;
   el.innerHTML='<div class="privacyCard"><h3>🔒 '
-    +L3("Online & notification privacy","অনলাইন ও নোটিফিকেশন প্রাইভেসি","Online aur notification privacy")
+    +L3("Message, online & notification privacy","মেসেজ, অনলাইন ও নোটিফিকেশন প্রাইভেসি","Message, online aur notification privacy")
     +'</h3><p>'+L3("You control it. Online is hidden unless you turn it on. Followers get a notification when you share a new post.",
       "নিয়ন্ত্রণ আপনার হাতে। চালু না করলে অনলাইন দেখা যাবে না। নতুন পোস্ট করলে ফলোয়াররা নোটিফিকেশন পাবে।",
       "Control aapke haath mein. On na karo to online nahi dikhega. Naya post par followers ko notification milega.")
     +'</p>'
+    +msgPrivacyRow()
     +toggleRow("showOnline","🟢",L3("Show me online","আমাকে অনলাইন দেখাও","Mujhe online dikhao"),
       L3("Default OFF. Only turn on if you want matches/followers to know.",
         "ডিফল্ট বন্ধ। চাইলে তবেই চালু করুন।","Default OFF. Chaho tabhi on karo."),false)
@@ -2294,8 +2351,11 @@ function profileSheetHTML(u,id,userPosts){
     +(isMe?'<button class="btn" onclick="closeSheet();go(\'profile\')">👤 '
         +L3("My profile","আমার প্রোফাইল","Mera profile")+"</button>"
       :'<button class="btn" onclick="bmMessage(\''+id+'\')">💬 '
-          +(matches[id]?L3("Send a message","মেসেজ পাঠান","Message bhejo")
-                       :L3("Message","মেসেজ","Message"))+"</button>"
+          +L3("Message","মেসেজ","Message")+"</button>"
+       +(canMessagePerson(u)?"":'<p class="sub">🔒 '
+          +(msgPrivacyOf(u)==="nobody"
+            ?L3("Messages off","মেসেজ বন্ধ","Message band")
+            :L3("Matches only","শুধু ম্যাচ","Sirf match"))+"</p>")
        +(matches[id]?"":'<button class="btn ghost" onclick="bmLikeFromMsg(\''+id+'\')">♥ '
           +L3("Like to match","ম্যাচ করতে লাইক করুন","Match ke liye like karo")+"</button>")
        +'<div style="display:flex;gap:8px;justify-content:center">'
@@ -2402,6 +2462,9 @@ window.bmSendVanish=function(){
       renderChat();toast(L3("Timer photo sent 📷","টাইমার ছবি পাঠানো হয়েছে 📷","Timer photo bheji 📷"));return;
     }
     var mid=matchIdByOther[other]; if(!mid)return;
+    if(blocked[other]||!canMessagePerson(ensurePerson(other))){
+      toast("🔒 "+L3("This person is not accepting messages right now.",
+        "এই ব্যক্তি এখন মেসেজ নিচ্ছেন না।","Ye abhi message nahi le raha."));return;}
     var premium=unlimitedNow();
     var left=(typeof msgLeft==="function")?msgLeft():99;
     if(!premium&&left<=0){window.openMsgLimit();return;}

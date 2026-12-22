@@ -501,7 +501,7 @@ input,select,textarea{min-height:44px}
         <!-- DISCOVER -->
         <section class="view hidden" id="view-discover">
           <h2 class="sec" data-i18n="discoverT">Discover</h2>
-          <p class="sub" data-i18n="discoverP">Swipe or tap. If you both like each other, it's a match — then you can message.</p>
+          <p class="sub" data-i18n="discoverP">Swipe or tap. Message anyone directly — or like each other for a match 💘</p>
           <div class="deck" id="deck"></div>
           <div class="swipeBtns" id="swipeBtns">
             <button class="pass" onclick="swipe('pass')" aria-label="Pass">✕</button>
@@ -513,7 +513,7 @@ input,select,textarea{min-height:44px}
         <!-- MATCHES -->
         <section class="view hidden" id="view-matches">
           <h2 class="sec" data-i18n="matchesT">Matches &amp; messages</h2>
-          <p class="sub" data-i18n="matchesP">Only people you matched with can message you.</p>
+          <p class="sub" data-i18n="matchesP">Message anyone directly — no match or accept needed. Privacy: Profile → Who can message me?</p>
           <div id="matchList"></div>
         </section>
 
@@ -589,8 +589,8 @@ quickDemo:"▶ Try the demo instantly",demoNote:"Live version — create an acco
 setupT:"Create your profile",setupP:"This is how people will see you. Add a photo from your gallery, or keep your initial.",
 addPhoto:"Add profile photo",addPhotoS:"Tap to choose from your gallery",age:"Age (18+)",city:"City",bio:"Bio",
 interests:"Interests",startBtn:"Start matching 💘",gallery:"Gallery",post:"Post",
-discoverT:"Discover",discoverP:"Swipe or tap. If you both like each other, it's a match — then you can message.",
-matchesT:"Matches & messages",matchesP:"Only people you matched with can message you.",
+discoverT:"Discover",discoverP:"Swipe or tap. Message anyone directly — or like each other for a match 💘",
+matchesT:"Matches & messages",matchesP:"Message anyone directly — no match or accept needed. Privacy: Profile → Who can message me?",
 alertsT:"Notifications",alertsP:"Matches, likes, comments and safety updates.",markRead:"Mark all as read",
 posts:"Posts",matches:"Matches",likes:"Likes",myGallery:"My gallery",editProfile:"Edit profile",
 adminPanel:"Admin panel (demo)",safety:"Safety tips",logout:"Log out",
@@ -606,7 +606,7 @@ setupT:"আপনার প্রোফাইল তৈরি করুন",setu
 addPhoto:"প্রোফাইল ছবি দিন",addPhotoS:"গ্যালারি থেকে বেছে নিতে ট্যাপ করুন",age:"বয়স (১৮+)",city:"শহর",bio:"বায়ো",
 interests:"আগ্রহ",startBtn:"ম্যাচিং শুরু করুন 💘",gallery:"গ্যালারি",post:"পোস্ট",
 discoverT:"ডিসকভার",discoverP:"সোয়াইপ বা ট্যাপ করুন। দুজনেই লাইক করলে ম্যাচ — তারপর মেসেজ করা যাবে।",
-matchesT:"ম্যাচ ও মেসেজ",matchesP:"শুধু ম্যাচ হওয়া মানুষই আপনাকে মেসেজ করতে পারবে।",
+matchesT:"ম্যাচ ও মেসেজ",matchesP:"সবাইকে সরাসরি মেসেজ করুন — ম্যাচ বা গ্রহণ লাগবে না।",
 alertsT:"নোটিফিকেশন",alertsP:"ম্যাচ, লাইক, কমেন্ট আর সেফটি আপডেট।",markRead:"সব পড়া হয়েছে",
 posts:"পোস্ট",matches:"ম্যাচ",likes:"লাইক",myGallery:"আমার গ্যালারি",editProfile:"প্রোফাইল এডিট",
 adminPanel:"অ্যাডমিন প্যানেল (ডেমো)",safety:"সেফটি টিপস",logout:"লগ আউট",
@@ -1095,7 +1095,7 @@ function renderMatches(){
     $("matchList").innerHTML = '<div class="empty"><div class="big">💬</div><h3>'
       + (lang==="bn"?"এখনো ম্যাচ নেই":"No matches yet")+'</h3><p>'
       + (lang==="bn"?"ডিসকভারে গিয়ে কাউকে লাইক করুন — দুজন লাইক করলেই চ্যাট খুলবে।"
-                   :"Head to Discover and like someone — chat opens when you both like each other.")
+                   :"Tap Message on any profile — direct chat, no accept needed.")
       + '</p><button class="btn small" onclick="go(\'discover\')">💘 '+t("navDiscover")+'</button></div>';
     return;
   }

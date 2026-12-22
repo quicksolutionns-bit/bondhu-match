@@ -203,11 +203,12 @@ before sending and viewing. Counts as 1 message.
 
 ## Message everywhere + story + refer unlimited (2026-12-22)
 - **Message button sob jaygay:** reel feed, Discover card, profile sheet, match/chat list, interest-match row, Following/Followers list, story viewer.
-- Match thakle direct chat. Match na thakle **inbox message request** (`bondhu_msg_requests`): first message likhe request, recipient Message tab e Accept/Decline korbe; accept hole match + chat khulbe, request er text chat e asbe. Request er sathe like-o jay. Message limit: request = 1 message count (update e abar count na).
-- No-match Message tab e incoming request, sent request ar suggested people with Message button thake — chat access atke thake na.
-- **Story:** Your story / New story theke photo ba text story, gradient color, **24 ghonta por expire** (listener filter + `expiresAt`), viewer e progress bar, prev/next tap, seen ring, reply box — match thakle chat e jay, na hole message request hoy. Nijer story delete kora jay. Collection `bondhu_stories`.
+- **Direct message (accept nai):** Message button chaplei direct chat khule — match/accept lagbe na. Chat doc `bondhu_matches` ei thake (`direct:true`, mutual match e `matched:true`), message `bondhu_messages` e. Message limit ager tai (50 free, 1 refer = +100, 6 refer/premium = unlimited, ad reward).
+- **Privacy — Profile → Who can message me?** (`msgPrivacy`): `everyone` (default, sobai direct) / `matches` (sudhu mutual match) / `nobody` (keu na). Firestore rules eo enforce: recipient privacy + recipient blocked list + banned check kore chat/message create; `matches` mode e mutual like (`bondhu_likes` duidikei) verify kore, fake `matched` flag e kaj hobe na. Chat header e Report/Block (⚠️) sobsomoy ache; block korle rules diyeo message bondho.
+- Purono `bondhu_msg_requests` legacy: notun request create rules e bondho, pending request chat list e direct chat row hishebe dekhabe, khulle request text chat e seed hobe.
+- **Story:** Your story / New story theke photo ba text story, gradient color, **24 ghonta por expire** (listener filter + `expiresAt`), viewer e progress bar, prev/next tap, seen ring, reply box — reply direct message hishebe chat e jay. Nijer story delete kora jay. Collection `bondhu_stories`.
 - **Refer:** total **6 refer = unlimited message** (default). Admin Settings e `referUnlimited` threshold editable, `referPopupHours` diye majhe majhe progress popup (default 6 ghonta, 0 = off; login er 45s por first check, chat/sheet khola thakle popup asbe na). 1 refer = +100 message ager tai.
-- Deploy: `index.html`, `live.js`, `live.css`, `admin.html`, `firestore.rules` (rules publish na korle request/story live kaj korbe na), `README.md`.
+- Deploy: `index.html`, `live.js`, `firestore.rules` (rules publish na korle privacy/block server-side enforce hobe na), `README.md`.
 
 ## Scroll ad popup (5 scroll Adsterra, 20 scroll Monetag)
 Reel feed scroll count (settled post index advances, per cycle):
