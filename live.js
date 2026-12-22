@@ -24,6 +24,11 @@ var settings={msgFree:50,msgRefer:100,referUnlimited:6,referPopupHours:6,announc
   scrollAdOn:true,scrollAdFirstAt:5,scrollAdSecondAt:20,scrollAdReward:20,scrollAdWaitSec:40,scrollAdDailyCap:4,
   maintenanceOn:false,maintenanceMsg:"",dailyPrompt:"",reportFlagThreshold:3};
 var unsubs=[], listenersUid=null, livePostIds={}, incomingLikes={}, outgoingSwipes={};
+/* feed pagination: latest page realtime, scroll korle limit bare (sob post) */
+var feedDeepPost="";
+try{feedDeepPost=(new URLSearchParams(location.search).get("post")||"").trim();}catch(e){}
+var FEED_PAGE=60, feedLimit=FEED_PAGE, feedRawCount=0, feedEnded=false,
+    feedLoadingMore=false, feedFirst=true, feedUnsub=null;
 var matchIdByOther={}, lastRead={}, follows={}, followerCount=0, followerIds=[], msgReqIn={}, msgReqOut={}, stories=[], storySeen={}, prevOnline={}, presenceTimer=null, spotIdx=0, spotTimer=null;
 try{lastRead=JSON.parse(localStorage.getItem("bmLastRead")||"{}");}catch(e){lastRead={};}
 try{storySeen=JSON.parse(localStorage.getItem("bmStorySeen")||"{}");}catch(e){storySeen={};}
@@ -602,8 +607,67 @@ window.authorOf=function(post){
 /* ---------- realtime listeners ---------- */
 function stopListeners(){
   unsubs.forEach(function(u){try{u();}catch(e){}});
-  unsubs=[];listenersUid=null;
+  unsubs=[];listenersUid=null;feedUnsub=null;feedLoadingMore=false;
 }
+function subscribeFeed(uid,onErr){
+  if(feedUnsub){try{feedUnsub();}catch(e){} feedUnsub=null;}
+  feedUnsub=db.collection("bondhu_posts")
+    .orderBy("createdAt","desc").limit(feedLimit).onSnapshot(function(snap){
+      if(!feedFirst){
+        snap.docChanges().forEach(function(ch){
+          if(ch.type!=="added")return;
+          var d=ch.doc.data()||{};
+          if(d.author===uid||d.approved===false||d.hidden||blocked[d.author])return;
+          /* load-more e purono post "added" hoy — shudhu sotti notun post e notify */
+          var ms=d.createdAt&&d.createdAt.toMillis?d.createdAt.toMillis():0;
+          if(!ms||Date.now()-ms>2*60*1000)return;
+          if(d.official||follows[d.author]){
+            browserNotify("Fantasy BD \uD83D\uDC98",
+              (d.authorName||"Someone")+L3(" shared a new post"," \u09a8\u09a4\u09c1\u09a8 \u09aa\u09cb\u09b8\u09cd\u099f \u0995\u09b0\u09c7\u099b\u09c7"," ne naya post kiya"),
+              "/?source=pwa&post="+ch.doc.id,"post-"+ch.doc.id);
+          }
+        });
+      }
+      feedFirst=false;
+      feedRawCount=snap.size;
+      feedEnded=snap.size<feedLimit;
+      feedLoadingMore=false;
+      var list=[];livePostIds={};
+      snap.forEach(function(doc){
+        var p=postToLocal(doc.id,doc.data());
+        livePostIds[doc.id]=true;
+        if(p.status!=="approved"&&p.author!==uid)return; /* own pending still visible */
+        if(p.hidden&&p.author!==uid)return; /* admin hidden */
+        if(blocked[p.author])return;
+        list.push(p);
+      });
+      list.sort(function(a,b){return ((b.pinned?1:0)-(a.pinned?1:0))||((b.createdMs||0)-(a.createdMs||0));});
+      posts=list;renderSpotlight();
+      if(typeof renderFeed==="function")renderFeed();
+      if(typeof renderProfile==="function")renderProfile();
+      /* page er beshir bhag pending/hidden/blocked hole visible kom thake —
+         nije thekei porer page ano, na hole feed faka mone hoy */
+      if(!feedEnded&&list.length<12)setTimeout(function(){window.bmLoadMoreFeed();},0);
+      /* shared/deep-link post purono hole page load kore kore khuje ano */
+      if(!feedEnded&&feedDeepPost&&!livePostIds[feedDeepPost])
+        setTimeout(function(){window.bmLoadMoreFeed();},0);
+    },onErr||function(e){
+      feedLoadingMore=false;
+      toastErrOnce(L3("\u26a0\uFE0F Live data problem: ","\u26a0\uFE0F \u09b2\u09be\u0987\u09ad \u09a1\u09c7\u099f\u09be \u09b8\u09ae\u09b8\u09cd\u09af\u09be: ","\u26a0\uFE0F Live data problem: ")+friendlyErr(e));
+    });
+  unsubs.push(feedUnsub);
+}
+window.bmLoadMoreFeed=function(){
+  if(!isLive()||feedEnded||feedLoadingMore)return;
+  feedLoadingMore=true;
+  feedLimit+=FEED_PAGE;
+  subscribeFeed(liveUser.uid);
+  if(typeof renderFeed==="function")renderFeed(); /* tail e loading dekhabe */
+};
+window.bmFeedState=function(){
+  return {limit:feedLimit,raw:feedRawCount,visible:(typeof posts!=="undefined"?posts.length:0),
+          ended:feedEnded,loading:feedLoadingMore};
+};
 function startListeners(){
   if(!liveUser||listenersUid===liveUser.uid)return;
   stopListeners();listenersUid=liveUser.uid;
@@ -642,37 +706,11 @@ function startListeners(){
     if(typeof renderBM5==="function")renderBM5();
     if(typeof renderFollowStats==="function")renderFollowStats();
   },onErr));
-  /* feed */
-  var postsFirst=true;
-  unsubs.push(db.collection("bondhu_posts")
-    .orderBy("createdAt","desc").limit(60).onSnapshot(function(snap){
-      if(!postsFirst){
-        snap.docChanges().forEach(function(ch){
-          if(ch.type!=="added")return;
-          var d=ch.doc.data()||{};
-          if(d.author===uid||d.approved===false||blocked[d.author])return;
-          if(d.official||follows[d.author]){
-            browserNotify("Fantasy BD 💘",
-              (d.authorName||"Someone")+L3(" shared a new post"," নতুন পোস্ট করেছে"," ne naya post kiya"),
-              "/?source=pwa&post="+ch.doc.id,"post-"+ch.doc.id);
-          }
-        });
-      }
-      postsFirst=false;
-      var list=[];livePostIds={};
-      snap.forEach(function(doc){
-        var p=postToLocal(doc.id,doc.data());
-        livePostIds[doc.id]=true;
-        if(p.status!=="approved"&&p.author!==uid)return; /* own pending still visible */
-        if(p.hidden&&p.author!==uid)return; /* admin hidden */
-        if(blocked[p.author])return;
-        list.push(p);
-      });
-      list.sort(function(a,b){return (b.pinned?1:0)-(a.pinned?1:0);});
-      posts=list;renderSpotlight();
-      if(typeof renderFeed==="function")renderFeed();
-      if(typeof renderProfile==="function")renderProfile();
-    },onErr));
+  /* feed: realtime page + infinite scroll (limit barale purono post o ashe).
+     Age shudhu latest 60 raw doc asto — pending/hidden/blocked segular moddhe
+     thakle aro kom dekha jeto, 60 er purono post kokhonoi asto na. */
+  feedLimit=FEED_PAGE;feedRawCount=0;feedEnded=false;feedLoadingMore=false;feedFirst=true;
+  subscribeFeed(uid,onErr);
   /* my swipes + incoming likes */
   unsubs.push(db.collection("bondhu_likes").where("from","==",uid)
     .onSnapshot(function(snap){
@@ -901,7 +939,7 @@ window.bmReelDblLike=function(id,liked){if(!liked)window.likePost(id);};
 function reelMediaHTML(p,photos){
   if(photos.length>1){
     var slides=photos.map(function(u){
-      return '<div class="reelSlide"><img class="reelBlur" src="'+escHtml(u)+'" alt="">'
+      return '<div class="reelSlide"><img class="reelBlur" loading="lazy" decoding="async" src="'+escHtml(u)+'" alt="">'
         +'<img src="'+escHtml(u)+'" alt="Post photo" loading="lazy"></div>';}).join("");
     var dots=photos.map(function(_,i){return '<i class="'+(i===0?"on":"")+'"></i>';}).join("");
     return '<div class="reelTrack" onscroll="bmReelScroll(this,\''+p.id+'\')">'+slides+'</div>'
@@ -909,14 +947,14 @@ function reelMediaHTML(p,photos){
       +'<div class="reelDots" id="reelDots-'+p.id+'">'+dots+'</div>';
   }
   if(photos.length===1){
-    return '<img class="reelBlur" src="'+escHtml(photos[0])+'" alt="">'
+    return '<img class="reelBlur" loading="lazy" decoding="async" src="'+escHtml(photos[0])+'" alt="">'
       +'<img class="reelImg" src="'+escHtml(photos[0])+'" alt="Post photo" loading="lazy">';
   }
   if(p.slides&&p.slides.length){
     if(p.slides.length>1){
       var sl=p.slides.map(function(s){
         return '<div class="reelSlide" style="background:'+(s.img?"#160812":GRADS[s.grad||0])+'">'
-          +(s.img?'<img class="reelBlur" src="'+escHtml(s.img)+'" alt=""><img src="'+escHtml(s.img)+'" alt="Post photo">'
+          +(s.img?'<img class="reelBlur" loading="lazy" decoding="async" src="'+escHtml(s.img)+'" alt=""><img src="'+escHtml(s.img)+'" alt="Post photo">'
                  :'<div class="reelArt"><div class="big">'+(s.art||"🖼️")+'</div>'
                    +(s.cap?'<div class="cap">'+escHtml(s.cap)+'</div>':"")+'</div>')
           +'</div>';}).join("");
@@ -926,7 +964,7 @@ function reelMediaHTML(p,photos){
         +'<div class="reelDots" id="reelDots-'+p.id+'">'+dt+'</div>';
     }
     var s0=p.slides[0];
-    if(s0.img)return '<img class="reelBlur" src="'+escHtml(s0.img)+'" alt=""><img class="reelImg" src="'+escHtml(s0.img)+'" alt="Post photo">';
+    if(s0.img)return '<img class="reelBlur" loading="lazy" decoding="async" src="'+escHtml(s0.img)+'" alt=""><img class="reelImg" src="'+escHtml(s0.img)+'" alt="Post photo" loading="lazy" decoding="async">';
     return '<div class="reelArt" style="background:'+GRADS[s0.grad||0]+'"><div class="big">'+(s0.art||"🖼️")+'</div>'
       +(s0.cap?'<div class="cap">'+escHtml(s0.cap)+'</div>':"")+'</div>';
   }
@@ -939,6 +977,43 @@ window.renderFeed=function(){
     return (p.status==="approved"||(isLive()&&p.author===liveUser.uid))&&!blocked[p.author];
   });
   var feedEl=$id("feedList");if(!feedEl)return;
+  /* re-render e scroll jayga dhore rakha: age prottek snapshot/like e feed
+     top e chole jeto, tai niche post gula dekha-i jeto na mone hoto */
+  var anchorId=null,anchorTop=feedEl.scrollTop||0;
+  if(feedEl.clientHeight&&anchorTop>feedEl.clientHeight*0.5){
+    var kids=feedEl.querySelectorAll("[data-post-id]");
+    for(var ki=0;ki<kids.length;ki++){
+      if(kids[ki].offsetTop<=anchorTop+feedEl.clientHeight*0.5)
+        anchorId=kids[ki].getAttribute("data-post-id");
+      else break;
+    }
+  }
+  var openComments={},commentDrafts={};
+  feedEl.querySelectorAll(".comments:not(.hidden)").forEach(function(c){openComments[c.id]=true;});
+  feedEl.querySelectorAll(".addComment input").forEach(function(inp){
+    if(inp.value)commentDrafts[inp.id]=inp.value;
+  });
+  if(!feedEl.dataset.bmInfinite){
+    feedEl.dataset.bmInfinite="1";
+    feedEl.addEventListener("scroll",function(){
+      if(!feedEl.clientHeight)return;
+      if(feedEl.scrollHeight-feedEl.scrollTop-feedEl.clientHeight<feedEl.clientHeight*3)
+        window.bmLoadMoreFeed();
+    },{passive:true});
+  }
+  function restoreFeedScroll(){
+    Object.keys(openComments).forEach(function(id){
+      var b=$id(id);if(b)b.classList.remove("hidden");
+    });
+    Object.keys(commentDrafts).forEach(function(id){
+      var inp=$id(id);if(inp)inp.value=commentDrafts[id];
+    });
+    if(anchorId){
+      var el=feedEl.querySelector('[data-post-id="'+String(anchorId).replace(/"/g,"")+'"]');
+      if(el){feedEl.scrollTop=el.offsetTop;return;}
+    }
+    if(anchorTop>0)feedEl.scrollTop=anchorTop;
+  }
   feedEl.classList.add("reelFeed");
   /* ad slot gula bachiye rakha, render er por reel slide e bosbe */
   var adNative=$id("adNativeSlot"),adBanner=$id("adBannerSlot");
@@ -955,10 +1030,15 @@ window.renderFeed=function(){
   var td=document.createElement("div");td.id="reelTools";td.innerHTML=tools;
   var feedView=$id("view-feed");if(feedView)feedView.appendChild(td.firstChild);
   if(!list.length){
-    feedEl.innerHTML='<div class="reelEmpty"><div style="font-size:56px">🌸</div><h3>'
-      +L3("Feed is quiet","ফিড খালি","Feed khali hai")+"</h3><p>"
-      +L3("Be the first to post something!","প্রথম পোস্টটা আপনিই করুন!","Pehla post aap karo!")
-      +'</p><button class="btn small" onclick="bmReelComposer(true)">➕ '+L3("Add photo","ছবি দিন","Photo do")+'</button></div>';
+    if(isLive()&&!feedEnded){
+      feedEl.innerHTML='<div class="reelEmpty"><div style="font-size:56px">⏳</div><h3>'
+        +L3("Loading posts…","পোস্ট লোড হচ্ছে…","Posts load ho rahe hain…")+"</h3></div>";
+    }else{
+      feedEl.innerHTML='<div class="reelEmpty"><div style="font-size:56px">🌸</div><h3>'
+        +L3("Feed is quiet","ফিড খালি","Feed khali hai")+"</h3><p>"
+        +L3("Be the first to post something!","প্রথম পোস্টটা আপনিই করুন!","Pehla post aap karo!")
+        +'</p><button class="btn small" onclick="bmReelComposer(true)">➕ '+L3("Add photo","ছবি দিন","Photo do")+'</button></div>';
+    }
     window.bmReelFit();return;
   }
   var html=list.map(function(p,idx){
@@ -1013,9 +1093,22 @@ window.renderFeed=function(){
     if(idx===list.length-1)post+='<section class="reelPost reelAdSlide" id="reelAdBanner"></section>';
     return post;
   }).join("");
+  if(isLive()){
+    html+='<section class="reelPost reelTail">'
+      +(feedEnded
+        ?'<div style="font-size:52px">🎉</div><h3>'
+          +L3("You saw every post","সব পোস্ট দেখা শেষ","Saare post dekh liye")+"</h3><p>"
+          +list.length+" "+L3("posts","টা পোস্ট","posts")+"</p>"
+        :'<div style="font-size:52px">⏳</div><h3>'
+          +L3("More posts are loading…","আরো পোস্ট লোড হচ্ছে…","Aur posts load ho rahe hain…")+"</h3>"
+          +'<button class="btn small" onclick="bmLoadMoreFeed()">⬇️ '
+          +L3("Load more posts","আরো পোস্ট দেখুন","Aur posts dekho")+"</button>")
+      +"</section>";
+  }
   feedEl.innerHTML=html;
   var na=$id("reelAdNative");if(na&&adNative)na.appendChild(adNative);
   var ba=$id("reelAdBanner");if(ba&&adBanner)ba.appendChild(adBanner);
+  restoreFeedScroll();
   window.bmReelFit();
 };
 /* reel mode on/off view onujayi; tabs/search ager tai */

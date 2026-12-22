@@ -50,7 +50,7 @@ Shared post link logged-out khulle oi post tai clear dekhabe (public `bondhu_sha
 - **Profile**: `bondhu_users/{uid}` — name, age, city, bio, photo, interests,
   `referCode`, `referredBy`, `referCount`, `msgUsed`, `msgAllowance`,
   `premium`, `verified`, `banned`, `status`, `blocked[]`.
-- **Feed**: `bondhu_posts` realtime (newest 60). Multi-photo posts (max 5,
+- **Feed**: `bondhu_posts` realtime, infinite scroll — first page newest 60, niche scroll korle +60 kore purono post o load hoy jotokkhon sob sesh na hoy (tail slide e "sob post dekha sesh" + count). Page er beshir bhag pending/hidden/blocked hole visible kom thakay nije thekei porer page ane. Re-render (like/comment/notun post) e scroll position + open comment/draft dhore rakhe, top e laf dey na. Pending (`approved:false`, postApproval on thakle) ar admin-hidden post onno user dekhbe na — author nijer ta badge shoho dekhbe; blocked author er post o na. Multi-photo posts (max 5,
   slider). Like/comment update Firestore and notify the author.
   Admin can turn on "posts need approval" in Settings; otherwise posts are live
   immediately and admin can hide/delete.
