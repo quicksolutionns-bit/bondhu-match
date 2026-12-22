@@ -2194,7 +2194,7 @@ function bmShareURL(kind,id,title,desc,img,doc){
   var q=new URLSearchParams(); q.set(kind,String(id));
   if(title)q.set("t",title.slice(0,90)); if(desc)q.set("d",desc.slice(0,180));
   if(img)q.set("img",img);
-  if(doc)q.set("doc",doc);
+  if(doc)q.set("doc",doc); q.set("v",Date.now());
   return BM_SITE+"/share?"+q.toString();}
 /* Post photo data-URL hole (Cloudinary na thakle) crawler porte pare na,
    tai live.js photo ta public bondhu_share doc e rekhe dey; share link er
