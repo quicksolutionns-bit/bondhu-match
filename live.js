@@ -21,7 +21,8 @@ var settings={msgFree:50,msgRefer:100,referUnlimited:6,referPopupHours:6,announc
   cloudinaryPreset:"",premiumPrice:"",postApproval:false,
   adLink:"https://uplcm.com/4/12546147",adLink2:"https://asiaso.org/4/22083a58cf979b576ea12000ab19574f",adReward:5,adDailyCap:10,adWaitSec:15,
   socialBarOn:true,socialBarDelaySec:10,socialBarCap24h:4,popunderOn:true,popunderCap24h:1,pwaInstallOn:true,browserNotifOn:true,
-  scrollAdOn:true,scrollAdFirstAt:5,scrollAdSecondAt:20,scrollAdReward:20,scrollAdWaitSec:40,scrollAdDailyCap:4};
+  scrollAdOn:true,scrollAdFirstAt:5,scrollAdSecondAt:20,scrollAdReward:20,scrollAdWaitSec:40,scrollAdDailyCap:4,
+  maintenanceOn:false,maintenanceMsg:"",dailyPrompt:"",reportFlagThreshold:3};
 var unsubs=[], listenersUid=null, livePostIds={}, incomingLikes={}, outgoingSwipes={};
 var matchIdByOther={}, lastRead={}, follows={}, followerCount=0, followerIds=[], msgReqIn={}, msgReqOut={}, stories=[], storySeen={}, prevOnline={}, presenceTimer=null, spotIdx=0, spotTimer=null;
 try{lastRead=JSON.parse(localStorage.getItem("bmLastRead")||"{}");}catch(e){lastRead={};}
@@ -184,6 +185,10 @@ function listenSettings(){
       settings.scrollAdReward=(typeof d.scrollAdReward==="number"&&d.scrollAdReward>=1)?Math.floor(d.scrollAdReward):20;
       settings.scrollAdWaitSec=(typeof d.scrollAdWaitSec==="number"&&d.scrollAdWaitSec>=0)?Math.floor(d.scrollAdWaitSec):40;
       settings.scrollAdDailyCap=(typeof d.scrollAdDailyCap==="number"&&d.scrollAdDailyCap>=0)?Math.floor(d.scrollAdDailyCap):4;
+      settings.maintenanceOn=!!d.maintenanceOn;
+      settings.maintenanceMsg=(typeof d.maintenanceMsg==="string")?d.maintenanceMsg.slice(0,300):"";
+      settings.dailyPrompt=(typeof d.dailyPrompt==="string")?d.dailyPrompt.slice(0,280):"";
+      settings.reportFlagThreshold=(typeof d.reportFlagThreshold==="number"&&d.reportFlagThreshold>=1)?Math.floor(d.reportFlagThreshold):3;
     }
     applySettings();
   },function(){/* defaults stay */});
@@ -203,10 +208,28 @@ function applySettings(){
     if(typeof window.bmPwaSettingsChanged==="function")window.bmPwaSettingsChanged();
     if(typeof window.bmSocialBarSettingsChanged==="function")window.bmSocialBarSettingsChanged();
     if(typeof window.bmPopunderSettingsChanged==="function")window.bmPopunderSettingsChanged();
+    BM.maintenanceOn=settings.maintenanceOn;BM.maintenanceMsg=settings.maintenanceMsg;
+    window.BM_DAILY_PROMPT=settings.dailyPrompt||"";
+    if(typeof renderBM5==="function")renderBM5();
   }
-  syncMsgCounter();
+  syncMsgCounter();applyMaintenance();
   if(isLive()&&typeof renderHub==="function")renderHub();
 }
+function applyMaintenance(){
+  var el=$id("bmMaintenance");
+  var isAdmin=liveUser&&(liveUser.email||"").toLowerCase()==="quicksolutionns@gmail.com";
+  var app=$id("appWrap");
+  var show=settings.maintenanceOn&&!isAdmin&&app&&!app.classList.contains("hidden");
+  if(!show){if(el)el.remove();return;}
+  if(!el){el=document.createElement("div");el.id="bmMaintenance";
+    el.style.cssText="position:fixed;inset:0;z-index:10000;background:linear-gradient(160deg,#4a1030,#e8365d);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:28px";
+    document.body.appendChild(el);}
+  el.innerHTML='<div style="font-size:56px">🛠️</div><h2>'
+    +L3("Fantasy BD is under maintenance","Fantasy BD এখন মেইনটেন্যান্সে আছে","Fantasy BD maintenance mein hai")+'</h2><p style="max-width:420px;line-height:1.6">'
+    +escHtml(settings.maintenanceMsg||L3("We are improving the app. Please come back a little later.","আমরা অ্যাপটা ভালো করছি। একটু পরে আবার আসুন।","App behtar kar rahe hain. Thodi der baad aao."))
+    +'</p><button class="btn ghost" onclick="logout()">'+L3("Log out","লগ আউট","Log out")+'</button>';
+}
+setInterval(applyMaintenance,1000);
 function effectiveAllowance(){
   if(!profile)return settings.msgFree;
   var computed=settings.msgFree+(profile.referCount||0)*settings.msgRefer;
@@ -423,6 +446,11 @@ function enterApp(){
   $id("authScreen").classList.add("hidden");
   $id("appWrap").classList.remove("hidden");
   startPresence();
+  if(!window._bmLoginCounted){window._bmLoginCounted=true;
+    db.collection("bondhu_users").doc(liveUser.uid).update({
+      loginCount:firebase.firestore.FieldValue.increment(1),
+      lastLoginAt:firebase.firestore.FieldValue.serverTimestamp(),
+      lastActive:firebase.firestore.FieldValue.serverTimestamp()}).catch(function(){});}
   startListeners();
   if(typeof go==="function")go("feed");
   if(typeof renderAll==="function")renderAll();
@@ -478,6 +506,11 @@ function uploadPhoto(dataUrl,maxPx){
    shei doc theke asol chobita og:image hishebe serve kore.
    Doc id = postId_sharerUid (profile hole profile_uid_sharerUid), tai
    prottek sharer nijer doc ei update korte pare, onner ta na. */
+window.bmTrackShare=function(kind,refId){
+  if(!isLive()||kind!=="post"||!livePostIds[refId])return;
+  db.collection("bondhu_posts").doc(String(refId)).update({
+    shareCount:firebase.firestore.FieldValue.increment(1)}).catch(function(){});
+};
 window.bmEnsureShareDoc=function(kind,refId,owner,title,desc,rawImg){
   if(!isLive()||!rawImg||String(rawImg).indexOf("data:image")!==0)
     return Promise.resolve("");
@@ -551,7 +584,7 @@ function postToLocal(id,d){
       return {by:c.by||"",name:c.name||"User",text:c.text||"",ts:c.ts||0};
     }),
     time:relTime(d.createdAt),
-    status:d.approved===false?"pending":"approved",
+    status:d.approved===false?"pending":"approved",pinned:!!d.pinned,hidden:!!d.hidden,shareCount:d.shareCount||0,
     createdMs:d.createdAt&&d.createdAt.toMillis?d.createdAt.toMillis():0
   };
 }
@@ -631,9 +664,11 @@ function startListeners(){
         var p=postToLocal(doc.id,doc.data());
         livePostIds[doc.id]=true;
         if(p.status!=="approved"&&p.author!==uid)return; /* own pending still visible */
+        if(p.hidden&&p.author!==uid)return; /* admin hidden */
         if(blocked[p.author])return;
         list.push(p);
       });
+      list.sort(function(a,b){return (b.pinned?1:0)-(a.pinned?1:0);});
       posts=list;renderSpotlight();
       if(typeof renderFeed==="function")renderFeed();
       if(typeof renderProfile==="function")renderProfile();
@@ -777,11 +812,11 @@ function startListeners(){
       var now=Date.now();stories=[];
       snap.forEach(function(doc){var d=doc.data()||{};
         var exp=d.expiresAt&&d.expiresAt.toMillis?d.expiresAt.toMillis():(d.expiresMs||0);
-        if(exp&&exp<now)return; if(blocked[d.author])return;
+        if(exp&&exp<now)return; if(blocked[d.author])return; if(d.hidden&&d.author!==uid)return;
         stories.push({id:doc.id,author:d.author,authorName:d.authorName||"User",
           photo:d.photo||"",text:d.text||"",grad:(typeof d.grad==="number"?d.grad:gradFor(d.author)),
           createdMs:d.createdAt&&d.createdAt.toMillis?d.createdAt.toMillis():(d.clientTs||0),
-          expiresMs:exp,viewedBy:d.viewedBy||[]});});
+          expiresMs:exp,viewedBy:d.viewedBy||[],hidden:!!d.hidden});});
       if(typeof renderStories==="function")renderStories();
     },onErr));
   /* notifications */
@@ -943,7 +978,7 @@ window.renderFeed=function(){
     var vb=(mine&&typeof BM!=="undefined"&&BM.verified)?' <span class="verified">✔</span>':"";
     var pend=(p.status==="pending")?'<span class="pendingBadge">'
       +L3("PENDING","অনুমোদনের অপেক্ষায়","PENDING")+"</span>":"";
-    var off=a.official?'<span class="officialBadge">ADMIN</span>':"";
+    var off=(a.official?'<span class="officialBadge">ADMIN</span>':"")+(p.pinned?'<span class="officialBadge">📌 PINNED</span>':"")+(p.hidden?'<span class="pendingBadge">HIDDEN</span>':"");
     var post='<article class="reelPost" data-post-id="'+p.id+'">'
       +'<div class="reelMedia" ondblclick="bmReelDblLike(\''+p.id+'\','+(liked?"true":"false")+')">'
       +reelMediaHTML(p,photos)+'</div><div class="reelShade"></div>'
@@ -1015,7 +1050,7 @@ window.publishPost=function(){
     return db.collection("bondhu_posts").add({
       author:liveUser.uid,authorName:profile.name,authorPhoto:profile.photo||"",
       official:false,photos:urls,caption:caption,
-      likes:[],comments:[],approved:!settings.postApproval,
+      likes:[],comments:[],approved:!settings.postApproval,pinned:false,hidden:false,shareCount:0,
       createdAt:firebase.firestore.FieldValue.serverTimestamp()
     });
   }).then(function(ref){
@@ -1411,7 +1446,7 @@ window.bmPublishStory=function(){
     var FV=firebase.firestore.FieldValue;
     return db.collection("bondhu_stories").add({
       author:liveUser.uid,authorName:profile.name||"User",photo:photo||"",text:text.slice(0,280),
-      grad:_storyGrad,viewedBy:[],clientTs:Date.now(),expiresMs:Date.now()+86400000,
+      grad:_storyGrad,viewedBy:[],hidden:false,clientTs:Date.now(),expiresMs:Date.now()+86400000,
       createdAt:FV.serverTimestamp(),
       expiresAt:firebase.firestore.Timestamp.fromMillis(Date.now()+86400000)
     });
@@ -1693,6 +1728,7 @@ window.markAllRead=function(){
 
 /* ---------- report / block ---------- */
 window.openReport=function(id,where){
+  window._bmReportKind=(where==="post"?"post":(where==="chat"?"chat":"user"));
   if(isLive()&&typeof person==="function"&&!person(id)){
     people.push({id:id,name:"User",age:"",city:"",km:0,grad:gradFor(id),
       likesYou:false,online:false,status:"approved",bio:"",tags:[],photo:null,
@@ -1703,8 +1739,9 @@ window.openReport=function(id,where){
 window.submitReport=function(id,reason){
   if(!isLive())return O.submitReport(id,reason);
   db.collection("bondhu_reports").add({
-    against:id,by:liveUser.uid,byName:profile.name,reason:reason,
-    status:"open",ts:firebase.firestore.FieldValue.serverTimestamp()
+    against:id,by:liveUser.uid,byName:profile.name,reason:String(reason||"").slice(0,200),
+    kind:window._bmReportKind||"user",status:"open",
+    ts:firebase.firestore.FieldValue.serverTimestamp()
   }).then(function(){
     toast(L3("Report sent ✓ An admin will review it",
       "রিপোর্ট পাঠানো হয়েছে ✓ অ্যাডমিন দেখবে","Report bheja ✓ Admin dekhega"));
@@ -2269,11 +2306,12 @@ function bm5Start(){
    if(typeof renderBM5==="function")renderBM5();}
  db.collection("bondhu_anon_posts").orderBy("createdAt","desc").limit(60).onSnapshot(function(snap){
    var list=[];snap.forEach(function(doc){var d=doc.data();bm5AnonAuthor[doc.id]=d.author;
-     if(d.status==="removed")return;
-     list.push({id:doc.id,text:d.text||"",cat:d.cat||"soft",city:d.city||"",
+     if(d.status==="removed"||d.hidden)return;
+     list.push({id:doc.id,text:d.text||"",cat:d.cat||"soft",city:d.city||"",pinned:!!d.pinned,
        reactions:d.reactions||{like:0,love:0},
        mine:{like:!!(d.reactedBy&&d.reactedBy[uid+"_like"]),love:!!(d.reactedBy&&d.reactedBy[uid+"_love"])},
        time:relTime(d.createdAt)});});
+   list.sort(function(a,b){return (b.pinned?1:0)-(a.pinned?1:0);});
    if(list.length&&typeof BM5!=="undefined"){BM5.anonPosts=list;if(typeof renderBM5==="function")renderBM5();}
  },function(){});
  db.collection("bondhu_plans").where("owner","==",uid).limit(20).onSnapshot(function(snap){
@@ -2294,7 +2332,7 @@ window.bm5SyncProfile=function(fields){if(!isLive())return;
   {updatedAt:firebase.firestore.FieldValue.serverTimestamp()})).catch(function(){});};
 window.bm5CreateAnon=function(post){if(!isLive())return;
  db.collection("bondhu_anon_posts").add({author:liveUser.uid,text:post.text,cat:post.cat,
-  city:post.city,reactions:{like:0,love:0},reactedBy:{},status:"approved",
+  city:post.city,reactions:{like:0,love:0},reactedBy:{},status:"approved",pinned:false,hidden:false,
   createdAt:firebase.firestore.FieldValue.serverTimestamp()}).catch(function(e){toastErrOnce(friendlyErr(e));});};
 window.bm5ReactAnon=function(id,kind,on){if(!isLive()||String(id).indexOf("demo")===0)return;
  var upd={};upd["reactions."+kind]=firebase.firestore.FieldValue.increment(on?1:-1);
@@ -2308,9 +2346,10 @@ window.bm5PrivateReplyLive=function(id,text){if(!isLive())return;
   .then(function(){notifyUser(to,"🔒",L3("Private reply to your anonymous post","তোমার বেনামি পোস্টে গোপন উত্তর","Anonymous post par private reply"),"private_reply");})
   .catch(function(e){toastErrOnce(friendlyErr(e));});};
 window.bm5ReportAnonLive=function(id){if(!isLive())return;
- db.collection("bondhu_reports").add({by:liveUser.uid,against:bm5AnonAuthor[id]||"anon",
-  postId:id,reason:"Anonymous post report",status:"open",
-  createdAt:firebase.firestore.FieldValue.serverTimestamp()}).catch(function(){});};
+ db.collection("bondhu_reports").add({by:liveUser.uid,byName:(profile&&profile.name)||"User",
+  against:bm5AnonAuthor[id]||"anon",kind:"anon_post",anonId:id,
+  reason:"Anonymous post report",status:"open",
+  ts:firebase.firestore.FieldValue.serverTimestamp()}).catch(function(){});};
 window.bm5DailyLive=function(text,prompt){if(!isLive())return;
  db.collection("bondhu_prompt_answers").doc(liveUser.uid+"_"+new Date().toISOString().slice(0,10))
   .set({uid:liveUser.uid,text:text,prompt:prompt,points:10,
@@ -2415,7 +2454,10 @@ window.renderChat=function(){
         +(mine?"":'onclick="bmViewVanish('+idx+')"')+'><img src="'+escHtml(msg.photo)+'" alt="">'
         +'<div class="vOver"><span style="font-size:34px">🔒</span><span>'
         +(mine?L3("Photo sent","ছবি পাঠানো হয়েছে","Photo bheji"):L3("Tap to view","দেখতে ট্যাপ করুন","Dekhne ke liye tap karo"))
-        +'</span><small>⏱ '+(msg.timerSec||10)+'s · '+L3("then deleted","তারপর ডিলিট","phir delete")+'</small></div></div></div>';
+        +'</span><small>⏱ '+(msg.timerSec||10)+'s · '+L3("then deleted","তারপর ডিলিট","phir delete")+'</small></div></div>'
+        +(mine?"":'<button onclick="bmReportVanish('+idx+')" style="margin-top:6px;border:0;border-radius:99px;padding:8px 14px;font-weight:900;background:#ffe0e7;color:#c21847;cursor:pointer">⚠️ '
+          +L3("Report photo (without viewing)","না দেখেই রিপোর্ট করুন","Bina dekhe report karo")+'</button>')
+        +'</div>';
     }
     return '<div class="bubble '+msg.from+'">'+escHtml(msg.text)+'</div>';
   }).join("");
@@ -2506,6 +2548,8 @@ window.bmViewVanish=function(idx){
   var sec=msg.timerSec||10,left=sec;
   var v=document.createElement("div");v.id="vanishViewer";
   v.innerHTML='<div id="vanishBar"></div><button id="vanishClose" onclick="bmCloseVanish()">✕</button>'
+    +'<button onclick="bmReportVanishCurrent()" style="position:absolute;bottom:22px;left:50%;transform:translateX(-50%);z-index:2;border:0;border-radius:99px;padding:12px 20px;font-weight:900;background:#ffe0e7;color:#c21847;cursor:pointer">⚠️ '
+    +L3("Report this photo","এই ছবি রিপোর্ট করুন","Is photo ko report karo")+'</button>'
     +'<div id="vanishCount">⏱ '+left+'s</div><img src="'+escHtml(msg.photo)+'">';
   document.body.appendChild(v);
   requestAnimationFrame(function(){var bar=$id("vanishBar");
@@ -2518,6 +2562,35 @@ window.bmViewVanish=function(idx){
     var c=$id("vanishCount");if(c)c.textContent="⏱ "+Math.max(left,0)+"s";
     if(left<=0)bmCloseVanish();
   },1000);
+};
+window.bmReportVanish=function(idx){
+  var m=matches[currentChat];if(!m)return;var msg=m.msgs[idx];
+  if(!msg||msg.from==="me"||msg.reported)return;
+  msg.reported=true;
+  var other=currentChat;
+  function done(){
+    toast(L3("⚠️ Reported. Admin will check the sender — the photo was NOT sent to admin.",
+      "⚠️ রিপোর্ট হয়েছে। অ্যাডমিন পাঠানো ব্যক্তিকে দেখবে — ছবি অ্যাডমিনের কাছে যায়নি।",
+      "⚠️ Report ho gaya. Admin sender ko check karega — photo admin ko nahi gayi."));
+    vanishDelete(msg);
+  }
+  if(!isLive()){done();return;}
+  /* metadata only: kind + messageId + sender. No photo, no text. */
+  db.collection("bondhu_reports").add({
+    against:other,by:liveUser.uid,byName:(profile&&profile.name)||"User",
+    kind:"timer_photo",messageId:msg.id||"",
+    reason:"Timer photo report",status:"open",
+    ts:firebase.firestore.FieldValue.serverTimestamp()
+  }).then(done).catch(function(e){msg.reported=false;toast("⚠️ "+friendlyErr(e));});
+};
+window.bmReportVanishCurrent=function(){
+  if(!_vanishMsg)return;
+  var m=matches[currentChat];if(!m)return;
+  var idx=m.msgs.indexOf(_vanishMsg);
+  clearInterval(_vanishTimer);
+  var v=$id("vanishViewer");if(v)v.remove();
+  _vanishMsg=null;
+  if(idx>-1)window.bmReportVanish(idx);
 };
 window.bmCloseVanish=function(){
   clearInterval(_vanishTimer);

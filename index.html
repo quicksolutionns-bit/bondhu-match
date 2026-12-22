@@ -2172,7 +2172,7 @@ function bm5Day(){return new Date().toISOString().slice(0,10);}
  if(BM5.lastDay&&BM5.lastDay!==today&&BM5.lastDay!==y){BM5.streak=1;setTimeout(function(){toast(L("🔥 Streak restarted — answer today's prompt!","🔥 স্ট্রিক আবার শুরু — আজকের প্রশ্নের উত্তর দিন!","🔥 Streak phir shuru — aaj ke prompt ka jawab do!"));},1200);}
  else if(BM5.lastDay===y)BM5.streak=(BM5.streak||0)+1;
  BM5.lastDay=today;bm5Save();})();
-function bm5Prompt(){var n=Math.floor(Date.now()/864e5)%BM5_PROMPTS.length;var p=BM5_PROMPTS[n];return L(p[0],p[1],p[2]);}
+function bm5Prompt(){if(window.BM_DAILY_PROMPT)return window.BM_DAILY_PROMPT;var n=Math.floor(Date.now()/864e5)%BM5_PROMPTS.length;var p=BM5_PROMPTS[n];return L(p[0],p[1],p[2]);}
 function bm5CatLabel(c){var x=BM5_CATS.filter(function(a){return a[0]===c;})[0];return x?L(x[1],x[2],x[3]):c;}
 function bm5MatchPct(p){var mine=(me.tags||[]).concat(BM5.wishlist).map(function(s){return String(s).toLowerCase();});
  var theirs=(p.tags||[]).concat(p.wishlistPublic===false?[]:(p.wishlist||[])).map(function(s){return String(s).toLowerCase();});
@@ -2189,7 +2189,7 @@ function bm5AnonHTML(){
  +'<select class="bm5Input" id="bm5NewCat">'+BM5_CATS.map(function(c){return '<option value="'+c[0]+'">'+L(c[1],c[2],c[3])+'</option>';}).join("")+'</select></div>'
  +'<textarea class="bm5Input" id="bm5AnonText" rows="2" maxlength="280" placeholder="'+L("Your idea / dream plan… (no phone, no bad words)","তোমার আইডিয়া / স্বপ্নের পরিকল্পনা… (ফোন নম্বর নয়, খারাপ কথা নয়)","Tumhara idea / dream plan… (phone nahi, galat shabd nahi)")+'" style="margin-top:10px"></textarea>'
  +'<button class="btn" style="margin-top:10px" onclick="bm5PostAnon()">🎭 '+L("Post anonymously","বেনামে পোস্ট করুন","Anonymous post karo")+'</button>'
- +(list.length?list.map(function(p){return '<div class="anonPost"><small>🎭 '+L("Anonymous","বেনামি","Anonymous")+' · '+esc(bm5CatLabel(p.cat))+' · '+esc(p.city||"")+' · '+esc(p.time||"")+'</small><p style="color:var(--text);margin:7px 0 0">'+esc(p.text)+'</p>'
+ +(list.length?list.map(function(p){return '<div class="anonPost"><small>'+(p.pinned?'📌 ':'')+'🎭 '+L("Anonymous","বেনামি","Anonymous")+' · '+esc(bm5CatLabel(p.cat))+' · '+esc(p.city||"")+' · '+esc(p.time||"")+'</small><p style="color:var(--text);margin:7px 0 0">'+esc(p.text)+'</p>'
    +'<div class="reactRow"><button class="'+(p.mine&&p.mine.like?"on":"")+'" onclick="bm5React(\''+p.id+'\',\'like\')">👍 '+(p.reactions.like||0)+'</button>'
    +'<button class="'+(p.mine&&p.mine.love?"on":"")+'" onclick="bm5React(\''+p.id+'\',\'love\')">❤️ '+(p.reactions.love||0)+'</button>'
    +'<button onclick="bm5PrivateReply(\''+p.id+'\')">🔒 '+L("Private reply","গোপন উত্তর","Private reply")+'</button>'
@@ -2317,7 +2317,7 @@ function bmShareURL(kind,id,title,desc,img,doc){
    doc=ID diye api/share-img asol post chobitai preview te serve kore. */
 function bmPrepareAndOpen(kind,id,owner,title,desc,raw){
   var https=bmHttpsImg(raw||"");
-  var open=function(doc){openShareSheet({title:title,desc:desc,img:https,
+  var open=function(doc){openShareSheet({kind:kind,refId:id,title:title,desc:desc,img:https,
     preview:raw||https,warn:(!https&&raw&&!doc),
     url:bmShareURL(kind,id,title,desc,https,doc)});};
   if(https||!raw||String(raw).indexOf("data:image")!==0
@@ -2364,6 +2364,7 @@ function openShareSheet(d){
    +'<button class="btn ghost" style="margin-top:10px" onclick="closeSheet()">'+L("Close","বন্ধ করুন","Band karo")+'</button>');}
 function shareTo(app){
   var d=window._bmShare; if(!d)return;
+  if(typeof window.bmTrackShare==="function")window.bmTrackShare(d.kind,d.refId);
   var text=d.title+"\n"+d.desc, u=encodeURIComponent(d.url), t=encodeURIComponent(text);
   if(app==="wa")window.open("https://wa.me/?text="+encodeURIComponent(text+"\n"+d.url),"_blank");
   else if(app==="fb")window.open("https://www.facebook.com/sharer/sharer.php?u="+u,"_blank");

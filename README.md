@@ -232,3 +232,40 @@ Monetag/Adsterra fields above. Honest limit: direct links give no
 callback, so watching cannot be verified — timer + cap + cooldown cap
 abuse. **Publish updated firestore.rules or live claim will be
 rejected.**
+
+## Advanced admin (2026-12-22)
+- **🛡️ Moderation tab:** public posts, stories (24h) and anonymous posts
+  in one place — **pin** (feed first), **hide/unhide** (users cannot
+  see it, not deleted), **delete**, author User 360°. Posts tab has
+  the same pin/hide/delete + share count.
+- **🚨 Report queue:** filter All / Open / 📷 Timer photo / 🚩 flagged.
+  Each row shows kind, reporter, total reports against that user and
+  history (360°); ban/dismiss, delete reported anon post/post/story.
+- **Timer photo report:** receiver can report from the blurred preview
+  (without viewing) or inside the viewer. Report doc carries metadata
+  only (`kind:"timer_photo"`, messageId, sender) — **the private photo
+  is never sent to admin**, and firestore.rules now deny admin read of
+  `bondhu_messages` entirely (participants only) and reject any report
+  containing a `photo` field. Reporting also deletes the photo.
+- **🚩 Auto-flag:** user with >= `reportFlagThreshold` reports
+  (admin Settings, default 3) is flagged in Control Center,
+  Moderation, Reports and Fraud; ban is still admin's decision.
+  Spam flags: new account + many messages, 10+ posts/anon posts,
+  timer-photo reports, duplicate email, 20+ refer, limit cross.
+- **User 360°:** status, refer, messages, posts/stories/anon counts,
+  reports against/by, joined, last active/online, login count,
+  points/streak, premium/verified + all actions.
+- **📈 Growth tab:** users/posts/matches/messages, new today/7 days,
+  active 24h, total logins (`loginCount`, counted once per session),
+  post shares (`shareCount`, +1 per share tap, rules-enforced),
+  premium list, refer + points leaderboards, top shared posts.
+  Login/share counting starts with this update (old data may show 0).
+- **Settings:** message limit, refer, all ad controls (existing) +
+  **daily prompt override** (`dailyPrompt`, empty = auto rotation),
+  **report flag threshold**, **maintenance mode**
+  (`maintenanceOn`/`maintenanceMsg` — users see a maintenance screen,
+  admin email bypasses), notice/announcement (existing).
+- Deploy: `index.html`, `live.js`, `admin.html`, `firestore.rules`
+  (**publish rules** or pin/hide protection, share count, report
+  validation and private-message admin block will not enforce),
+  `README.md`.
