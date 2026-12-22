@@ -715,9 +715,9 @@ window.renderFeed=function(){
     var pend=(p.status==="pending")?'<span class="pendingBadge">'
       +L3("PENDING APPROVAL","অনুমোদনের অপেক্ষায়","PENDING")+"</span>":"";
     var off=a.official?'<span class="officialBadge">ADMIN</span>':"";
-    return '<article class="card"><div class="postHead">'+avaHTML(a,"avaSm")
-      +'<div class="grow"><b>'+escHtml(a.name)+vb+off+pend+"</b><small>"+escHtml(p.time||"")
-      +(a.city?" · "+escHtml(a.city):"")+(a.online?' · <span style="color:#12b76a;font-weight:900">● '+L3("Online","অনলাইন","Online")+"</span>":"")+"</small></div>"
+    return '<article class="card"><div class="postHead"><button class="profileLink" onclick="openUserProfile(\''+p.author+'\')">'+avaHTML(a,"avaSm")
+      +'<span class="grow"><b>'+escHtml(a.name)+vb+off+pend+"</b><small>"+escHtml(p.time||"")
+      +(a.city?" · "+escHtml(a.city):"") +(a.online?' · <span style="color:#12b76a;font-weight:900">● '+L3("Online","অনলাইন","Online")+"</span>":"")+"</small></span></button>"
       +(!mine&&!a.official?followBtnHTML(p.author)+favBtnHTML(p.author):"")
       +(!mine&&!a.official
         ?'<button class="menuBtn" onclick="openReport(\''+p.author+'\',\'post\')" aria-label="Report or block">•••</button>':"")
@@ -897,13 +897,13 @@ window.renderMatches=function(){
     var last=real[real.length-1];
     var preview=last?((last.from==="me"?L3("You: ","আপনি: ","Aap: "):"")+last.text)
       :L3("Say hello 👋","হ্যালো বলুন 👋","Hello bolo 👋");
-    return '<button class="matchRow" onclick="openChat(\''+id+'\')">'
-      +'<span style="position:relative;display:inline-block">'+avaHTML(p,"avaSm")
-      +(p.online?'<span class="online"></span>':"")+"</span>"
+    return '<div class="matchRow" onclick="openChat(\''+id+'\')" role="button">'
+      +'<button class="profileLink" onclick="event.stopPropagation();openUserProfile(\''+id+'\')" aria-label="View profile"><span style="position:relative;display:inline-block">'+avaHTML(p,"avaSm")
+      +(p.online?'<span class="online"></span>':"")+"</span></button>"
       +'<span style="flex:1;min-width:0"><b>'+escHtml(p.name)+(p.age?", "+p.age:"")
       +"</b><small>"+escHtml(preview)+"</small></span>"
       +(m.unread?'<span class="unread">'+m.unread+"</span>":"")
-      +"</button>";
+      +"</div>";
   }).join("");
 };
 window.openChat=function(id){
@@ -1193,7 +1193,8 @@ window.renderDeck=function(){
   var deck=$id("deck");
   if(deck&&p&&!$id("deckSocial")){
     var d=document.createElement("div");d.id="deckSocial";d.className="deckSocial";
-    d.innerHTML=followBtnHTML(p.id)+favBtnHTML(p.id);deck.appendChild(d);
+    d.innerHTML='<button class="followBtn" onclick="openUserProfile(\''+p.id+'\')">👁 '
+      +L3("Profile","প্রোফাইল","Profile")+"</button>"+followBtnHTML(p.id)+favBtnHTML(p.id);deck.appendChild(d);
   }
 };
 var _renderStoriesLive=window.renderStories;
@@ -1361,12 +1362,12 @@ function renderSpotlight(){
       sub:p.text||L3("Swipe photos, like, follow for new-post alerts 🔔",
         "ছবি সোয়াইপ করুন, লাইক করুন, নতুন পোস্টের জন্য ফলো করুন 🔔",
         "Photo swipe karo, like karo, naye post ke liye follow karo 🔔"),
-      badge:"📸 "+L3("New post","নতুন পোস্ট","Naya post")});
+      badge:"📸 "+L3("New post","নতুন পোস্ট","Naya post"),pid:p.author});
   });
   (typeof people!=="undefined"?people:[]).filter(function(p){return p.photo;}).forEach(function(p){
     slides.push({img:p.photo,title:p.name+(p.age?", "+p.age:""),
       sub:(p.city||"")+(p.online?" · 🟢 "+L3("Online now","এখন অনলাইন","Abhi online"):""),
-      badge:"💘 "+L3("Discover","ডিসকভার","Discover")});
+      badge:"💘 "+L3("Discover","ডিসকভার","Discover"),pid:p.id});
   });
   slides=slides.slice(0,5);
   if(!slides.length){
@@ -1383,7 +1384,7 @@ function renderSpotlight(){
   if(spotIdx>=slides.length)spotIdx=0;
   el.innerHTML='<div class="spotlight">'
     +slides.map(function(s,i){
-      return '<div class="spotSlide '+(i===spotIdx?"on":"")+'" style="'+(s.img?'background-image:url('+escHtml(s.img)+')':'background:'+(typeof GRADS!=="undefined"?GRADS[s.grad||0]:"linear-gradient(135deg,#ff6b8a,#a4134c)"))+'">'
+      return '<div class="spotSlide '+(i===spotIdx?"on":"")+'" '+(s.pid?'onclick="openUserProfile(\''+s.pid+'\')" style="cursor:pointer;':'style="')+(s.img?'background-image:url('+escHtml(s.img)+')':'background:'+(typeof GRADS!=="undefined"?GRADS[s.grad||0]:"linear-gradient(135deg,#ff6b8a,#a4134c)"))+'">'
         +(s.art?'<div style="font-size:64px;text-align:center;padding-top:34px;opacity:.9">'+s.art+'</div>':"")
         +'<div class="spotShade"></div><div class="spotInfo"><span class="spotBadge">'+s.badge+'</span>'
         +'<h3>'+escHtml(s.title)+'</h3><p>'+escHtml(s.sub)+'</p></div></div>';
@@ -1475,6 +1476,70 @@ window.bm5PlanLive=function(plan){if(!isLive())return;
  db.collection("bondhu_plans").add({owner:liveUser.uid,title:plan.title,city:plan.city,
   date:plan.date,code:plan.code,members:[liveUser.uid],
   createdAt:firebase.firestore.FieldValue.serverTimestamp()}).catch(function(){});};
+
+/* ---------- view someone's profile (live) ---------- */
+var _openUserProfileDemo=window.openUserProfile;
+function profileSheetHTML(u,id,userPosts){
+  var tiles=(userPosts||[]).map(function(x){
+    var ph=(x.photos&&x.photos[0])||x.img||(x.slides&&x.slides[0]&&x.slides[0].img);
+    return ph?'<img src="'+escHtml(ph)+'" alt="Post photo">'
+      :'<div class="ppArt" style="background:'+GRADS[(x.grad||0)%GRADS.length]+'">'+escHtml(x.art||"💘")+"</div>";
+  }).join("");
+  var isMe=liveUser&&id===liveUser.uid;
+  return '<div class="profileHero" style="'+(u.photo?'background-image:url('+escHtml(u.photo)+')'
+      :'background:'+GRADS[(u.grad||0)%GRADS.length])+'">'
+    +(u.photo?"":escHtml(initial(u.name)))
+    +'<button class="storyClose" onclick="closeSheet()" aria-label="Close">✕</button></div>'
+    +"<h3>"+escHtml(u.name)+(u.age?", "+u.age:"")
+    +(u.verified?' <span class="verified">✔</span>':"")
+    +(u.premium?' <span class="official">👑 PREMIUM</span>':"")+"</h3>"
+    +'<div class="profileMeta">📍 '+escHtml(u.city||"")
+    +(u.online?' · <span style="color:#12b76a;font-weight:900">● '+L3("Online","অনলাইন","Online")+"</span>":"")
+    +((u.points||u.streak)?" · ⭐ "+(u.points||0)+" · 🔥 "+(u.streak||0):"")+"</div>"
+    +(u.bio?"<p>"+escHtml(u.bio)+"</p>":"")
+    +((u.tags&&u.tags.length)?'<div class="tagRow" style="justify-content:center">'
+      +u.tags.map(function(x){return '<span class="tag">'+escHtml(x)+"</span>";}).join("")+"</div>":"")
+    +((u.wishlistPublic&&u.wishlist&&u.wishlist.length)
+      ?'<p style="margin-top:10px">✨ <b>'+L3("Wishlist","উইশলিস্ট","Wishlist")+":</b> "
+        +u.wishlist.map(escHtml).join(", ")+"</p>":"")
+    +(tiles?'<div class="profilePosts">'+tiles+"</div>"
+      :"<p>"+L3("No posts yet","এখনো কোনো পোস্ট নেই","Abhi koi post nahi")+"</p>")
+    +'<div class="stack">'
+    +(isMe?'<button class="btn" onclick="closeSheet();go(\'profile\')">👤 '
+        +L3("My profile","আমার প্রোফাইল","Mera profile")+"</button>"
+      :(matches[id]
+        ?'<button class="btn" onclick="closeSheet();openChat(\''+id+'\')">💬 '
+          +L3("Send a message","মেসেজ পাঠান","Message bhejo")+"</button>"
+        :'<button class="btn" onclick="closeSheet();go(\'discover\')">💘 '
+          +L3("Like in Discover to match","ম্যাচ করতে ডিসকভারে লাইক করুন","Match ke liye Discover mein like karo")+"</button>")
+       +'<div style="display:flex;gap:8px;justify-content:center">'
+       +'<span onclick="setTimeout(function(){openUserProfile(\''+id+'\')},80)">'+followBtnHTML(id)+"</span>"
+       +'<span onclick="setTimeout(function(){openUserProfile(\''+id+'\')},80)">'+favBtnHTML(id)+"</span></div>"
+       +'<button class="btn ghost" onclick="openReport(\''+id+'\',\'profile\')">⚠️ '
+       +L3("Report / Block","রিপোর্ট / ব্লক","Report / Block")+"</button>")
+    +'<button class="btn ghost" onclick="closeSheet()">'+L3("Close","বন্ধ করুন","Band karo")+"</button></div>";
+}
+window.openUserProfile=function(id){
+  if(!id)return;
+  if(!isLive()){if(_openUserProfileDemo)_openUserProfileDemo(id);return;}
+  if(id==="admin"){if(_openUserProfileDemo)_openUserProfileDemo(id);return;}
+  var cached=(typeof person==="function")?person(id):null;
+  var localPosts=(typeof posts!=="undefined"?posts:[]).filter(function(x){
+    return x.author===id&&x.status==="approved";});
+  if(cached)openSheet(profileSheetHTML(cached,id,localPosts));
+  else openSheet("<p>"+L3("Loading profile…","প্রোফাইল লোড হচ্ছে…","Profile load ho raha hai…")+"</p>");
+  db.collection("bondhu_users").doc(id).get().then(function(doc){
+    if(!doc.exists){if(!cached)openSheet("<p>"+L3("Profile not found","প্রোফাইল পাওয়া যায়নি","Profile nahi mila")+"</p>");return;}
+    var u=userToPerson(id,doc.data());
+    return db.collection("bondhu_posts").where("author","==",id).limit(12).get()
+      .then(function(snap){
+        var list=[];snap.forEach(function(d){var pp=postToLocal(d.id,d.data());
+          if(pp.status==="approved")list.push(pp);});
+        list.sort(function(a,b){return (b.createdMs||0)-(a.createdMs||0);});
+        openSheet(profileSheetHTML(u,id,list.length?list:localPosts));
+      }).catch(function(){openSheet(profileSheetHTML(u,id,localPosts));});
+  }).catch(function(e){if(!cached)toast("⚠️ "+friendlyErr(e));});
+};
 
 setupAuthUI();
 })();

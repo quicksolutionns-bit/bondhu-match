@@ -307,6 +307,14 @@ input,select,textarea{min-height:44px}
 .matchFaces i+i{margin-left:-18px}
 .matchFaces img{width:100%;height:100%;object-fit:cover}
 .sheet .stack{display:grid;gap:10px}
+.profileLink{display:flex;align-items:center;gap:11px;background:none;border:0;padding:0;text-align:left;cursor:pointer;color:inherit;font:inherit;min-width:0}
+.profileLink b{display:block}.profileLink small{color:var(--muted)}
+.profileHero{height:230px;border-radius:22px;background-size:cover;background-position:center;display:grid;place-items:center;color:#fff;font-size:72px;font-weight:900;margin-bottom:14px;position:relative;overflow:hidden}
+.profileMeta{color:var(--muted);margin:4px 0 10px}
+.profilePosts{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:12px 0}
+.profilePosts img,.profilePosts .ppArt{width:100%;aspect-ratio:1;object-fit:cover;border-radius:13px;display:grid;place-items:center;font-size:34px;color:#fff}
+.viewProfileBtn{margin-top:10px;background:rgba(255,255,255,.92);color:#a4134c;border:0;border-radius:999px;padding:9px 16px;font-weight:900;cursor:pointer}
+.sheet{max-height:92vh;overflow-y:auto}
 .reasonBtn{display:flex;width:100%;text-align:left;gap:11px;align-items:center;background:var(--soft);
   border-radius:14px;padding:14px;font-weight:700;margin-bottom:9px}
 .storyView{width:100%;max-width:400px;border-radius:26px;overflow:hidden;color:#fff;position:relative;height:min(640px,88%)}
@@ -830,6 +838,7 @@ function openStory(id){
     + '<div class="sface"><div class="initial">'+initial(p.name)+'</div>'
     + '<div style="font-weight:700;font-size:18px;line-height:1.45">'+esc(p.bio)+'</div>'
     + '<div class="tagRow" style="justify-content:center">'+p.tags.map(function(x){return '<span class="tag">'+esc(x)+'</span>';}).join("")+'</div>'
+    + '<button class="viewProfileBtn" onclick="openUserProfile(\''+p.id+'\')">👁 '+L("View profile","প্রোফাইল দেখুন","Profile dekho")+'</button>'
     + '</div></div></div>';
   var w = 0;
   clearInterval(storyTimer);
@@ -893,9 +902,9 @@ function renderFeed(){
       return '<div class="comment">'+avaHTML(ca,"avaSm")+'<div><b>'+esc(ca.name)+'</b>'+esc(c.text)+'</div></div>';
     }).join("");
     return '<article class="card">'
-      + '<div class="postHead">'+avaHTML(a,"avaSm")
-      + '<div><b>'+esc(a.name)+(a.official?'<span class="official">ADMIN</span>':"")+'</b>'
-      + '<small>'+esc(p.time)+(a.city?" · "+esc(a.city):"")+'</small></div>'
+      + '<div class="postHead"><button class="profileLink" onclick="openUserProfile(\''+p.author+'\')">'+avaHTML(a,"avaSm")
+      + '<span><b>'+esc(a.name)+(a.official?'<span class="official">ADMIN</span>':"")+'</b>'
+      + '<small>'+esc(p.time)+(a.city?" · "+esc(a.city):"")+'</small></span></button>'
       + (p.author!=="me" && p.author!=="admin"
           ? '<button class="menuBtn" onclick="openReport(\''+p.author+'\',\'post\')" aria-label="Report or block">•••</button>' : "")
       + '</div>'
@@ -964,6 +973,7 @@ function renderDeck(){
     + '<div class="meta">📍 '+esc(p.city)+" · "+p.km+" km</div>"
     + '<p>'+esc(p.bio)+'</p>'
     + '<div class="tagRow">'+p.tags.map(function(x){return '<span class="tag">'+esc(x)+'</span>';}).join("")+'</div>'
+    + '<button class="viewProfileBtn" onpointerdown="event.stopPropagation()" onclick="event.stopPropagation();openUserProfile(\''+p.id+'\')">👁 '+L("View profile","প্রোফাইল দেখুন","Profile dekho")+'</button>'
     + '</div></div>';
   attachDrag($("topCard"));
 }
@@ -1056,12 +1066,12 @@ function renderMatches(){
     var p = person(id), m = matches[id];
     var last = m.msgs[m.msgs.length-1];
     var preview = last.from==="me" ? (lang==="bn"?"আপনি: ":"You: ")+last.text : last.text;
-    return '<button class="matchRow" onclick="openChat(\''+id+'\')">'
-      + '<span style="position:relative;display:inline-block">'+avaHTML(p,"avaSm")
-      + (p.online ? '<span class="online"></span>' : "") + '</span>'
+    return '<div class="matchRow" onclick="openChat(\''+id+'\')" role="button">'
+      + '<button class="profileLink" onclick="event.stopPropagation();openUserProfile(\''+id+'\')" aria-label="View profile"><span style="position:relative;display:inline-block">'+avaHTML(p,"avaSm")
+      + (p.online ? '<span class="online"></span>' : "") + '</span></button>'
       + '<span style="flex:1;min-width:0"><b>'+esc(p.name)+", "+p.age+'</b><small>'+esc(preview)+'</small></span>'
       + (m.unread ? '<span class="unread">'+m.unread+'</span>' : "")
-      + '</button>';
+      + '</div>';
   }).join("");
 }
 function openChat(id){
@@ -1070,6 +1080,8 @@ function openChat(id){
   matches[id].unread = 0;
   $("chatAva").outerHTML = avaHTML(p, "avaSm").replace('class="avaSm"', 'class="avaSm" id="chatAva"');
   $("chatName").textContent = p.name + ", " + p.age + " · " + p.city;
+  $("chatName").style.cursor="pointer"; $("chatName").onclick=function(){openUserProfile(id);};
+  var _ca=$("chatAva"); if(_ca){_ca.style.cursor="pointer";_ca.onclick=function(){openUserProfile(id);};}
   $("chatStatus").textContent = p.online ? "● Online" : (lang==="bn" ? "অফলাইন" : "Offline");
   $("chatStatus").style.color = p.online ? "var(--teal)" : "var(--muted)";
   $("chatWrap").classList.remove("hidden");
@@ -1203,6 +1215,36 @@ function closeSheet(){
   clearInterval(storyTimer);
   $("overlayHost").innerHTML = "";
   renderStories();
+}
+function openUserProfile(id){
+  clearInterval(storyTimer);
+  var isMe=(id==="me"), isAdmin=(id==="admin");
+  var u=isMe?{name:me.name,age:me.age,city:me.city,bio:me.bio,photo:me.photo,tags:me.tags||[],grad:0,online:true}
+    :isAdmin?{name:"BondhuMatch",city:"Official",bio:"Official BondhuMatch admin account. Be kind, be real, 18+ only.",tags:["Official","Safety"],grad:5,online:true,official:true}
+    :person(id);
+  if(!u){toast(L("Profile not found","প্রোফাইল পাওয়া যায়নি","Profile nahi mila"));return;}
+  var mine=posts.filter(function(x){return x.author===id&&x.status==="approved";});
+  var tiles=mine.map(function(x){
+    var ph=(x.photos&&x.photos[0])||x.img||(x.slides&&x.slides[0]&&x.slides[0].img);
+    return ph?'<img src="'+esc(ph)+'" alt="Post photo">'
+      :'<div class="ppArt" style="background:'+GRADS[x.grad||0]+'">'+esc(x.art||"💘")+'</div>';
+  }).join("");
+  openSheet(
+    '<div class="profileHero" style="'+(u.photo?'background-image:url('+esc(u.photo)+')':'background:'+GRADS[(u.grad||0)%GRADS.length])+'">'
+    +(u.photo?"":initial(u.name))
+    +'<button class="storyClose" onclick="closeSheet()" aria-label="Close">✕</button></div>'
+    +'<h3>'+esc(u.name)+(u.age?", "+u.age:"")+(u.official?' <span class="official">ADMIN</span>':"")+'</h3>'
+    +'<div class="profileMeta">📍 '+esc(u.city||"")+(u.online?' · <span style="color:#12b76a;font-weight:900">● Online</span>':"")+'</div>'
+    +(u.bio?'<p>'+esc(u.bio)+'</p>':"")
+    +((u.tags&&u.tags.length)?'<div class="tagRow" style="justify-content:center">'+u.tags.map(function(x){return '<span class="tag">'+esc(x)+'</span>';}).join("")+'</div>':"")
+    +(tiles?'<div class="profilePosts">'+tiles+'</div>':'<p>'+L("No posts yet","এখনো কোনো পোস্ট নেই","Abhi koi post nahi")+'</p>')
+    +'<div class="stack">'
+    +(isMe?'<button class="btn" onclick="closeSheet();go(\'profile\')">👤 '+L("My profile","আমার প্রোফাইল","Mera profile")+'</button>'
+      :isAdmin?'<button class="btn" onclick="closeSheet()">OK</button>'
+      :(matches[id]?'<button class="btn" onclick="closeSheet();openChat(\''+id+'\')">💬 '+L("Send a message","মেসেজ পাঠান","Message bhejo")+'</button>'
+                    :'<button class="btn" onclick="closeSheet();go(\'discover\')">💘 '+L("Like in Discover to match","ম্যাচ করতে ডিসকভারে লাইক করুন","Match ke liye Discover mein like karo")+'</button>')
+       +'<button class="btn ghost" onclick="openReport(\''+id+'\',\'profile\')">⚠️ '+L("Report / Block","রিপোর্ট / ব্লক","Report / Block")+'</button>')
+    +'<button class="btn ghost" onclick="closeSheet()">'+L("Close","বন্ধ করুন","Band karo")+'</button></div>');
 }
 
 /* ================= init ================= */
@@ -1350,8 +1392,8 @@ renderFeed=function(){
   var comments=p.comments.map(function(c){var ca=c.by==="me"?{name:me.name,photo:me.photo,grad:0}:(person(c.by)||{name:"User",grad:0});
    return '<div class="comment">'+avaHTML(ca,"avaSm")+'<div><b>'+esc(ca.name)+'</b>'+esc(c.text)+'</div></div>';}).join("");
   var vb=(p.author==="me"&&BM.verified)?' <span class="verified">✔</span>':"";
-  return '<article class="card"><div class="postHead">'+avaHTML(a,"avaSm")
-   +'<div><b>'+esc(a.name)+vb+(a.official?'<span class="official">ADMIN</span>':"")+'</b><small>'+esc(p.time)+(a.city?" · "+esc(a.city):"")+'</small></div>'
+  return '<article class="card"><div class="postHead"><button class="profileLink" onclick="openUserProfile(\''+p.author+'\')">'+avaHTML(a,"avaSm")
+   +'<span><b>'+esc(a.name)+vb+(a.official?'<span class="official">ADMIN</span>':"")+'</b><small>'+esc(p.time)+(a.city?" · "+esc(a.city):"")+'</small></span></button>'
    +(p.author!=="me"&&p.author!=="admin"?'<button class="menuBtn" onclick="openReport(\''+p.author+'\',\'post\')" aria-label="Report or block">•••</button>':"")
    +'</div>'+(p.text?'<p class="postText">'+esc(p.text)+'</p>':"")+media
    +'<div class="postActions"><button class="'+(p.liked?"liked":"")+'" onclick="likePost('+p.id+')">'+(p.liked?"♥":"♡")+" "+p.likes+'</button>'
@@ -1946,7 +1988,7 @@ function bm5HomeHTML(){
    :'<textarea class="bm5Input" id="bm5PromptText" rows="2" maxlength="280" placeholder="'+L("Your answer…","তোমার উত্তর…","Tumhara jawab…")+'"></textarea><button class="btn" style="margin-top:9px" onclick="bm5AnswerPrompt()">⭐ '+L("Answer & get 10 points","উত্তর দিয়ে ১০ পয়েন্ট নিন","Jawab do, 10 points lo")+'</button>')
  +'</div>'
  +'<div class="bm5Card"><h3>💘 '+L("Interest matches for you","তোমার আগ্রহের ম্যাচ","Tumhare interest matches")+'</h3>'
- +(suggested.length?suggested.map(function(x){return '<div class="leaderRow">'+avaHTML(x.p,"avaSm")+'<div class="grow"><b>'+esc(x.p.name)+', '+x.p.age+'</b><small style="display:block;color:var(--muted)">'+esc(x.p.city)+' · '+esc((x.p.tags||[]).join(", "))+'</small></div><span class="matchPct">'+x.pct+'% match</span></div>';}).join("")
+ +(suggested.length?suggested.map(function(x){return '<div class="leaderRow" onclick="openUserProfile(\''+x.p.id+'\')" style="cursor:pointer">'+avaHTML(x.p,"avaSm")+'<div class="grow"><b>'+esc(x.p.name)+', '+x.p.age+'</b><small style="display:block;color:var(--muted)">'+esc(x.p.city)+' · '+esc((x.p.tags||[]).join(", "))+'</small></div><span class="matchPct">'+x.pct+'% match</span></div>';}).join("")
    :'<p>'+L("Add wishlist below to get better matches.","ভালো ম্যাচ পেতে নিচে উইশলিস্ট যোগ করুন।","Achhe match ke liye wishlist add karo.")+'</p>')
  +'<button class="btn ghost" onclick="go(\'discover\')">💘 '+L("See matches","ম্যাচ দেখুন","Match dekho")+'</button></div>'
  +'<div class="bm5Card"><h3>🔥 '+L("Trending anonymous posts","জনপ্রিয় বেনামি পোস্ট","Trending anonymous posts")+'</h3>'
