@@ -3,47 +3,73 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BondhuMatch Admin</title>
+<title>BondhuMatch Admin — Control Center</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#f6eef2;color:#2b1220}
-header{background:linear-gradient(135deg,#4a1030,#711844 60%,#e8365d);color:#fff;padding:22px}
-header h1{margin:0 0 4px;font-size:26px}header p{margin:0;opacity:.88}
-.wrap{max-width:980px;margin:0 auto;padding:18px}
+header{background:linear-gradient(135deg,#4a1030,#711844 55%,#e8365d);color:#fff;padding:18px 20px;position:sticky;top:0;z-index:20}
+header h1{margin:0;font-size:23px}header p{margin:3px 0 0;opacity:.9;font-size:13.5px}
+.headRow{display:flex;gap:12px;align-items:center;justify-content:space-between;max-width:1180px;margin:0 auto}
+.liveDot{display:inline-flex;gap:7px;align-items:center;background:rgba(255,255,255,.18);padding:7px 12px;border-radius:99px;font-weight:800;font-size:12.5px;white-space:nowrap}
+.liveDot i{width:9px;height:9px;border-radius:50%;background:#2ee59d;box-shadow:0 0 0 4px rgba(46,229,157,.25)}
+.wrap{max-width:1180px;margin:0 auto;padding:16px}
+.layout{display:grid;grid-template-columns:228px 1fr;gap:16px;align-items:start}
+.side{background:#fff;border:1px solid #f0dde6;border-radius:20px;padding:12px;position:sticky;top:92px}
+.side button{display:flex;width:100%;align-items:center;gap:9px;border:0;background:none;padding:12px 13px;border-radius:13px;font-weight:800;font-size:14.5px;cursor:pointer;text-align:left;color:#2b1220}
+.side button.on{background:linear-gradient(135deg,#e8365d,#c21847);color:#fff}
+.badge{margin-left:auto;background:#e8365d;color:#fff;font-size:11px;font-weight:900;min-width:22px;height:22px;border-radius:99px;display:inline-flex;align-items:center;justify-content:center;padding:0 6px}
+.side button.on .badge{background:#fff;color:#c21847}
 .card{background:#fff;border:1px solid #f0dde6;border-radius:20px;padding:18px;margin-bottom:16px;box-shadow:0 8px 24px rgba(74,16,48,.07)}
+.card h2,.card h3{margin-top:0}.muted{color:#7d6470;line-height:1.55}
 .btn{background:linear-gradient(135deg,#e8365d,#c21847);color:#fff;border:0;border-radius:14px;padding:13px 20px;font-weight:800;cursor:pointer;font-size:15px}
-.btn.ghost{background:#fdeef3;color:#c21847}.btn.dark{background:#4a1030}
+.btn.ghost{background:#fdeef3;color:#c21847}.btn.dark{background:#4a1030}.btn.green{background:#0b7c6c}
 input,textarea,select{width:100%;border:1.5px solid #f0dde6;border-radius:13px;padding:12px;font-size:15px;margin:5px 0 13px;background:#fffafc}
 label{font-size:13px;font-weight:800;color:#7d6470}
 .err{color:#d92d20;font-weight:700;min-height:20px;margin:8px 0}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:11px;margin-bottom:16px}
-.stat{background:#fff;border:1px solid #f0dde6;border-radius:18px;padding:16px;text-align:center}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:11px;margin-bottom:16px}
+.stat{background:#fff;border:1px solid #f0dde6;border-radius:18px;padding:15px;text-align:center;cursor:pointer}
 .stat b{font-size:26px;display:block}.stat small{color:#7d6470;font-weight:700}
-.tabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:12px}
-.tabs button{flex:none;padding:11px 17px;border-radius:999px;background:#fdeef3;border:0;font-weight:800;cursor:pointer}
-.tabs button.on{background:#4a1030;color:#fff}
+.quick{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:11px}
+.quick button{border:1px solid #f0dde6;background:#fffafc;border-radius:18px;padding:17px 12px;font-weight:900;font-size:15px;cursor:pointer;color:#2b1220}
+.quick button span{display:block;font-size:26px;margin-bottom:6px}
 .row{display:flex;gap:13px;align-items:flex-start;background:#fff;border:1px solid #f0dde6;border-radius:18px;padding:14px;margin-bottom:11px}
 .row img.thumb{width:58px;height:58px;border-radius:14px;object-fit:cover;flex:none;background:#fdeef3}
 .row .grow{flex:1;min-width:0}.row small{color:#7d6470;display:block;line-height:1.5;word-break:break-word}
 .pill{font-size:11px;font-weight:900;padding:5px 10px;border-radius:99px;background:#e2f7f1;color:#0b7c6c;white-space:nowrap}
-.pill.wait{background:#fff3e2;color:#b54708}.pill.ban{background:#ffe0e7;color:#c21847}.pill.rep{background:#ffe0e7;color:#c21847}
+.pill.wait{background:#fff3e2;color:#b54708}.pill.ban,.pill.rep{background:#ffe0e7;color:#c21847}.pill.vip{background:#f3e8ff;color:#7c3aed}
 .mini{border:0;border-radius:10px;padding:9px 13px;font-weight:800;cursor:pointer;background:#fdeef3;color:#2b1220;margin:7px 6px 0 0}
 .mini.go{background:#e2f7f1;color:#0b7c6c}.mini.danger{background:#ffe0e7;color:#c21847}.mini.dark{background:#4a1030;color:#fff}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:13px}@media(max-width:640px){.grid2{grid-template-columns:1fr}}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:13px}.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
 .hidden{display:none!important}.previews{display:flex;gap:9px;flex-wrap:wrap;margin:8px 0}
-.previews img{width:84px;height:104px;object-fit:cover;border-radius:14px}
-.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#4a1030;color:#fff;
-  font-weight:700;padding:13px 20px;border-radius:999px;opacity:0;pointer-events:none;transition:.25s;z-index:9;max-width:90%;text-align:center}
+.prev{position:relative}.prev img{width:84px;height:104px;object-fit:cover;border-radius:14px;display:block}
+.prev button{position:absolute;top:4px;right:4px;border:0;border-radius:50%;width:24px;height:24px;background:#c21847;color:#fff;font-weight:900;cursor:pointer}
+.prev .mv{position:absolute;bottom:4px;left:4px;right:4px;display:flex;justify-content:space-between}
+.prev .mv button{position:static;background:rgba(74,16,48,.85);width:26px;height:24px;border-radius:8px}
+.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#4a1030;color:#fff;font-weight:700;padding:13px 20px;border-radius:999px;opacity:0;pointer-events:none;transition:.25s;z-index:60;max-width:90%;text-align:center}
 .toast.show{opacity:1}
 .check{display:flex;gap:10px;align-items:center;font-weight:700;margin:8px 0 14px}.check input{width:auto;margin:0}
+.barRow{display:grid;grid-template-columns:110px 1fr 44px;gap:10px;align-items:center;margin:9px 0;font-weight:700;font-size:13.5px}
+.bar{height:14px;background:#fdeef3;border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,#e8365d,#ff7a9c);border-radius:99px;min-width:2px}
+.worker{background:linear-gradient(160deg,#fff,#fff5f8);border:1px solid #f0dde6;border-radius:20px;padding:17px;cursor:pointer}
+.worker .ava{width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:28px;background:#fdeef3;margin-bottom:9px}
+.worker b{font-size:16px}.worker small{color:#7d6470;display:block;line-height:1.5;margin-top:4px}
+.worker .st{margin-top:10px;font-weight:900;color:#c21847}
+.modal{position:fixed;inset:0;background:rgba(43,18,32,.55);z-index:50;display:flex;align-items:flex-end;justify-content:center;padding:12px}
+.sheet{background:#fff;border-radius:24px;max-width:680px;width:100%;max-height:92vh;overflow:auto;padding:20px}
+.sheet img.big{width:100%;max-height:320px;object-fit:cover;border-radius:18px}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:13px 0}.kv div{background:#fffafc;border:1px solid #f0dde6;border-radius:13px;padding:10px}.kv small{color:#7d6470;font-weight:800;display:block}
+body.simple{font-size:17px}body.simple .adv{display:none!important}body.simple .mini,body.simple .btn{padding:14px 18px;font-size:16px}
+body.simple .side button{padding:15px}
+.guide li{margin:9px 0;line-height:1.6}
+@media(max-width:820px){.liveDot{font-size:11px;padding:6px 9px;max-width:46vw;overflow:hidden;text-overflow:ellipsis}.layout{grid-template-columns:1fr}.side{position:static;display:flex;overflow-x:auto;padding:8px}.side button{width:auto;flex:none;padding:10px 13px}.grid2{grid-template-columns:1fr}.kv{grid-template-columns:1fr 1fr}header h1{font-size:20px}}
 </style>
 </head>
 <body>
-<header><h1>🛡️ BondhuMatch Admin</h1><p>Users, posts, reports, message limit, announcement &amp; Cloudinary — alada admin page.</p></header>
+<header><div class="headRow"><div><h1>🛡️ BondhuMatch Admin</h1><p>Control Center · Users, posts, reports, refer, message limit</p></div>
+<span class="liveDot"><i></i><span id="liveTxt">Admin</span></span></div></header>
 <div class="wrap">
-
-  <div class="card" id="loginCard">
-    <h2 style="margin-top:0">Admin login</h2>
-    <p style="color:#7d6470">Only <b>quicksolutionns@gmail.com</b> or an account in the <b>admins</b> collection can enter.</p>
+  <div class="card" id="loginCard" style="max-width:560px;margin:24px auto">
+    <h2>Admin login</h2>
+    <p class="muted">Only <b>quicksolutionns@gmail.com</b> or an account in the <b>admins</b> collection can enter.</p>
     <label>Email</label><input id="email" type="email" placeholder="quicksolutionns@gmail.com" autocomplete="username">
     <label>Password</label><input id="pass" type="password" placeholder="••••••••" autocomplete="current-password">
     <div class="err" id="loginErr"></div>
@@ -51,26 +77,39 @@ label{font-size:13px;font-weight:800;color:#7d6470}
     <button class="btn ghost" onclick="loginGoogle()">Continue with Google</button>
   </div>
 
-  <div id="panel" class="hidden">
-    <div class="stats">
-      <div class="stat"><b id="stUsers">0</b><small>Users</small></div>
-      <div class="stat"><b id="stPosts">0</b><small>Posts</small></div>
-      <div class="stat"><b id="stPending">0</b><small>Pending</small></div>
-      <div class="stat"><b id="stReports">0</b><small>Open reports</small></div>
-      <div class="stat"><b id="stMatches">0</b><small>Matches</small></div>
-      <div class="stat"><b id="stPremium">0</b><small>Premium</small></div>
-    </div>
-    <div class="tabs" id="tabs">
-      <button data-tab="post" class="on" onclick="tab('post')">📣 Admin post</button>
-      <button data-tab="users" onclick="tab('users')">Users</button>
-      <button data-tab="posts" onclick="tab('posts')">Posts</button>
-      <button data-tab="reports" onclick="tab('reports')">Reports</button>
+  <div id="panel" class="hidden"><div class="layout">
+    <nav class="side" id="side">
+      <button data-tab="control" onclick="tab('control')">🎛️ Control Center</button>
+      <button data-tab="home" onclick="tab('home')">🏠 Dashboard</button>
+      <button data-tab="office" onclick="tab('office')">🏢 AI Office</button>
+      <button data-tab="inbox" onclick="tab('inbox')">📥 Inbox <span class="badge" id="inboxBadge">0</span></button>
+      <button data-tab="post" onclick="tab('post')">📣 Admin Post</button>
+      <button data-tab="users" onclick="tab('users')">👥 Users</button>
+      <button data-tab="posts" onclick="tab('posts')">🖼️ Posts</button>
+      <button data-tab="reports" onclick="tab('reports')">🚨 Reports <span class="badge" id="repBadge">0</span></button>
+      <button data-tab="fraud" onclick="tab('fraud')">🕵️ Fraud / Ban</button>
       <button data-tab="settings" onclick="tab('settings')">⚙️ Settings</button>
+      <button data-tab="guide" onclick="tab('guide')">📖 Bangla Guide</button>
+      <button onclick="toggleSimple()">🔠 Simple Mode</button>
       <button onclick="logout()">🚪 Logout</button>
-    </div>
-    <div id="body"></div>
-  </div>
+    </nav>
+    <main>
+      <div class="card adv" style="padding:13px 16px"><label>🔍 Global Search — user / post / report</label>
+      <input id="gsearch" placeholder="Name, email, city, caption, reason…" oninput="globalSearch()" style="margin-bottom:2px">
+      <div id="gresults"></div></div>
+      <div class="stats">
+        <div class="stat" onclick="tab('users')"><b id="stUsers">0</b><small>Users</small></div>
+        <div class="stat" onclick="tab('posts')"><b id="stPosts">0</b><small>Posts</small></div>
+        <div class="stat" onclick="tab('inbox')"><b id="stPending">0</b><small>Pending</small></div>
+        <div class="stat" onclick="tab('reports')"><b id="stReports">0</b><small>Open reports</small></div>
+        <div class="stat"><b id="stMatches">0</b><small>Matches</small></div>
+        <div class="stat"><b id="stPremium">0</b><small>Premium 👑</small></div>
+      </div>
+      <div id="body"></div>
+    </main>
+  </div></div>
 </div>
+<div id="modal"></div>
 <div class="toast" id="toast"></div>
 
 <script src="config.js"></script>
@@ -80,298 +119,338 @@ label{font-size:13px;font-weight:800;color:#7d6470}
 <script>
 "use strict";
 var ADMIN_EMAIL="quicksolutionns@gmail.com";
-if(typeof firebase==="undefined"){
-  document.getElementById("loginErr").textContent=
-    "⚠️ Firebase could not load (internet/CDN problem). Check connection and reload.";
-  throw new Error("firebase sdk not loaded");
-}
+if(typeof firebase==="undefined"){document.getElementById("loginErr").textContent="⚠️ Firebase could not load (internet/CDN problem). Reload.";throw new Error("firebase sdk not loaded");}
 firebase.initializeApp(window.FIREBASE_CONFIG);
-var auth=firebase.auth(), db=firebase.firestore();
-var me=null, tabName="post", users=[], posts=[], reports=[], matchCount=0;
-var settings={msgFree:50,msgRefer:100,announcement:"",cloudinaryCloud:"",
-  cloudinaryPreset:"",premiumPrice:"",postApproval:false};
-var adminPhotos=[], unsubs=[];
+var auth=firebase.auth(),db=firebase.firestore();
+var me=null,tabName="control",users=[],posts=[],reports=[],matchCount=0,msgCount=0;
+var settings={msgFree:50,msgRefer:100,announcement:"",cloudinaryCloud:"",cloudinaryPreset:"",premiumPrice:"",postApproval:false};
+var adminPhotos=[],unsubs=[],userQuery="";
+if(localStorage.getItem("bondhuAdminSimple")==="1")document.body.classList.add("simple");
 function $(id){return document.getElementById(id);}
-function esc(s){return String(s==null?"":s).replace(/[&<>\"']/g,function(c){
-  return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function esc(s){return String(s==null?"":s).replace(/[&<>\"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 var toastTimer=null;
-function toast(m){var e=$("toast");e.textContent=m;e.classList.add("show");
-  clearTimeout(toastTimer);toastTimer=setTimeout(function(){e.classList.remove("show");},2800);}
-
-function login(){
-  $("loginErr").textContent="";
-  auth.signInWithEmailAndPassword($("email").value.trim(),$("pass").value)
-    .catch(function(e){$("loginErr").textContent=e.message;});
-}
-function loginGoogle(){
-  auth.signInWithPopup(new firebase.auth.GoogleAuthProvider())
-    .catch(function(e){$("loginErr").textContent=e.message;});
-}
+function toast(m){var e=$("toast");e.textContent=m;e.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(function(){e.classList.remove("show");},3000);}
+function err(e){toast("⚠️ "+e.message);}
+function login(){$("loginErr").textContent="";auth.signInWithEmailAndPassword($("email").value.trim(),$("pass").value).catch(function(e){$("loginErr").textContent=e.message;});}
+function loginGoogle(){auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(function(e){$("loginErr").textContent=e.message;});}
 function logout(){auth.signOut();}
+function toggleSimple(){document.body.classList.toggle("simple");localStorage.setItem("bondhuAdminSimple",document.body.classList.contains("simple")?"1":"0");toast(document.body.classList.contains("simple")?"Simple Mode ON 🔠":"Simple Mode OFF");}
 auth.onAuthStateChanged(function(user){
   unsubs.forEach(function(u){try{u();}catch(e){}});unsubs=[];
-  if(!user){me=null;$("panel").classList.add("hidden");$("loginCard").classList.remove("hidden");return;}
+  if(!user){me=null;$("panel").classList.add("hidden");$("loginCard").classList.remove("hidden");$("liveTxt").textContent="Admin";return;}
   checkAdmin(user).then(function(ok){
-    if(!ok){
-      $("loginErr").textContent="⛔ This account is not an admin ("+(user.email||"")+").";
-      auth.signOut();return;
-    }
-    me=user;
-    $("loginCard").classList.add("hidden");
-    $("panel").classList.remove("hidden");
-    startListeners();render();
-    toast("Welcome, admin 🛡️");
+    if(!ok){$("loginErr").textContent="⛔ This account is not an admin ("+(user.email||"")+").";auth.signOut();return;}
+    me=user;$("loginCard").classList.add("hidden");$("panel").classList.remove("hidden");
+    $("liveTxt").textContent="Live · "+(user.email||"admin");
+    startListeners();tab("control");toast("Welcome, admin 🛡️");
   });
 });
 function checkAdmin(user){
   if((user.email||"").toLowerCase()===ADMIN_EMAIL)return Promise.resolve(true);
-  return db.collection("admins").doc(user.uid).get()
-    .then(function(d){return d.exists;}).catch(function(){return false;});
+  return db.collection("admins").doc(user.uid).get().then(function(d){return d.exists;}).catch(function(){return false;});
 }
+function refresh(){stats();if(["control","home","office","inbox","fraud","posts","reports"].indexOf(tabName)>-1)render();if(tabName==="users")renderUsers();}
 function startListeners(){
-  unsubs.push(db.collection("bondhu_users").limit(500).onSnapshot(function(s){
-    users=[];s.forEach(function(d){users.push(Object.assign({id:d.id},d.data()));});
-    users.sort(function(a,b){return (a.name||"").localeCompare(b.name||"");});
-    stats();if(tabName==="users")render();
-  },err));
-  unsubs.push(db.collection("bondhu_posts").orderBy("createdAt","desc").limit(200)
-    .onSnapshot(function(s){
-      posts=[];s.forEach(function(d){posts.push(Object.assign({id:d.id},d.data()));});
-      stats();if(tabName==="posts")render();
-    },err));
-  unsubs.push(db.collection("bondhu_reports").limit(200).onSnapshot(function(s){
-    reports=[];s.forEach(function(d){reports.push(Object.assign({id:d.id},d.data()));});
-    reports.sort(function(a,b){return ((b.ts&&b.ts.toMillis?b.ts.toMillis():0)-(a.ts&&a.ts.toMillis?a.ts.toMillis():0));});
-    stats();if(tabName==="reports")render();
-  },err));
-  unsubs.push(db.collection("bondhu_matches").limit(1000).onSnapshot(function(s){
-    matchCount=s.size;stats();
-  },err));
-  unsubs.push(db.collection("bondhu_settings").doc("config").onSnapshot(function(d){
-    if(d.exists)settings=Object.assign({},settings,d.data());
-    if(tabName==="settings"||tabName==="post")render();
-  },err));
+  unsubs.push(db.collection("bondhu_users").limit(500).onSnapshot(function(s){users=[];s.forEach(function(d){users.push(Object.assign({id:d.id},d.data()));});users.sort(function(a,b){return(a.name||"").localeCompare(b.name||"");});refresh();},err));
+  unsubs.push(db.collection("bondhu_posts").orderBy("createdAt","desc").limit(200).onSnapshot(function(s){posts=[];s.forEach(function(d){posts.push(Object.assign({id:d.id},d.data()));});refresh();},err));
+  unsubs.push(db.collection("bondhu_reports").limit(200).onSnapshot(function(s){reports=[];s.forEach(function(d){reports.push(Object.assign({id:d.id},d.data()));});reports.sort(function(a,b){return((b.ts&&b.ts.toMillis?b.ts.toMillis():0)-(a.ts&&a.ts.toMillis?a.ts.toMillis():0));});refresh();},err));
+  unsubs.push(db.collection("bondhu_matches").limit(1000).onSnapshot(function(s){matchCount=s.size;refresh();},err));
+  unsubs.push(db.collection("bondhu_messages").limit(1000).onSnapshot(function(s){msgCount=s.size;if(tabName==="home"||tabName==="office"||tabName==="control")render();},err));
+  unsubs.push(db.collection("bondhu_settings").doc("config").onSnapshot(function(d){if(d.exists)settings=Object.assign({},settings,d.data());if(tabName==="settings"||tabName==="post"||tabName==="control")render();},err));
 }
-function err(e){toast("⚠️ "+e.message);}
+function pendingUsers(){return users.filter(function(u){return u.status==="pending"||u.setupDone===false;});}
+function pendingPosts(){return posts.filter(function(p){return p.approved===false;});}
+function openReports(){return reports.filter(function(r){return r.status==="open";});}
+function bannedUsers(){return users.filter(function(u){return u.banned||u.status==="banned";});}
 function stats(){
-  $("stUsers").textContent=users.length;
-  $("stPosts").textContent=posts.length;
-  $("stPending").textContent=
-    users.filter(function(u){return u.status==="pending"||u.setupDone===false;}).length+
-    posts.filter(function(p){return p.approved===false;}).length;
-  $("stReports").textContent=reports.filter(function(r){return r.status==="open";}).length;
-  $("stMatches").textContent=matchCount;
+  $("stUsers").textContent=users.length;$("stPosts").textContent=posts.length;
+  $("stPending").textContent=pendingUsers().length+pendingPosts().length;
+  $("stReports").textContent=openReports().length;$("stMatches").textContent=matchCount;
   $("stPremium").textContent=users.filter(function(u){return u.premium;}).length;
+  var inbox=pendingUsers().length+pendingPosts().length+openReports().length;
+  $("inboxBadge").textContent=inbox;$("repBadge").textContent=openReports().length;
 }
-function tab(name){
-  tabName=name;
-  document.querySelectorAll("#tabs button").forEach(function(b){
-    b.classList.toggle("on",b.getAttribute("data-tab")===name);});
-  render();
-}
-function userName(uid){
-  var u=users.filter(function(x){return x.id===uid;})[0];
-  return u?(u.name||uid):uid;
-}
+function tab(name){tabName=name;document.querySelectorAll("#side button").forEach(function(b){b.classList.toggle("on",b.getAttribute("data-tab")===name);});render();window.scrollTo(0,0);}
+function userName(uid){var u=users.filter(function(x){return x.id===uid;})[0];return u?(u.name||uid):(uid||"—");}
+function findUser(id){return users.filter(function(x){return x.id===id;})[0];}
+function bar(label,val,max){var pct=max?Math.max(2,Math.round(val/max*100)):2;return '<div class="barRow"><span>'+label+'</span><div class="bar"><i style="width:'+pct+'%"></i></div><span>'+val+'</span></div>';}
 function render(){
-  var b=$("body");if(!b||!me)return;
-  if(tabName==="post"){
-    b.innerHTML='<div class="card"><h3 style="margin-top:0">📣 Admin picture post</h3>'
-      +'<label>Caption</label><textarea id="cap" rows="3" placeholder="Write an admin post… (goes to everyone\'s feed)"></textarea>'
-      +'<label>Photos (up to 5)</label><input id="photos" type="file" accept="image/*" multiple>'
-      +'<div class="previews">'+adminPhotos.map(function(u){return '<img src="'+esc(u)+'">';}).join("")+"</div>"
+  var b=$("body");if(!b||!me)return;stats();
+  if(tabName==="control"){
+    var inbox=pendingUsers().length+pendingPosts().length+openReports().length;
+    b.innerHTML='<div class="card"><h2>🎛️ Control Center</h2><p class="muted">'
+      +(inbox?("⚠️ <b>"+inbox+" ta kaj baki</b> — pending/report Inbox e dekho."):"✅ Sob clear — pending/report nai.")
+      +'<br>💬 Message: free <b>'+(settings.msgFree==null?50:settings.msgFree)+'</b> · 1 refer = <b>+'+(settings.msgRefer==null?100:settings.msgRefer)+'</b> · Premium unlimited'
+      +'<br>☁️ Cloudinary: <b>'+(settings.cloudinaryCloud?esc(settings.cloudinaryCloud):"set nai (Firestore photo)")+'</b></p>'
+      +'<div class="quick">'
+      +'<button onclick="tab(\'inbox\')"><span>📥</span>Inbox ('+inbox+')</button>'
+      +'<button onclick="tab(\'post\')"><span>📣</span>Admin Post</button>'
+      +'<button onclick="tab(\'users\')"><span>👥</span>Users</button>'
+      +'<button onclick="tab(\'posts\')"><span>🖼️</span>Posts</button>'
+      +'<button onclick="tab(\'reports\')"><span>🚨</span>Reports</button>'
+      +'<button onclick="tab(\'office\')"><span>🏢</span>AI Office</button>'
+      +'<button onclick="tab(\'settings\')"><span>⚙️</span>Settings</button>'
+      +'<button onclick="tab(\'guide\')"><span>📖</span>Bangla Guide</button></div></div>'
+      +'<div class="card adv"><h3>📊 Quick report</h3>'
+      +bar("Users",users.length,Math.max(users.length,posts.length,matchCount,1))
+      +bar("Posts",posts.length,Math.max(users.length,posts.length,matchCount,1))
+      +bar("Matches",matchCount,Math.max(users.length,posts.length,matchCount,1))
+      +bar("Messages",msgCount,Math.max(msgCount,1))
+      +'<button class="mini dark" onclick="exportCSV()">📥 Report CSV</button>'
+      +'<button class="mini" onclick="exportBackup()">💾 Backup JSON</button></div>'
+      +'<div class="card"><h3>📣 Notice publish</h3><textarea id="ann" rows="2" placeholder="Sobaike notice…">'+esc(settings.announcement||"")+'</textarea>'
+      +'<button class="btn dark" onclick="saveAnnouncement()">Publish notice</button></div>';
+  }
+  else if(tabName==="home"){
+    var max=Math.max(users.length,posts.length,matchCount,msgCount,1);
+    var refTotal=users.reduce(function(s,u){return s+(u.referCount||0);},0);
+    var msgUsed=users.reduce(function(s,u){return s+(u.msgUsed||0);},0);
+    var tiers=[1,3,5,10,20].map(function(t){return bar(t+"+ refer",users.filter(function(u){return(u.referCount||0)>=t;}).length,Math.max(users.length,1));}).join("");
+    b.innerHTML='<div class="card"><h2>🏠 Home Dashboard</h2>'
+      +bar("👥 Users",users.length,max)+bar("🖼️ Posts",posts.length,max)
+      +bar("💘 Matches",matchCount,max)+bar("💬 Messages",msgCount,max)
+      +bar("👑 Premium",users.filter(function(u){return u.premium;}).length,max)
+      +bar("🚫 Banned",bannedUsers().length,max)+'</div>'
+      +'<div class="grid2"><div class="card"><h3>👫 Refer report</h3><p class="muted">Total refer: <b>'+refTotal+'</b></p>'+tiers+'</div>'
+      +'<div class="card"><h3>💬 Message report</h3><p class="muted">Total used: <b>'+msgUsed+'</b><br>Free: <b>'+(settings.msgFree==null?50:settings.msgFree)+'</b> · Per refer: <b>+'+(settings.msgRefer==null?100:settings.msgRefer)+'</b><br>Limit sesh user: <b>'
+      +users.filter(function(u){return !u.premium&&(u.msgUsed||0)>=(u.msgAllowance||0)&&(u.msgAllowance||0)>0;}).length+'</b></p>'
+      +'<button class="mini dark" onclick="exportCSV()">📥 Report CSV</button><button class="mini" onclick="exportBackup()">💾 Backup JSON</button></div></div>';
+  }
+  else if(tabName==="office"){
+    var w=[
+      ["🧑‍💼","Rahim — Approvals","Pending user/post approve",pendingUsers().length+pendingPosts().length+" pending","inbox"],
+      ["👩‍💼","Karim — Users","User approve/ban/premium",users.length+" users · "+bannedUsers().length+" banned","users"],
+      ["👩","Salma — Posts","Post approve/delete, admin post",posts.length+" posts · "+pendingPosts().length+" pending","posts"],
+      ["🕵️","Inspector Rana — Reports","Report/fraud check, ban center",openReports().length+" open report","fraud"],
+      ["👨","Shakib — Refer","Refer tier/premium unlock",users.reduce(function(s,u){return s+(u.referCount||0);},0)+" total refer","home"],
+      ["👨‍💻","Arif — Message Limit","50 free + refer 100 control","Free "+(settings.msgFree==null?50:settings.msgFree)+" · +"+(settings.msgRefer==null?100:settings.msgRefer)+"/refer","settings"]
+    ];
+    b.innerHTML='<div class="card"><h2>🏢 AI Office</h2><p class="muted">Worker card e tap korlei sei kajer page khulbe. Report gula real data theke hisab kora.</p>'
+      +'<div class="grid3">'+w.map(function(x){return '<div class="worker" onclick="tab(\''+x[4]+'\')"><div class="ava">'+x[0]+'</div><b>'+x[1]+'</b><small>'+x[2]+'</small><div class="st">'+esc(x[3])+'</div></div>';}).join("")+'</div></div>';
+  }
+  else if(tabName==="inbox"){
+    var html='<div class="card"><h2>📥 Inbox</h2><p class="muted">Pending user, pending post ar open report — sob ek jaygay.</p></div>';
+    html+=pendingUsers().map(userRow).join("");
+    html+=pendingPosts().map(postRow).join("");
+    html+=openReports().map(reportRow).join("");
+    if(!pendingUsers().length&&!pendingPosts().length&&!openReports().length)html+='<div class="card">✅ Inbox clear — kono kaj baki nai.</div>';
+    b.innerHTML=html;
+  }
+  else if(tabName==="post"){
+    b.innerHTML='<div class="card"><h3>📣 Admin picture post (4–5 photo slider)</h3>'
+      +'<label>Caption</label><textarea id="cap" rows="3" placeholder="Admin post… (sobar feed e jabe)"></textarea>'
+      +'<label>Photos gallery theke (max 5)</label><input id="photos" type="file" accept="image/*" multiple>'
+      +'<div class="previews">'+adminPhotos.map(function(u,i){return '<div class="prev"><img src="'+esc(u)+'"><button onclick="removePhoto('+i+')">✕</button><div class="mv"><button onclick="movePhoto('+i+',-1)">◀</button><button onclick="movePhoto('+i+',1)">▶</button></div></div>';}).join("")+'</div>'
       +'<button class="btn" onclick="publishAdminPost()">📣 Publish to feed</button>'
-      +'<p style="color:#7d6470">Tip: one admin post a day (safety tips, events, match stories) keeps people coming back.</p></div>'
-      +'<div class="card"><h3 style="margin-top:0">📣 Announcement (all users)</h3>'
-      +'<textarea id="ann" rows="2" placeholder="e.g. Photo contest ends Friday!">'+esc(settings.announcement||"")+"</textarea>"
-      +'<button class="btn dark" onclick="saveAnnouncement()">Publish announcement</button></div>';
+      +'<p class="muted">Tip: protidin 1 ta admin post (safety tip, event, match story) dile user bar bar asbe.</p></div>'
+      +'<div class="card"><h3>📣 Notice (all users)</h3><textarea id="ann" rows="2" placeholder="e.g. Photo contest Friday sesh!">'+esc(settings.announcement||"")+'</textarea>'
+      +'<button class="btn dark" onclick="saveAnnouncement()">Publish notice</button></div>';
     $("photos").addEventListener("change",function(){
-      var files=[].slice.call(this.files||[]).filter(function(f){return /^image\//.test(f.type);});
-      files.slice(0,5-adminPhotos.length).forEach(function(f){
-        cropFile(f,900,1125,function(url){adminPhotos.push(url);render();});
-      });
+      var files=[].slice.call(this.files||[]).filter(function(f){return/^image\//.test(f.type);});
+      files.slice(0,5-adminPhotos.length).forEach(function(f){cropFile(f,900,1125,function(url){adminPhotos.push(url);render();});});
       this.value="";
     });
   }
   else if(tabName==="users"){
-    b.innerHTML='<div class="card"><label>Search user</label>'
-      +'<input id="usearch" placeholder="Name, email, city…" oninput="renderUsers()"></div>'
-      +'<div id="userList"></div>';
+    b.innerHTML='<div class="card"><label>Search user</label><input id="usearch" placeholder="Name, email, city…" value="'+esc(userQuery)+'" oninput="userQuery=this.value;renderUsers()"></div><div id="userList"></div>';
     renderUsers();
   }
-  else if(tabName==="posts"){
-    b.innerHTML=posts.length?posts.map(function(p){
-      var pill=p.approved===false?'<span class="pill wait">PENDING</span>':'<span class="pill">LIVE</span>';
-      var thumb=(p.photos&&p.photos[0])?'<img class="thumb" src="'+esc(p.photos[0])+'">'
-        :'<img class="thumb" alt="">';
-      var btns="";
-      if(p.approved===false)btns+='<button class="mini go" onclick="approvePost(\''+p.id+'\')">✓ Approve</button>';
-      else btns+='<button class="mini" onclick="unapprovePost(\''+p.id+'\')">Hide</button>';
-      btns+='<button class="mini danger" onclick="deletePost(\''+p.id+'\')">🗑 Delete</button>';
-      return '<div class="row">'+thumb+'<div class="grow"><b>'+esc(p.authorName||userName(p.author))
-        +(p.official?" (ADMIN)":"")+'</b><small>'+esc(p.caption||"(photo post)")
-        +" · ♥ "+(Array.isArray(p.likes)?p.likes.length:0)
-        +" · 💬 "+((p.comments||[]).length)
-        +" · 🖼️ "+((p.photos||[]).length)+'</small><div>'+btns+"</div></div>"+pill+"</div>";
-    }).join(""):'<div class="card">No posts yet.</div>';
+  else if(tabName==="posts"){b.innerHTML=posts.length?posts.map(postRow).join(""):'<div class="card">No posts yet.</div>';}
+  else if(tabName==="reports"){b.innerHTML=reports.length?reports.map(reportRow).join(""):'<div class="card">✅ No reports.</div>';}
+  else if(tabName==="fraud"){renderFraud(b);}
+  else if(tabName==="settings"){renderSettings(b);}
+  else if(tabName==="guide"){
+    b.innerHTML='<div class="card guide"><h2>📖 Bangla Guide</h2><ol>'
+      +'<li><b>🎛️ Control Center:</b> prothome ekhane dekho koyta kaj baki (Inbox).</li>'
+      +'<li><b>📥 Inbox:</b> pending user/post approve, report solve — sob ek jaygay.</li>'
+      +'<li><b>📣 Admin Post:</b> gallery theke 4–5 chobi + caption diye sobar feed e post.</li>'
+      +'<li><b>👥 Users:</b> user e tap = User 360. Approve, Ban, Premium, +100 message deya jay.</li>'
+      +'<li><b>💬 Message limit:</b> Settings e free 50, 1 refer = +100. Premium = unlimited.</li>'
+      +'<li><b>🕵️ Fraud/Ban:</b> fake/suspicious user list, ban/unban ekhane.</li>'
+      +'<li><b>📣 Notice:</b> Control Center theke sobaike notice publish.</li>'
+      +'<li><b>☁️ Cloudinary:</b> Settings e cloud name + unsigned preset dile chobi Cloudinary te uthbe.</li>'
+      +'<li><b>💾 Backup:</b> Dashboard theke CSV report / JSON backup download.</li>'
+      +'<li><b>🔠 Simple Mode:</b> boro lekha/button, kom option.</li></ol></div>';
   }
-  else if(tabName==="reports"){
-    b.innerHTML=reports.length?reports.map(function(r){
-      var pill=r.status==="open"?'<span class="pill rep">OPEN</span>':'<span class="pill">RESOLVED</span>';
-      var btns=r.status==="open"
-        ?'<button class="mini dark" onclick="resolveReport(\''+r.id+'\',\''+r.against+'\',true)">🚫 Ban user</button>'
-         +'<button class="mini go" onclick="resolveReport(\''+r.id+'\',\''+r.against+'\',false)">✓ Dismiss</button>'
-        :"";
-      return '<div class="row"><img class="thumb" alt=""><div class="grow"><b>'
-        +esc(userName(r.against))+"</b><small>"+esc(r.reason||"")
-        +" · reported by "+esc(r.byName||userName(r.by))+'</small><div>'+btns
-        +"</div></div>"+pill+"</div>";
-    }).join(""):'<div class="card">✅ No reports.</div>';
-  }
-  else if(tabName==="settings"){
-    b.innerHTML='<div class="card"><h3 style="margin-top:0">💬 Message limit</h3>'
-      +'<p style="color:#7d6470">Free messages first. After that, every 1 refer unlocks more. Premium = unlimited. '
-      +'Limit = free + refers × per-refer.</p><div class="grid2">'
-      +'<div><label>Free messages</label><input id="sFree" type="number" min="0" value="'+(settings.msgFree==null?50:settings.msgFree)+'"></div>'
-      +'<div><label>Per refer unlock</label><input id="sRefer" type="number" min="1" value="'+(settings.msgRefer==null?100:settings.msgRefer)+'"></div></div>'
-      +'<label>Premium price text (shown to users, e.g. ৳99 / month)</label>'
-      +'<input id="sPremium" value="'+esc(settings.premiumPrice||"")+'" placeholder="৳99 / month">'
-      +'<label class="check"><input id="sApproval" type="checkbox" '+(settings.postApproval?"checked":"")
-      +'> New user posts need admin approval first</label>'
-      +'<h3>☁️ Cloudinary photo hosting</h3>'
-      +'<p style="color:#7d6470">Free Cloudinary cloud name + <b>unsigned</b> upload preset. '
-      +'Empty = photos are compressed and stored in Firestore instead.</p><div class="grid2">'
-      +'<div><label>Cloud name</label><input id="sCloud" value="'+esc(settings.cloudinaryCloud||"")+'" placeholder="e.g. bondhumatch"></div>'
-      +'<div><label>Upload preset (unsigned)</label><input id="sPreset" value="'+esc(settings.cloudinaryPreset||"")+'" placeholder="e.g. bondhu_unsigned"></div></div>'
-      +'<label>Announcement (all users)</label><textarea id="sAnn" rows="2">'+esc(settings.announcement||"")+"</textarea>"
-      +'<button class="btn" onclick="saveSettings()">💾 Save settings</button></div>';
-  }
+}
+function userRow(u){
+  var pill=u.banned||u.status==="banned"?'<span class="pill ban">BANNED</span>':(u.status==="pending"||u.setupDone===false?'<span class="pill wait">PENDING</span>':'<span class="pill">APPROVED</span>');
+  var btns='<button class="mini dark" onclick="user360(\''+u.id+'\')">👤 360°</button>';
+  if(u.status==="pending"||u.setupDone===false)btns+='<button class="mini go" onclick="approveUser(\''+u.id+'\')">✓ Approve</button>';
+  btns+=(u.banned||u.status==="banned")?'<button class="mini go" onclick="banUser(\''+u.id+'\',false)">Unban</button>':'<button class="mini danger" onclick="banUser(\''+u.id+'\',true)">🚫 Ban</button>';
+  btns+='<button class="mini" onclick="togglePremium(\''+u.id+'\','+(!u.premium)+')">'+(u.premium?"👑 Premium ON":"👑 Give Premium")+'</button>';
+  btns+='<button class="mini adv" onclick="grantMsgs(\''+u.id+'\')">💬 +100 msgs</button>';
+  btns+='<button class="mini danger adv" onclick="deleteUser(\''+u.id+'\')">🗑 Delete</button>';
+  return '<div class="row">'+(u.photo?'<img class="thumb" src="'+esc(u.photo)+'">':'<img class="thumb" alt="">')
+    +'<div class="grow"><b>'+esc(u.name||"User")+(u.age?", "+u.age:"")+(u.premium?" 👑":"")+(u.verified?" ✔":"")+'</b><small>📍 '+esc(u.city||"")+' · '+esc(u.email||"")+'<br>'+esc(u.bio||"")
+    +'<br>👫 refers '+(u.referCount||0)+' · 💬 used '+(u.msgUsed||0)+' / '+(u.msgAllowance||0)+' · code '+esc(u.referCode||"")
+    +'</small><div>'+btns+'</div></div>'+pill+'</div>';
 }
 function renderUsers(){
-  var q=(($("usearch")||{}).value||"").toLowerCase();
-  var list=users.filter(function(u){
-    return !q||((u.name||"")+" "+(u.email||"")+" "+(u.city||"")).toLowerCase().indexOf(q)>-1;
-  });
-  $("userList").innerHTML=list.length?list.map(function(u){
-    var pill=u.banned||u.status==="banned"?'<span class="pill ban">BANNED</span>'
-      :(u.status==="pending"||u.setupDone===false?'<span class="pill wait">PENDING</span>'
-      :'<span class="pill">APPROVED</span>');
-    var btns="";
-    if(u.status==="pending"||u.setupDone===false)
-      btns+='<button class="mini go" onclick="approveUser(\''+u.id+'\')">✓ Approve</button>';
-    if(u.banned||u.status==="banned")
-      btns+='<button class="mini go" onclick="banUser(\''+u.id+'\',false)">Unban</button>';
-    else
-      btns+='<button class="mini danger" onclick="banUser(\''+u.id+'\',true)">🚫 Ban</button>';
-    btns+='<button class="mini" onclick="togglePremium(\''+u.id+'\','+(!u.premium)+')">'
-      +(u.premium?"👑 Premium ON":"👑 Give Premium")+"</button>";
-    btns+='<button class="mini" onclick="grantMsgs(\''+u.id+'\')">💬 +100 msgs</button>';
-    btns+='<button class="mini danger" onclick="deleteUser(\''+u.id+'\')">🗑 Delete</button>';
-    return '<div class="row">'
-      +(u.photo?'<img class="thumb" src="'+esc(u.photo)+'">':'<img class="thumb" alt="">')
-      +'<div class="grow"><b>'+esc(u.name||"User")+(u.age?", "+u.age:"")
-      +(u.premium?" 👑":"")+(u.verified?" ✔":"")+"</b><small>📍 "+esc(u.city||"")
-      +" · "+esc(u.email||"")+"<br>"+esc(u.bio||"")
-      +"<br>👫 refers "+(u.referCount||0)+" · 💬 used "+(u.msgUsed||0)
-      +" / allowance "+(u.msgAllowance||0)+" · code "+esc(u.referCode||"")
-      +'</small><div>'+btns+"</div></div>"+pill+"</div>";
-  }).join(""):'<div class="card">No users found.</div>';
+  var q=(userQuery||"").toLowerCase();
+  var list=users.filter(function(u){return!q||((u.name||"")+" "+(u.email||"")+" "+(u.city||"")).toLowerCase().indexOf(q)>-1;});
+  var el=$("userList");if(el)el.innerHTML=list.length?list.map(userRow).join(""):'<div class="card">No users found.</div>';
 }
-/* actions */
-function updUser(id,data,msg){
-  db.collection("bondhu_users").doc(id).update(data)
-    .then(function(){toast(msg);}).catch(err);
+function postRow(p){
+  var pill=p.approved===false?'<span class="pill wait">PENDING</span>':'<span class="pill">LIVE</span>';
+  var thumb=(p.photos&&p.photos[0])?'<img class="thumb" src="'+esc(p.photos[0])+'">':'<img class="thumb" alt="">';
+  var btns=p.approved===false?'<button class="mini go" onclick="approvePost(\''+p.id+'\')">✓ Approve</button>':'<button class="mini" onclick="unapprovePost(\''+p.id+'\')">Hide</button>';
+  btns+='<button class="mini danger" onclick="deletePost(\''+p.id+'\')">🗑 Delete</button>';
+  if(p.author&&findUser(p.author))btns+='<button class="mini dark" onclick="user360(\''+p.author+'\')">👤 Author 360°</button>';
+  return '<div class="row">'+thumb+'<div class="grow"><b>'+esc(p.authorName||userName(p.author))+(p.official?" (ADMIN)":"")+'</b><small>'+esc(p.caption||"(photo post)")
+    +' · ♥ '+(Array.isArray(p.likes)?p.likes.length:0)+' · 💬 '+((p.comments||[]).length)+' · 🖼️ '+((p.photos||[]).length)
+    +'</small><div>'+btns+'</div></div>'+pill+'</div>';
 }
+function reportRow(r){
+  var pill=r.status==="open"?'<span class="pill rep">OPEN</span>':'<span class="pill">RESOLVED</span>';
+  var btns="";
+  if(r.status==="open")btns='<button class="mini dark" onclick="resolveReport(\''+r.id+'\',\''+r.against+'\',true)">🚫 Ban user</button><button class="mini go" onclick="resolveReport(\''+r.id+'\',\''+r.against+'\',false)">✓ Dismiss</button>';
+  if(r.against&&findUser(r.against))btns+='<button class="mini" onclick="user360(\''+r.against+'\')">👤 360°</button>';
+  return '<div class="row"><img class="thumb" alt=""><div class="grow"><b>'+esc(userName(r.against))+'</b><small>'+esc(r.reason||"")+' · reported by '+esc(r.byName||userName(r.by))+'</small><div>'+btns+'</div></div>'+pill+'</div>';
+}
+function fraudFlags(u){
+  var f=[],rc=reports.filter(function(r){return r.against===u.id;}).length;
+  if(rc>=2)f.push(rc+" reports");
+  if(!u.photo)f.push("no photo");
+  if(!u.premium&&(u.msgUsed||0)>(u.msgAllowance||0)&&(u.msgAllowance||0)>0)f.push("message limit cross");
+  if((u.referCount||0)>=20)f.push("20+ refer (check fake)");
+  if(users.filter(function(x){return x.email&&x.email===u.email;}).length>1)f.push("duplicate email");
+  return f;
+}
+function renderFraud(b){
+  var flagged=users.map(function(u){return{u:u,f:fraudFlags(u)};}).filter(function(x){return x.f.length&&!x.u.banned;});
+  var html='<div class="card"><h2>🕵️ Fraud / Ban Center</h2><p class="muted">Suspicious: <b>'+flagged.length+'</b> · Banned: <b>'+bannedUsers().length+'</b>. Report beshi, chobi nai, duplicate email, limit cross — egula check koro.</p></div>';
+  html+=flagged.length?flagged.map(function(x){return '<div class="card" style="padding:8px 14px"><b>⚠️ '+esc(x.u.name||"User")+'</b> <span class="pill rep">'+esc(x.f.join(" · "))+'</span></div>'+userRow(x.u);}).join(""):'<div class="card">✅ Suspicious user nai.</div>';
+  html+='<div class="card"><h3>🚫 Banned users</h3></div>';
+  html+=bannedUsers().length?bannedUsers().map(userRow).join(""):'<div class="card">Banned user nai.</div>';
+  b.innerHTML=html;
+}
+function renderSettings(b){
+  b.innerHTML='<div class="card"><h3>💬 Message limit</h3><p class="muted">Free message prothome. Sesh hole 1 refer = aro message. Premium = unlimited.</p><div class="grid2">'
+    +'<div><label>Free messages</label><input id="sFree" type="number" min="0" value="'+(settings.msgFree==null?50:settings.msgFree)+'"></div>'
+    +'<div><label>Per refer unlock</label><input id="sRefer" type="number" min="1" value="'+(settings.msgRefer==null?100:settings.msgRefer)+'"></div></div>'
+    +'<label>Premium price text (e.g. ৳99 / month)</label><input id="sPremium" value="'+esc(settings.premiumPrice||"")+'" placeholder="৳99 / month">'
+    +'<label class="check"><input id="sApproval" type="checkbox" '+(settings.postApproval?"checked":"")+'> New user posts need admin approval first</label>'
+    +'<h3>☁️ Cloudinary photo hosting</h3><p class="muted">Free cloud name + <b>unsigned</b> preset. Empty = compressed photo Firestore e thakbe.</p><div class="grid2">'
+    +'<div><label>Cloud name</label><input id="sCloud" value="'+esc(settings.cloudinaryCloud||"")+'" placeholder="e.g. bondhumatch"></div>'
+    +'<div><label>Upload preset (unsigned)</label><input id="sPreset" value="'+esc(settings.cloudinaryPreset||"")+'" placeholder="e.g. bondhu_unsigned"></div></div>'
+    +'<label>Announcement / notice</label><textarea id="sAnn" rows="2">'+esc(settings.announcement||"")+'</textarea>'
+    +'<button class="btn" onclick="saveSettings()">💾 Save settings</button></div>'
+    +'<div class="card adv"><h3>📥 Report &amp; Backup</h3>'
+    +'<button class="btn dark" onclick="exportCSV()">📥 Report CSV</button> '
+    +'<button class="btn ghost" onclick="exportBackup()">💾 Backup JSON</button>'
+    +'<p class="muted">Backup e users/posts/reports/settings thakbe.</p>'
+    +'<label>Restore settings from backup JSON</label><input type="file" accept=".json,application/json" onchange="restoreSettings(this)"></div>';
+}
+function globalSearch(){
+  var q=($("gsearch").value||"").toLowerCase().trim(),box=$("gresults");
+  if(!q){box.innerHTML="";return;}
+  var us=users.filter(function(u){return((u.name||"")+" "+(u.email||"")+" "+(u.city||"")).toLowerCase().indexOf(q)>-1;}).slice(0,5);
+  var ps=posts.filter(function(p){return((p.caption||"")+" "+(p.authorName||"")).toLowerCase().indexOf(q)>-1;}).slice(0,5);
+  var rs=reports.filter(function(r){return((r.reason||"")+" "+userName(r.against)).toLowerCase().indexOf(q)>-1;}).slice(0,5);
+  box.innerHTML=(us.map(function(u){return '<button class="mini dark" onclick="user360(\''+u.id+'\')">👤 '+esc(u.name||"User")+'</button>';}).join("")
+    +ps.map(function(p){return '<button class="mini" onclick="tab(\'posts\')">🖼️ '+esc((p.caption||"photo post").slice(0,32))+'</button>';}).join("")
+    +rs.map(function(r){return '<button class="mini danger" onclick="tab(\'reports\')">🚨 '+esc(userName(r.against))+'</button>';}).join(""))
+    ||'<p class="muted">Kichu pawa jay nai.</p>';
+}
+function user360(id){
+  var u=findUser(id);if(!u){toast("User pawa jay nai");return;}
+  var myPosts=posts.filter(function(p){return p.author===id;});
+  var myReports=reports.filter(function(r){return r.against===id;});
+  var flags=fraudFlags(u);
+  $("modal").innerHTML='<div class="modal" onclick="if(event.target===this)closeModal()"><div class="sheet">'
+    +(u.photo?'<img class="big" src="'+esc(u.photo)+'">':"")
+    +'<h2 style="margin:12px 0 2px">'+esc(u.name||"User")+(u.age?", "+u.age:"")+(u.premium?" 👑":"")+(u.verified?" ✔":"")+'</h2>'
+    +'<p class="muted">📍 '+esc(u.city||"")+' · '+esc(u.email||"")+'<br>'+esc(u.bio||"")
+    +(flags.length?'<br>⚠️ '+esc(flags.join(" · ")):"")+'</p>'
+    +'<div class="kv"><div><small>Status</small>'+esc(u.banned?"BANNED":(u.status||"approved"))+'</div>'
+    +'<div><small>Refer</small>'+(u.referCount||0)+' · code '+esc(u.referCode||"")+'</div>'
+    +'<div><small>Messages</small>'+(u.msgUsed||0)+' / '+(u.msgAllowance||0)+(u.premium?" · unlimited":"")+'</div>'
+    +'<div><small>Posts / Reports</small>'+myPosts.length+' posts · '+myReports.length+' reports</div></div>'
+    +'<div>'+userRow(u).replace(/<div class="row">/,"").replace(/<\/div>$/,"")+'</div>'
+    +(myPosts.length?'<h3>🖼️ User posts</h3>'+myPosts.map(postRow).join(""):"")
+    +(myReports.length?'<h3>🚨 Reports against</h3>'+myReports.map(reportRow).join(""):"")
+    +'<button class="btn dark" onclick="closeModal()" style="margin-top:12px">Close</button></div></div>';
+}
+function closeModal(){$("modal").innerHTML="";}
+function removePhoto(i){adminPhotos.splice(i,1);render();}
+function movePhoto(i,d){var j=i+d;if(j<0||j>=adminPhotos.length)return;var t=adminPhotos[i];adminPhotos[i]=adminPhotos[j];adminPhotos[j]=t;render();}
+/* actions (Firebase live logic — ager tai) */
+function updUser(id,data,msg){db.collection("bondhu_users").doc(id).update(data).then(function(){toast(msg);}).catch(err);}
 function approveUser(id){updUser(id,{status:"approved",setupDone:true,banned:false},"User approved ✓");}
 function banUser(id,ban){updUser(id,{banned:ban,status:ban?"banned":"approved"},ban?"User banned 🚫":"User unbanned ✓");}
 function togglePremium(id,on){updUser(id,{premium:on},on?"Premium ON 👑":"Premium OFF");}
-function grantMsgs(id){
-  updUser(id,{msgAllowance:firebase.firestore.FieldValue.increment(100)},"+100 messages granted 💬");
-}
-function deleteUser(id){
-  if(!confirm("Delete this user profile? Their posts stay until you delete them."))return;
-  db.collection("bondhu_users").doc(id).delete()
-    .then(function(){toast("User deleted 🗑");}).catch(err);
-}
-function approvePost(id){
-  db.collection("bondhu_posts").doc(id).update({approved:true})
-    .then(function(){toast("Post approved ✓ Live in feed");}).catch(err);
-}
-function unapprovePost(id){
-  db.collection("bondhu_posts").doc(id).update({approved:false})
-    .then(function(){toast("Post hidden");}).catch(err);
-}
-function deletePost(id){
-  if(!confirm("Delete this post?"))return;
-  db.collection("bondhu_posts").doc(id).delete()
-    .then(function(){toast("Post deleted 🗑");}).catch(err);
-}
+function grantMsgs(id){updUser(id,{msgAllowance:firebase.firestore.FieldValue.increment(100)},"+100 messages granted 💬");}
+function deleteUser(id){if(!confirm("Delete this user profile?"))return;closeModal();db.collection("bondhu_users").doc(id).delete().then(function(){toast("User deleted 🗑");}).catch(err);}
+function approvePost(id){db.collection("bondhu_posts").doc(id).update({approved:true}).then(function(){toast("Post approved ✓ Live in feed");}).catch(err);}
+function unapprovePost(id){db.collection("bondhu_posts").doc(id).update({approved:false}).then(function(){toast("Post hidden");}).catch(err);}
+function deletePost(id){if(!confirm("Delete this post?"))return;db.collection("bondhu_posts").doc(id).delete().then(function(){toast("Post deleted 🗑");}).catch(err);}
 function resolveReport(id,against,ban){
   var jobs=[db.collection("bondhu_reports").doc(id).update({status:"resolved"})];
-  if(ban&&against)jobs.push(db.collection("bondhu_users").doc(against)
-    .update({banned:true,status:"banned"}));
-  Promise.all(jobs).then(function(){
-    toast(ban?"User banned, report resolved ✓":"Report dismissed ✓");
-  }).catch(err);
+  if(ban&&against)jobs.push(db.collection("bondhu_users").doc(against).update({banned:true,status:"banned"}));
+  Promise.all(jobs).then(function(){toast(ban?"User banned, report resolved ✓":"Report dismissed ✓");}).catch(err);
 }
 function saveSettings(){
-  var free=parseInt($("sFree").value,10), refer=parseInt($("sRefer").value,10);
+  var free=parseInt($("sFree").value,10),refer=parseInt($("sRefer").value,10);
   if(isNaN(free)||free<0||isNaN(refer)||refer<1){toast("⚠️ Free 0+ / per-refer 1+");return;}
-  db.collection("bondhu_settings").doc("config").set({
-    msgFree:free,msgRefer:refer,
-    premiumPrice:$("sPremium").value.trim(),
-    postApproval:$("sApproval").checked,
-    cloudinaryCloud:$("sCloud").value.trim(),
-    cloudinaryPreset:$("sPreset").value.trim(),
-    announcement:$("sAnn").value.trim(),
-    updatedAt:firebase.firestore.FieldValue.serverTimestamp()
-  },{merge:true}).then(function(){
-    toast("Settings saved ✓ Free "+free+" · per refer +"+refer);
-  }).catch(err);
+  db.collection("bondhu_settings").doc("config").set({msgFree:free,msgRefer:refer,premiumPrice:$("sPremium").value.trim(),postApproval:$("sApproval").checked,cloudinaryCloud:$("sCloud").value.trim(),cloudinaryPreset:$("sPreset").value.trim(),announcement:$("sAnn").value.trim(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true})
+    .then(function(){toast("Settings saved ✓ Free "+free+" · per refer +"+refer);}).catch(err);
 }
 function saveAnnouncement(){
-  db.collection("bondhu_settings").doc("config").set({
-    announcement:$("ann").value.trim(),
-    updatedAt:firebase.firestore.FieldValue.serverTimestamp()
-  },{merge:true}).then(function(){toast("Announcement published 📣");}).catch(err);
+  db.collection("bondhu_settings").doc("config").set({announcement:$("ann").value.trim(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true})
+    .then(function(){toast("Notice published 📣");}).catch(err);
 }
-/* admin post photos: cloudinary if set, else compressed dataURL (max 700px) */
-function cropFile(file,w,h,cb){
+function download(name,text,type){
+  var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:type}));a.download=name;a.click();
+  setTimeout(function(){URL.revokeObjectURL(a.href);},2000);
+}
+function csvCell(v){return '"'+String(v==null?"":v).replace(/"/g,'""')+'"';}
+function exportCSV(){
+  var lines=["section,name,email,city,age,status,premium,referCount,msgUsed,msgAllowance,extra"];
+  users.forEach(function(u){lines.push(["user",u.name,u.email,u.city,u.age,u.banned?"banned":(u.status||"approved"),u.premium?"yes":"no",u.referCount||0,u.msgUsed||0,u.msgAllowance||0,u.referCode||""].map(csvCell).join(","));});
+  posts.forEach(function(p){lines.push(["post",p.authorName||userName(p.author),"","","",p.approved===false?"pending":"live",p.official?"official":"",(p.likes||[]).length,(p.comments||[]).length,(p.photos||[]).length,p.caption||""].map(csvCell).join(","));});
+  reports.forEach(function(r){lines.push(["report",userName(r.against),"","","",r.status||"","","","","",r.reason||""].map(csvCell).join(","));});
+  download("bondhumatch-report.csv",lines.join("\n"),"text/csv");toast("Report CSV download 📥");
+}
+function exportBackup(){
+  download("bondhumatch-backup.json",JSON.stringify({exportedAt:new Date().toISOString(),settings:settings,matchCount:matchCount,msgCount:msgCount,users:users,posts:posts,reports:reports},null,2),"application/json");
+  toast("Backup JSON download 💾");
+}
+function restoreSettings(input){
+  var f=input.files&&input.files[0];if(!f)return;
   var r=new FileReader();r.onload=function(){
-    var img=new Image();img.onload=function(){
-      var target=w/h,src=img.width/img.height,sw,sh,sx,sy;
-      if(src>target){sh=img.height;sw=sh*target;sx=(img.width-sw)/2;sy=0;}
-      else{sw=img.width;sh=sw/target;sx=0;sy=(img.height-sh)/2;}
-      var c=document.createElement("canvas");c.width=w;c.height=h;
-      c.getContext("2d").drawImage(img,sx,sy,sw,sh,0,0,w,h);
-      cb(c.toDataURL("image/jpeg",0.86));
-    };img.src=r.result;
-  };r.readAsDataURL(file);
+    try{
+      var j=JSON.parse(r.result),s=j.settings||j;
+      var data={};["msgFree","msgRefer","premiumPrice","postApproval","cloudinaryCloud","cloudinaryPreset","announcement"].forEach(function(k){if(s[k]!==undefined)data[k]=s[k];});
+      if(!Object.keys(data).length){toast("⚠️ Backup e settings nai");return;}
+      if(!confirm("Backup theke settings restore korba?"))return;
+      data.updatedAt=firebase.firestore.FieldValue.serverTimestamp();
+      db.collection("bondhu_settings").doc("config").set(data,{merge:true}).then(function(){toast("Settings restored ✓");}).catch(err);
+    }catch(e){toast("⚠️ Vul JSON file");}
+  };r.readAsText(f);input.value="";
+}
+/* admin post photos: Cloudinary if set, else compressed dataURL */
+function cropFile(file,w,h,cb){
+  var r=new FileReader();r.onload=function(){var img=new Image();img.onload=function(){
+    var target=w/h,src=img.width/img.height,sw,sh,sx,sy;
+    if(src>target){sh=img.height;sw=sh*target;sx=(img.width-sw)/2;sy=0;}else{sw=img.width;sh=sw/target;sx=0;sy=(img.height-sh)/2;}
+    var c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").drawImage(img,sx,sy,sw,sh,0,0,w,h);
+    cb(c.toDataURL("image/jpeg",0.86));
+  };img.src=r.result;};r.readAsDataURL(file);
 }
 function compress(dataUrl,maxPx){
-  return new Promise(function(res){
-    var img=new Image();
-    img.onload=function(){
-      var scale=Math.min(1,maxPx/Math.max(img.width,img.height));
-      var c=document.createElement("canvas");
+  return new Promise(function(res){var img=new Image();
+    img.onload=function(){var scale=Math.min(1,maxPx/Math.max(img.width,img.height));var c=document.createElement("canvas");
       c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);
-      c.getContext("2d").drawImage(img,0,0,c.width,c.height);
-      res(c.toDataURL("image/jpeg",0.72));
-    };
-    img.onerror=function(){res(dataUrl);};
-    img.src=dataUrl;
-  });
+      c.getContext("2d").drawImage(img,0,0,c.width,c.height);res(c.toDataURL("image/jpeg",0.72));};
+    img.onerror=function(){res(dataUrl);};img.src=dataUrl;});
 }
 function uploadPhoto(dataUrl){
   return compress(dataUrl,700).then(function(small){
     if(settings.cloudinaryCloud&&settings.cloudinaryPreset){
-      var fd=new FormData();fd.append("file",small);
-      fd.append("upload_preset",settings.cloudinaryPreset);
-      return fetch("https://api.cloudinary.com/v1_1/"
-        +encodeURIComponent(settings.cloudinaryCloud)+"/image/upload",
-        {method:"POST",body:fd}).then(function(r){return r.json();})
-        .then(function(j){return (j&&j.secure_url)?j.secure_url:small;})
-        .catch(function(){return small;});
+      var fd=new FormData();fd.append("file",small);fd.append("upload_preset",settings.cloudinaryPreset);
+      return fetch("https://api.cloudinary.com/v1_1/"+encodeURIComponent(settings.cloudinaryCloud)+"/image/upload",{method:"POST",body:fd})
+        .then(function(r){return r.json();}).then(function(j){return(j&&j.secure_url)?j.secure_url:small;}).catch(function(){return small;});
     }
     return small;
   });
@@ -381,16 +460,8 @@ function publishAdminPost(){
   if(!caption&&!adminPhotos.length){toast("Write something or add a photo first");return;}
   toast("Publishing…");
   Promise.all(adminPhotos.map(uploadPhoto)).then(function(urls){
-    return db.collection("bondhu_posts").add({
-      author:me.uid,authorName:"BondhuMatch",authorPhoto:"",
-      official:true,photos:urls,caption:caption,
-      likes:[],comments:[],approved:true,
-      createdAt:firebase.firestore.FieldValue.serverTimestamp()
-    });
-  }).then(function(){
-    adminPhotos=[];render();
-    toast("Admin post is live 🎉 Check the feed");
-  }).catch(err);
+    return db.collection("bondhu_posts").add({author:me.uid,authorName:"BondhuMatch",authorPhoto:"",official:true,photos:urls,caption:caption,likes:[],comments:[],approved:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+  }).then(function(){adminPhotos=[];render();toast("Admin post is live 🎉 Check the feed");}).catch(err);
 }
 </script>
 </body>

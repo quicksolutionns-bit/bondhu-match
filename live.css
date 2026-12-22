@@ -17,3 +17,22 @@ html[data-theme="dark"] .referBanner{background:var(--soft)}
 .busyBtn{opacity:.65;pointer-events:none}
 .postImg img{max-height:560px;object-fit:cover;width:100%}
 .swipeCard .face img{width:100%;height:100%;object-fit:cover;display:block}
+
+/* follow / online privacy / home spotlight */
+.spotlight{position:relative;border-radius:26px;overflow:hidden;margin:4px 0 16px;min-height:290px;color:#fff;box-shadow:var(--shadow);background:linear-gradient(135deg,#ff6b8a,#a4134c)}
+.spotSlide{position:absolute;inset:0;opacity:0;transition:opacity .55s;background-size:cover;background-position:center}
+.spotSlide.on{opacity:1}.spotShade{position:absolute;inset:0;background:linear-gradient(180deg,transparent 35%,rgba(20,0,12,.78))}
+.spotInfo{position:absolute;left:18px;right:18px;bottom:42px;z-index:2}.spotInfo h3{margin:0 0 5px;font-size:27px}.spotInfo p{margin:0;opacity:.94;line-height:1.45}
+.spotBadge{display:inline-block;background:rgba(255,255,255,.22);backdrop-filter:blur(8px);padding:6px 10px;border-radius:99px;font-weight:900;font-size:12px;margin-bottom:9px}
+.spotBtns{position:absolute;left:18px;right:18px;bottom:14px;z-index:3;display:flex;gap:8px}.spotBtns button{flex:1;border:0;border-radius:14px;padding:11px;font-weight:900;background:#fff;color:#a4134c}
+.spotDots{position:absolute;top:14px;right:16px;z-index:3;display:flex;gap:5px}.spotDots i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.45)}.spotDots i.on{background:#fff;width:22px;border-radius:99px}
+.followBtn{border:0;border-radius:999px;padding:8px 13px;font-weight:900;background:var(--rose);color:#fff;white-space:nowrap}
+.followBtn.on{background:var(--soft);color:var(--rose)}.favBtn{border:0;border-radius:999px;padding:8px 11px;font-weight:900;background:#fff3e2;color:#b54708}
+.postHead .grow{min-width:0;flex:1}.privacyCard{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:16px;margin-bottom:16px}
+.privacyCard h3{margin:0 0 6px}.privacyCard p{color:var(--muted);line-height:1.5;margin:0 0 12px}
+.toggleRow{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}.toggleRow div{flex:1}.toggleRow small{display:block;color:var(--muted);line-height:1.4;margin-top:2px}
+.switch{width:54px;height:32px;border-radius:99px;border:0;background:#d8cbd2;position:relative;flex:none}.switch:after{content:"";position:absolute;width:26px;height:26px;border-radius:50%;background:#fff;top:3px;left:3px;transition:.2s;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+.switch.on{background:#12b76a}.switch.on:after{left:25px}
+.followStats{display:grid;grid-template-columns:repeat(3,1fr);gap:11px;margin-bottom:16px}
+.deckSocial{display:flex;gap:8px;justify-content:center;margin-top:12px}
+.spotInfo p{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}

@@ -20,7 +20,7 @@ var firebaseReady=false, firebaseFailed=false, demoMode=false;
 var settings={msgFree:50,msgRefer:100,announcement:"",cloudinaryCloud:"",
   cloudinaryPreset:"",premiumPrice:"",postApproval:false};
 var unsubs=[], listenersUid=null, livePostIds={}, incomingLikes={}, outgoingSwipes={};
-var matchIdByOther={}, lastRead={};
+var matchIdByOther={}, lastRead={}, follows={}, followerCount=0, prevOnline={}, presenceTimer=null, spotIdx=0, spotTimer=null;
 try{lastRead=JSON.parse(localStorage.getItem("bmLastRead")||"{}");}catch(e){lastRead={};}
 var refParam="";
 try{
@@ -381,8 +381,7 @@ function enterApp(){
   $id("setupScreen").classList.add("hidden");
   $id("authScreen").classList.add("hidden");
   $id("appWrap").classList.remove("hidden");
-  db.collection("bondhu_users").doc(liveUser.uid).update({
-    lastActive:firebase.firestore.FieldValue.serverTimestamp()}).catch(function(){});
+  startPresence();
   startListeners();
   if(typeof go==="function")go("feed");
   if(typeof renderAll==="function")renderAll();
@@ -459,7 +458,7 @@ function userToPerson(uid,d){
     id:uid,name:d.name||"User",age:d.age||18,city:d.city||"Dhaka",
     km:(profile&&d.city===profile.city)?3:25,grad:gradFor(uid),
     likesYou:!!incomingLikes[uid],
-    online:!!(last&&(Date.now()-last)<10*60*1000),
+    online:!!(d.showOnline===true&&last&&(Date.now()-last)<10*60*1000),showOnline:d.showOnline===true,
     status:d.banned?"banned":(d.status||"approved"),
     bio:d.bio||"",tags:d.interests||[],photo:d.photo||null,
     country:d.country||"Bangladesh",language:d.language||"Bangla",
@@ -530,7 +529,7 @@ function startListeners(){
       if(d.setupDone===false||!d.age||d.age<18)return;
       list.push(userToPerson(doc.id,d));
     });
-    people=list;
+    people=list;checkOnlineAlerts(list);renderSpotlight();
     rebuildDeck();
     if(typeof renderStories==="function")renderStories();
     if(typeof renderDeck==="function")renderDeck();
@@ -548,7 +547,7 @@ function startListeners(){
         if(blocked[p.author])return;
         list.push(p);
       });
-      posts=list;
+      posts=list;renderSpotlight();
       if(typeof renderFeed==="function")renderFeed();
       if(typeof renderProfile==="function")renderProfile();
     },onErr));
@@ -631,6 +630,18 @@ function startListeners(){
       if(typeof renderMatches==="function")renderMatches();
       if(typeof renderBadges==="function")renderBadges();
     },onErr));
+  /* follows: who I follow + my follower count */
+  unsubs.push(db.collection("bondhu_follows").where("follower","==",uid)
+    .onSnapshot(function(snap){
+      follows={};snap.forEach(function(doc){follows[doc.data().following]=true;});
+      if(typeof renderFeed==="function")renderFeed();
+      if(typeof renderProfile==="function")renderProfile();
+    },onErr));
+  unsubs.push(db.collection("bondhu_follows").where("following","==",uid)
+    .onSnapshot(function(snap){
+      followerCount=snap.size;
+      if(typeof renderProfile==="function")renderProfile();
+    },onErr));
   /* notifications */
   unsubs.push(db.collection("bondhu_notifications").where("to","==",uid)
     .limit(60).onSnapshot(function(snap){
@@ -640,8 +651,13 @@ function startListeners(){
         list.push({id:doc.id,icon:d.icon||"🔔",
           text:escHtml(d.text||""),
           time:relTime(d.ts)||L3("Just now","এখনই","abhi"),
-          read:!!d.read,
+          read:!!d.read,_type:d.type||'',
           _ms:d.ts&&d.ts.toMillis?d.ts.toMillis():0});
+      });
+      list=list.filter(function(n){
+        if(!profile)return true;
+        if(n._type==="new_post"&&profile.notifyFollowPost===false)return false;
+        return true;
       });
       list.sort(function(a,b){return b._ms-a._ms;});
       notifs=list;
@@ -700,8 +716,9 @@ window.renderFeed=function(){
       +L3("PENDING APPROVAL","অনুমোদনের অপেক্ষায়","PENDING")+"</span>":"";
     var off=a.official?'<span class="officialBadge">ADMIN</span>':"";
     return '<article class="card"><div class="postHead">'+avaHTML(a,"avaSm")
-      +"<div><b>"+escHtml(a.name)+vb+off+pend+"</b><small>"+escHtml(p.time||"")
-      +(a.city?" · "+escHtml(a.city):"")+"</small></div>"
+      +'<div class="grow"><b>'+escHtml(a.name)+vb+off+pend+"</b><small>"+escHtml(p.time||"")
+      +(a.city?" · "+escHtml(a.city):"")+(a.online?' · <span style="color:#12b76a;font-weight:900">● '+L3("Online","অনলাইন","Online")+"</span>":"")+"</small></div>"
+      +(!mine&&!a.official?followBtnHTML(p.author)+favBtnHTML(p.author):"")
       +(!mine&&!a.official
         ?'<button class="menuBtn" onclick="openReport(\''+p.author+'\',\'post\')" aria-label="Report or block">•••</button>':"")
       +"</div>"+(p.text?'<p class="postText">'+escHtml(p.text)+"</p>":"")+media
@@ -739,6 +756,7 @@ window.publishPost=function(){
       createdAt:firebase.firestore.FieldValue.serverTimestamp()
     });
   }).then(function(){
+    notifyFollowersNewPost();
     $id("postCaption").value="";
     if(typeof clearPostPhoto==="function")clearPostPhoto();
     toast(settings.postApproval
@@ -1127,6 +1145,7 @@ window.openContest=function(){
 /* ---------- render wraps ---------- */
 window.renderProfile=function(){
   O.renderProfile();
+  renderPrivacyBox();renderFollowStats();
   if(!isLive())return;
   var myPosts=posts.filter(function(p){return p.author===liveUser.uid;});
   var st=$id("stPosts");if(st)st.textContent=myPosts.length;
@@ -1171,6 +1190,11 @@ window.renderDeck=function(){
     card.style.backgroundSize="cover";card.style.backgroundPosition="center";
     var face=card.querySelector(".face");if(face)face.style.display="none";
   }
+  var deck=$id("deck");
+  if(deck&&p&&!$id("deckSocial")){
+    var d=document.createElement("div");d.id="deckSocial";d.className="deckSocial";
+    d.innerHTML=followBtnHTML(p.id)+favBtnHTML(p.id);deck.appendChild(d);
+  }
 };
 var _renderStoriesLive=window.renderStories;
 window.renderStories=function(){
@@ -1184,5 +1208,203 @@ window.renderStories=function(){
     if(ava)ava.innerHTML='<img src="'+escHtml(p.photo)+'" alt="">';
   });
 };
+
+/* ---------- follow / favorite / online privacy / spotlight ---------- */
+function pref(key,def){return profile&&typeof profile[key]==="boolean"?profile[key]:def;}
+function isFav(id){return !!(profile&&Array.isArray(profile.favorites)&&profile.favorites.indexOf(id)>-1)
+  ||!!(typeof BM!=="undefined"&&BM.favorites&&BM.favorites[id]);}
+function followBtnHTML(id){
+  var on=!!follows[id];
+  return '<button class="followBtn '+(on?"on":"")+'" onclick="bmFollow(\''+id+'\')">'
+    +(on?"✓ "+L3("Following","ফলো করছেন","Following"):"＋ "+L3("Follow","ফলো","Follow"))+"</button>";
+}
+function favBtnHTML(id){
+  var on=isFav(id);
+  return '<button class="favBtn" title="'+L3("Favorite","প্রিয়","Favorite")+'" onclick="bmFavorite(\''+id+'\')">'
+    +(on?"⭐":"☆")+"</button>";
+}
+window.bmFollow=function(id){
+  if(!id||(liveUser&&id===liveUser.uid))return;
+  var on=!follows[id];follows[id]=on;if(!on)delete follows[id];
+  if(typeof renderFeed==="function")renderFeed();
+  if(isLive()){
+    var ref=db.collection("bondhu_follows").doc(liveUser.uid+"_"+id);
+    var p=on?ref.set({follower:liveUser.uid,following:id,
+      ts:firebase.firestore.FieldValue.serverTimestamp()}):ref.delete();
+    p.then(function(){
+      if(on)notifyUser(id,"👫",profile.name+L3(" started following you. You will get their new-post alerts if you follow back.",
+        " আপনাকে ফলো করেছে।"," ne aapko follow kiya."),"follow");
+    }).catch(function(e){toast("⚠️ "+friendlyErr(e));});
+  }
+  toast(on?L3("Following ✓ New-post alerts on 🔔","ফলো হয়েছে ✓ নতুন পোস্টের নোটিফিকেশন চালু 🔔","Following ✓ New post alert on 🔔")
+    :L3("Unfollowed","আনফলো হয়েছে","Unfollow ho gaya"));
+};
+window.bmFavorite=function(id){
+  var on=!isFav(id);
+  if(typeof BM!=="undefined"){BM.favorites=BM.favorites||{};if(on)BM.favorites[id]=true;else delete BM.favorites[id];}
+  if(profile){profile.favorites=profile.favorites||[];
+    if(on&&profile.favorites.indexOf(id)<0)profile.favorites.push(id);
+    if(!on)profile.favorites=profile.favorites.filter(function(x){return x!==id;});}
+  if(isLive())db.collection("bondhu_users").doc(liveUser.uid)
+    .update({favorites:profile.favorites}).catch(function(e){toast("⚠️ "+friendlyErr(e));});
+  if(typeof renderFeed==="function")renderFeed();
+  toast(on?L3("⭐ Favorite added — online alert on","⭐ প্রিয়তে যোগ হয়েছে — অনলাইন অ্যালার্ট চালু","⭐ Favorite add — online alert on")
+    :L3("Removed from favorites","প্রিয় থেকে বাদ","Favorite se hataya"));
+};
+function notifyFollowersNewPost(){
+  if(!isLive())return;
+  db.collection("bondhu_follows").where("following","==",liveUser.uid).limit(300).get()
+  .then(function(snap){
+    snap.forEach(function(doc){
+      notifyUser(doc.data().follower,"📸",
+        profile.name+L3(" shared a new post 📸 Tap Alerts to see it.",
+          " নতুন পোস্ট করেছে 📸 অ্যালার্টে দেখুন।"," ne naya post kiya 📸"),"new_post");
+    });
+  }).catch(function(){});
+}
+function startPresence(){
+  if(presenceTimer)clearInterval(presenceTimer);
+  function beat(){
+    if(!isLive())return;
+    if(pref("showOnline",false)){
+      db.collection("bondhu_users").doc(liveUser.uid).update({
+        showOnline:true,lastActive:firebase.firestore.FieldValue.serverTimestamp()}).catch(function(){});
+    }
+  }
+  beat();presenceTimer=setInterval(beat,60000);
+}
+window.bmTogglePref=function(key){
+  var def=(key==="showOnline")?false:true;
+  var val=!pref(key,def);
+  if(profile)profile[key]=val;
+  try{localStorage.setItem("bmPref_"+key,val?"1":"0");}catch(e){}
+  if(isLive()){
+    var upd={};upd[key]=val;
+    if(key==="showOnline"&&val)upd.lastActive=firebase.firestore.FieldValue.serverTimestamp();
+    db.collection("bondhu_users").doc(liveUser.uid).update(upd)
+      .then(function(){startPresence();})
+      .catch(function(e){toast("⚠️ "+friendlyErr(e));});
+  }
+  renderPrivacyBox();
+  toast(key==="showOnline"
+    ?(val?L3("🟢 Online show ON — matches/followers can see you online",
+      "🟢 অনলাইন দেখানো চালু — ম্যাচ/ফলোয়াররা দেখবে","🟢 Online show ON")
+      :L3("⚪ Online show OFF — nobody sees you online",
+      "⚪ অনলাইন দেখানো বন্ধ — কেউ দেখবে না","⚪ Online show OFF"))
+    :L3("Saved ✓","সেভ হয়েছে ✓","Save ho gaya ✓"));
+};
+function toggleRow(key,icon,title,sub,def){
+  var on=pref(key,def);
+  return '<div class="toggleRow"><span style="font-size:24px">'+icon+'</span><div><b>'+title
+    +'</b><small>'+sub+'</small></div><button class="switch '+(on?"on":"")
+    +'" aria-label="'+title+'" onclick="bmTogglePref(\''+key+'\')"></button></div>';
+}
+function renderPrivacyBox(){
+  var el=$id("privacyBox");if(!el)return;
+  el.innerHTML='<div class="privacyCard"><h3>🔒 '
+    +L3("Online & notification privacy","অনলাইন ও নোটিফিকেশন প্রাইভেসি","Online aur notification privacy")
+    +'</h3><p>'+L3("You control it. Online is hidden unless you turn it on. Followers get a notification when you share a new post.",
+      "নিয়ন্ত্রণ আপনার হাতে। চালু না করলে অনলাইন দেখা যাবে না। নতুন পোস্ট করলে ফলোয়াররা নোটিফিকেশন পাবে।",
+      "Control aapke haath mein. On na karo to online nahi dikhega. Naya post par followers ko notification milega.")
+    +'</p>'
+    +toggleRow("showOnline","🟢",L3("Show me online","আমাকে অনলাইন দেখাও","Mujhe online dikhao"),
+      L3("Default OFF. Only turn on if you want matches/followers to know.",
+        "ডিফল্ট বন্ধ। চাইলে তবেই চালু করুন।","Default OFF. Chaho tabhi on karo."),false)
+    +toggleRow("notifyMatchOnline","💘",L3("Match online alert","ম্যাচ অনলাইন অ্যালার্ট","Match online alert"),
+      L3("Tell me when a match comes online (if they show online).",
+        "ম্যাচ অনলাইন হলে জানাও (সে দেখাতে চাইলে)।","Match online ho to batao."),true)
+    +toggleRow("notifyFavoriteOnline","⭐",L3("Favorite online alert","প্রিয় প্রোফাইল অনলাইন অ্যালার্ট","Favorite online alert"),
+      L3("Tell me when a ⭐ favorite comes online.",
+        "⭐ প্রিয় কেউ অনলাইন হলে জানাও।","⭐ Favorite online ho to batao."),true)
+    +toggleRow("notifyFollowPost","📸",L3("New post from people I follow","ফলো করা মানুষের নতুন পোস্ট","Follow kiye logo ka naya post"),
+      L3("Notification when someone you follow posts.",
+        "ফলো করা কেউ পোস্ট করলে নোটিফিকেশন।","Follow wala post kare to notification."),true)
+    +'</div>';
+}
+function renderFollowStats(){
+  var el=$id("followStats");if(!el)return;
+  var fav=profile&&profile.favorites?profile.favorites.length:0;
+  el.innerHTML='<div class="followStats">'
+    +'<div class="stat"><b>'+Object.keys(follows).length+'</b><small>'+L3("Following","ফলো করছি","Following")+'</small></div>'
+    +'<div class="stat"><b>'+followerCount+'</b><small>'+L3("Followers","ফলোয়ার","Followers")+'</small></div>'
+    +'<div class="stat"><b>'+fav+'</b><small>⭐ '+L3("Favorites","প্রিয়","Favorites")+'</small></div></div>';
+}
+function checkOnlineAlerts(list){
+  list.forEach(function(p){
+    var was=prevOnline[p.id];prevOnline[p.id]=p.online;
+    if(!p.online||was)return;
+    var isMatch=!!matches[p.id],fav=isFav(p.id),fol=!!follows[p.id];
+    if(isMatch&&!pref("notifyMatchOnline",true))return;
+    if(fav&&!isMatch&&!pref("notifyFavoriteOnline",true))return;
+    if(!isMatch&&!fav&&!fol)return;
+    var key="bmOnlineAlert_"+p.id,last=0;
+    try{last=+localStorage.getItem(key)||0;}catch(e){}
+    if(Date.now()-last<30*60*1000)return;
+    try{localStorage.setItem(key,String(Date.now()));}catch(e){}
+    var label=isMatch?L3("Your match is online 💘","আপনার ম্যাচ অনলাইন 💘","Aapka match online 💘")
+      :(fav?L3("Your ⭐ favorite is online","আপনার ⭐ প্রিয় অনলাইন","Aapka ⭐ favorite online")
+      :L3("Someone you follow is online","ফলো করা কেউ অনলাইন","Follow wala online hai"));
+    if(typeof notifs!=="undefined")notifs.unshift({icon:"🟢",
+      text:"<b>"+escHtml(p.name)+"</b> · "+label,
+      time:L3("Just now","এখনই","abhi"),read:false});
+    if(typeof renderNotifs==="function")renderNotifs();
+    if(typeof renderBadges==="function")renderBadges();
+    toast("🟢 "+p.name+" · "+label);
+  });
+}
+function renderSpotlight(){
+  var el=$id("homeSpotlight");if(!el)return;
+  var slides=[];
+  (typeof posts!=="undefined"?posts:[]).forEach(function(p){
+    var ph=p.photos&&p.photos.length?p.photos:(p.img?[p.img]:[]);
+    if(ph.length||p.art)slides.push({img:ph[0]||"",art:p.art||"",grad:p.grad||0,title:window.authorOf(p).name,
+      sub:p.text||L3("Swipe photos, like, follow for new-post alerts 🔔",
+        "ছবি সোয়াইপ করুন, লাইক করুন, নতুন পোস্টের জন্য ফলো করুন 🔔",
+        "Photo swipe karo, like karo, naye post ke liye follow karo 🔔"),
+      badge:"📸 "+L3("New post","নতুন পোস্ট","Naya post")});
+  });
+  (typeof people!=="undefined"?people:[]).filter(function(p){return p.photo;}).forEach(function(p){
+    slides.push({img:p.photo,title:p.name+(p.age?", "+p.age:""),
+      sub:(p.city||"")+(p.online?" · 🟢 "+L3("Online now","এখন অনলাইন","Abhi online"):""),
+      badge:"💘 "+L3("Discover","ডিসকভার","Discover")});
+  });
+  slides=slides.slice(0,5);
+  if(!slides.length){
+    el.innerHTML='<div class="spotlight"><div class="spotInfo"><span class="spotBadge">💘 BondhuMatch</span>'
+      +'<h3>'+L3("Meet, match & chat","মিট, ম্যাচ ও চ্যাট","Meet, match aur chat")+'</h3><p>'
+      +L3("Post 4–5 photos, follow people, get notified on new posts.",
+        "৪–৫ ছবি পোস্ট করুন, ফলো করুন, নতুন পোস্টে নোটিফিকেশন পান।",
+        "4–5 photo post karo, follow karo, naye post par notification pao.")
+      +'</p></div><div class="spotBtns"><button onclick="go(\'discover\')">💘 '
+      +L3("Discover","ডিসকভার","Discover")+'</button><button onclick="document.getElementById(\'postCaption\').focus()">📸 '
+      +L3("Add photo","ছবি দিন","Photo do")+'</button></div></div>';
+    return;
+  }
+  if(spotIdx>=slides.length)spotIdx=0;
+  el.innerHTML='<div class="spotlight">'
+    +slides.map(function(s,i){
+      return '<div class="spotSlide '+(i===spotIdx?"on":"")+'" style="'+(s.img?'background-image:url('+escHtml(s.img)+')':'background:'+(typeof GRADS!=="undefined"?GRADS[s.grad||0]:"linear-gradient(135deg,#ff6b8a,#a4134c)"))+'">'
+        +(s.art?'<div style="font-size:64px;text-align:center;padding-top:34px;opacity:.9">'+s.art+'</div>':"")
+        +'<div class="spotShade"></div><div class="spotInfo"><span class="spotBadge">'+s.badge+'</span>'
+        +'<h3>'+escHtml(s.title)+'</h3><p>'+escHtml(s.sub)+'</p></div></div>';
+    }).join("")
+    +'<div class="spotDots">'+slides.map(function(_,i){
+      return '<i class="'+(i===spotIdx?"on":"")+'"></i>';}).join("")+'</div>'
+    +'<div class="spotBtns"><button onclick="bmSpotNext()">'+L3("Next ›","পরেরটা ›","Agla ›")
+    +'</button><button onclick="go(\'discover\')">💘 '+L3("Discover","ডিসকভার","Discover")
+    +'</button><button onclick="go(\'alerts\')">🔔 '+L3("Alerts","অ্যালার্ট","Alerts")+'</button></div></div>';
+  if(spotTimer)clearInterval(spotTimer);
+  if(slides.length>1)spotTimer=setInterval(function(){
+    spotIdx=(spotIdx+1)%slides.length;renderSpotlight();
+  },4500);
+}
+window.bmSpotNext=function(){spotIdx++;renderSpotlight();};
+var _setLangLive=window.setLang;
+if(typeof _setLangLive==="function")window.setLang=function(l){
+  _setLangLive(l);renderSpotlight();renderPrivacyBox();renderFollowStats();
+  if(typeof renderFeed==="function")renderFeed();
+};
+setTimeout(function(){renderSpotlight();renderPrivacyBox();renderFollowStats();},600);
+
 setupAuthUI();
 })();

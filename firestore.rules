@@ -393,6 +393,16 @@ service cloud.firestore {
       allow delete: if isBondhuAdmin()
         || (isSignedIn() && resource.data.to == request.auth.uid);
     }
+    match /bondhu_follows/{id} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.follower == request.auth.uid
+        && request.resource.data.following != request.auth.uid
+        && id == request.resource.data.follower + '_' + request.resource.data.following;
+      allow delete: if isBondhuAdmin()
+        || (isSignedIn() && resource.data.follower == request.auth.uid);
+      allow update: if isBondhuAdmin();
+    }
     match /bondhu_reports/{id} {
       allow create: if isSignedIn() && request.resource.data.by == request.auth.uid;
       allow get, list: if isBondhuAdmin()
