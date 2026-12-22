@@ -429,6 +429,32 @@ function uploadPhoto(dataUrl,maxPx){
   });
 }
 
+/* ---------- share preview picture ----------
+   Cloudinary na thakle post/profile photo data-URL hishebe Firestore e
+   thake; Facebook/WhatsApp crawler sheta porte pare na, tai age banner
+   preview asto. Share er somoy photo ta public bondhu_share doc e rakha
+   hoy (shudhu title/desc/photo — ar kichu na), ar Vercel api/share-img
+   shei doc theke asol chobita og:image hishebe serve kore.
+   Doc id = postId_sharerUid (profile hole profile_uid_sharerUid), tai
+   prottek sharer nijer doc ei update korte pare, onner ta na. */
+window.bmEnsureShareDoc=function(kind,refId,owner,title,desc,rawImg){
+  if(!isLive()||!rawImg||String(rawImg).indexOf("data:image")!==0)
+    return Promise.resolve("");
+  var docId=(kind==="profile"?"profile_":"")
+    +String(refId).replace(/[^A-Za-z0-9_-]/g,"")+"_"+liveUser.uid;
+  return compressDataURL(rawImg,1000,0.78).then(function(img){
+    if(img&&img.length>750000)return compressDataURL(rawImg,700,0.62);
+    return img;
+  }).then(function(img){
+    if(!img||String(img).indexOf("data:image")!==0||img.length>800000)return "";
+    return db.collection("bondhu_share").doc(docId).set({
+      kind:kind,refId:String(refId),owner:String(owner||""),by:liveUser.uid,
+      title:String(title||"").slice(0,90),desc:String(desc||"").slice(0,180),
+      img:img,updatedAt:firebase.firestore.FieldValue.serverTimestamp()
+    }).then(function(){return docId;});
+  }).catch(function(){return "";});
+};
+
 /* ---------- helpers ---------- */
 function relTime(ts){
   if(!ts)return "";
@@ -747,15 +773,23 @@ window.publishPost=function(){
     return;
   }
   toast(L3("Posting…","পোস্ট হচ্ছে…","Post ho raha hai…"));
+  var savedUrls=[];
   Promise.all(photos.map(function(u){return uploadPhoto(u,700);}))
   .then(function(urls){
+    savedUrls=urls;
     return db.collection("bondhu_posts").add({
       author:liveUser.uid,authorName:profile.name,authorPhoto:profile.photo||"",
       official:false,photos:urls,caption:caption,
       likes:[],comments:[],approved:!settings.postApproval,
       createdAt:firebase.firestore.FieldValue.serverTimestamp()
     });
-  }).then(function(){
+  }).then(function(ref){
+    /* share preview age thekei ready rakha (data-URL photo hole) */
+    if(ref&&savedUrls.length)
+      window.bmEnsureShareDoc("post",ref.id,liveUser.uid,
+        profile.name+" shared a post on BondhuMatch 💘",
+        caption||"Tap to see the photo, match and message. 18+ only.",
+        savedUrls[0]);
     notifyFollowersNewPost();
     $id("postCaption").value="";
     if(typeof clearPostPhoto==="function")clearPostPhoto();

@@ -120,9 +120,15 @@ firestore.rules before live use.
 
 ## Post share (big picture preview)
 Feed/Discover/profile post e ↗ Share: WhatsApp/Facebook/Telegram/copy/native share.
-Share link `https://bondhu-match.vercel.app/share?post=ID&t=...&d=...&img=...`
+Share link `https://bondhu-match.vercel.app/share?post=ID&t=...&d=...&doc=...`
 (`api/share.js` + `vercel.json` rewrite): crawler ke per-post Open Graph big
 image dey, manush click korle `/?post=ID` te giye post highlight hoy.
-Post photo public https URL (Cloudinary) hole sei chobitai boro preview;
-data-URL photo hole `og-image.png` banner preview (Firestore post signed-in
-only, crawler direct porte pare na — tai title/photo share link ei jay).
+Post photo public https URL (Cloudinary) hole `img=` diye sei chobitai preview.
+Cloudinary na thakle photo data-URL hishebe Firestore e thake, crawler sheta
+porte pare na (age landing banner preview asto) — tai share/post er somoy
+photo ta public `bondhu_share/{postId}_{sharerUid}` card e copy hoy
+(title/desc/photo shudhu; rules: get public, list admin, write shudhu nijer
+suffix doc e), ar `api/share-img.js` (`/share-img?doc=...`) Firestore REST
+diye shei card theke asol post chobita og:image hishebe serve kore.
+**Deploy te firestore.rules publish na korle share card toiri hobe na,
+preview abar banner e fallback korbe.**

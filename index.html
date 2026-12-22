@@ -2079,22 +2079,39 @@ renderBM5();
 /* ================= post / profile share ================= */
 var BM_SITE="https://bondhu-match.vercel.app";
 function bmHttpsImg(u){return (typeof u==="string"&&/^https:\/\/[^\s"'<>]+$/i.test(u))?u:"";}
-function bmPostPhoto(p){if(!p)return "";
-  var ph=(p.photos&&p.photos[0])||p.img||(p.slides&&p.slides[0]&&p.slides[0].img)||"";
-  return bmHttpsImg(ph);}
-function bmShareURL(kind,id,title,desc,img){
+function bmPostPhotoRaw(p){if(!p)return "";
+  return (p.photos&&p.photos[0])||p.img||(p.slides&&p.slides[0]&&p.slides[0].img)||"";}
+function bmPostPhoto(p){return bmHttpsImg(bmPostPhotoRaw(p));}
+function bmShareURL(kind,id,title,desc,img,doc){
   var q=new URLSearchParams(); q.set(kind,String(id));
   if(title)q.set("t",title.slice(0,90)); if(desc)q.set("d",desc.slice(0,180));
   if(img)q.set("img",img);
+  if(doc)q.set("doc",doc);
   return BM_SITE+"/share?"+q.toString();}
+/* Post photo data-URL hole (Cloudinary na thakle) crawler porte pare na,
+   tai live.js photo ta public bondhu_share doc e rekhe dey; share link er
+   doc=ID diye api/share-img asol post chobitai preview te serve kore. */
+function bmPrepareAndOpen(kind,id,owner,title,desc,raw){
+  var https=bmHttpsImg(raw||"");
+  var open=function(doc){openShareSheet({title:title,desc:desc,img:https,
+    preview:raw||https,warn:(!https&&raw&&!doc),
+    url:bmShareURL(kind,id,title,desc,https,doc)});};
+  if(https||!raw||String(raw).indexOf("data:image")!==0
+     ||typeof window.bmEnsureShareDoc!=="function"){open("");return;}
+  toast(L("Preparing share picture…","শেয়ার ছবি তৈরি হচ্ছে…","Share photo taiyaar ho rahi hai…"));
+  var done=false;
+  var finish=function(doc){if(done)return;done=true;open(doc||"");};
+  setTimeout(function(){finish("");},8000);
+  try{window.bmEnsureShareDoc(kind,id,owner,title,desc,raw)
+    .then(finish).catch(function(){finish("");});}
+  catch(e){finish("");}}
 function sharePost(id){
   var p=(typeof posts!=="undefined"?posts:[]).filter(function(x){return String(x.id)===String(id);})[0];
   var a=p&&typeof authorOf==="function"?authorOf(p):{name:"BondhuMatch"};
   var caption=p?(p.text||p.caption||""):"";
   var title=(a.name||"BondhuMatch")+" "+L("shared a post on BondhuMatch 💘","BondhuMatch এ পোস্ট করেছে 💘","ne BondhuMatch par post kiya 💘");
   var desc=caption||L("Tap to see the photo, match and message. 18+ only.","ছবি দেখতে, ম্যাচ ও মেসেজ করতে ক্লিক করুন। শুধু ১৮+।","Photo dekhne, match aur message ke liye tap karo. 18+ only.");
-  var img=bmPostPhoto(p);
-  openShareSheet({title:title,desc:desc,img:img,url:bmShareURL("post",id,title,desc,img)});}
+  bmPrepareAndOpen("post",id,p?p.author:"",title,desc,bmPostPhotoRaw(p));}
 function shareProfile(id){
   var u=null;
   if(id==="me"||(typeof me!=="undefined"&&id===me.id))u={name:me.name,age:me.age,city:me.city,bio:me.bio,photo:me.photo,tags:me.tags};
@@ -2104,14 +2121,15 @@ function shareProfile(id){
   u=u||{name:"BondhuMatch"};
   var title=(u.name||"BondhuMatch")+(u.age?", "+u.age:"")+(u.city?" · "+u.city:"")+" — BondhuMatch 💘";
   var desc=u.bio||((u.tags&&u.tags.length)?u.tags.join(", "):L("BondhuMatch e profile dekho, match koro, message koro. 18+ only.","BondhuMatch এ প্রোফাইল দেখো, ম্যাচ করো, মেসেজ করো। শুধু ১৮+।","BondhuMatch par profile dekho, match karo. 18+ only."));
-  var img=bmHttpsImg(u.photo||"");
-  openShareSheet({title:title,desc:desc,img:img,url:bmShareURL("profile",id,title,desc,img)});}
+  bmPrepareAndOpen("profile",id,id,title,desc,u.photo||"");}
 function openShareSheet(d){
   window._bmShare=d;
-  var preview=d.img||(BM_SITE+"/og-image.png");
+  var preview=d.preview||d.img||(BM_SITE+"/og-image.png");
   openSheet('<h3>↗ '+L("Share","শেয়ার করুন","Share karo")+'</h3>'
    +'<div class="sharePreview"><img src="'+esc(preview)+'" alt="Share preview"><div class="spBody"><b>'+esc(d.title)+'</b><small>'+esc(d.desc)+'</small><small>bondhu-match.vercel.app</small></div></div>'
-   +'<p style="font-size:13px">'+L("Wherever you share, this big picture will show. Tap opens BondhuMatch.","যেখানে শেয়ার করবে, এই বড় ছবিটাই দেখাবে। ক্লিক করলে BondhuMatch খুলবে।","Jahan share karoge, yahi badi photo dikhegi. Tap karne par BondhuMatch khulega.")+'</p>'
+   +'<p style="font-size:13px">'+(d.warn
+     ?L("⚠️ Share picture could not be prepared — banner may show instead. Try again.","⚠️ শেয়ার ছবি তৈরি হয়নি — ব্যানার দেখাতে পারে। আবার চেষ্টা করুন।","⚠️ Share photo taiyaar nahi hui — banner dikh sakta hai.")
+     :L("Wherever you share, this big picture will show. Tap opens BondhuMatch.","যেখানে শেয়ার করবে, এই বড় ছবিটাই দেখাবে। ক্লিক করলে BondhuMatch খুলবে।","Jahan share karoge, yahi badi photo dikhegi. Tap karne par BondhuMatch khulega."))+'</p>' 
    +'<div class="shareGrid">'
    +'<button class="wa" onclick="shareTo(\'wa\')">💬 WhatsApp</button>'
    +'<button class="fb" onclick="shareTo(\'fb\')">f Facebook</button>'
