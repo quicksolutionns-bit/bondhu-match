@@ -208,3 +208,26 @@ before sending and viewing. Counts as 1 message.
 - **Story:** Your story / New story theke photo ba text story, gradient color, **24 ghonta por expire** (listener filter + `expiresAt`), viewer e progress bar, prev/next tap, seen ring, reply box — match thakle chat e jay, na hole message request hoy. Nijer story delete kora jay. Collection `bondhu_stories`.
 - **Refer:** total **6 refer = unlimited message** (default). Admin Settings e `referUnlimited` threshold editable, `referPopupHours` diye majhe majhe progress popup (default 6 ghonta, 0 = off; login er 45s por first check, chat/sheet khola thakle popup asbe na). 1 refer = +100 message ager tai.
 - Deploy: `index.html`, `live.js`, `live.css`, `admin.html`, `firestore.rules` (rules publish na korle request/story live kaj korbe na), `README.md`.
+
+## Scroll ad popup (5 scroll Adsterra, 20 scroll Monetag)
+Reel feed scroll count (settled post index advances, per cycle):
+**5 scrolls → Adsterra Smartlink popup, 20 scrolls → Monetag direct
+link popup**, then the cycle resets. Voluntary only — popup offers,
+user taps Watch (direct link opens in a NEW TAB), instruction says
+stay on the ad page **40 seconds**, then return and Claim **+20
+messages**. Close / Not now always available; no forced redirect.
+Popup does not show on auth/guest gate, other tabs, while a sheet/chat
+is open, or for premium/unlimited users. Daily cap default **4/day**
+per user: popup shows counted per device (`bmScrollAdShows`,
+Asia/Dhaka day) and claims enforced in app + firestore.rules
+(`isScrollAdClaim`: exactly +scrollAdReward, count+1/day-reset, cap,
+60s cooldown; own-profile edits cannot reset ad/scroll counters).
+Admin Settings edits on/off + first/second scroll thresholds + reward
++ wait seconds + daily cap (`scrollAdOn` / `scrollAdFirstAt` /
+`scrollAdSecondAt` / `scrollAdReward` / `scrollAdWaitSec` /
+`scrollAdDailyCap` in `bondhu_settings/config`; defaults on / 5 / 20 /
+20 / 40 / 4; backup/restore included). Links reuse the ad-reward
+Monetag/Adsterra fields above. Honest limit: direct links give no
+callback, so watching cannot be verified — timer + cap + cooldown cap
+abuse. **Publish updated firestore.rules or live claim will be
+rejected.**

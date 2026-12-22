@@ -335,6 +335,38 @@ service cloud.firestore {
         && (!('adLastAt' in old)
             || request.time > old.adLastAt + duration.value(60, 's'));
     }
+
+    // Scroll ad popup claim (own doc): exactly +scrollAdReward allowance,
+    // scrollAdCountToday +1 (reset on new day), daily cap, 60s cooldown.
+    // 5 scroll = Adsterra, 20 scroll = Monetag; voluntary tap + wait +
+    // claim in app. Direct link has no callback, so this caps abuse.
+    function isScrollAdClaim(uid) {
+      let old = resource.data;
+      let new = request.resource.data;
+      let reward = bondhuSetting('scrollAdReward', 20);
+      let cap = bondhuSetting('scrollAdDailyCap', 4);
+      let computed = bondhuSetting('msgFree', 50)
+        + old.get('referCount', 0) * bondhuSetting('msgRefer', 100);
+      let base = old.get('msgAllowance', 0) > computed
+        ? old.get('msgAllowance', 0) : computed;
+      let sameDay = new.scrollAdDay == old.get('scrollAdDay', '');
+      return isSignedIn() && request.auth.uid == uid
+        && reward is number && reward >= 1 && reward <= 200
+        && cap is number && cap >= 0 && cap <= 100
+        && new.diff(old).affectedKeys().hasOnly(
+             ['msgAllowance','scrollAdDay','scrollAdCountToday','scrollAdTotal','scrollAdLastAt','updatedAt'])
+        && new.msgAllowance == base + reward
+        && new.scrollAdDay is string
+        && new.scrollAdDay.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && new.scrollAdCountToday is int
+        && ((sameDay && new.scrollAdCountToday == old.get('scrollAdCountToday', 0) + 1)
+            || (!sameDay && new.scrollAdCountToday == 1))
+        && new.scrollAdCountToday <= cap
+        && new.scrollAdTotal == old.get('scrollAdTotal', 0) + 1
+        && new.scrollAdLastAt == request.time
+        && (!('scrollAdLastAt' in old)
+            || request.time > old.scrollAdLastAt + duration.value(60, 's'));
+    }
     function isReferCredit() {
       let old = resource.data;
       let new = request.resource.data;
@@ -362,9 +394,14 @@ service cloud.firestore {
         && request.resource.data.get('msgAllowance', 0) == resource.data.get('msgAllowance', 0)
         && request.resource.data.get('referCount', 0) == resource.data.get('referCount', 0)
         && (request.resource.data.get('msgUsed', 0) == resource.data.get('msgUsed', 0)
-            || request.resource.data.get('msgUsed', 0) == resource.data.get('msgUsed', 0) + 1);
+            || request.resource.data.get('msgUsed', 0) == resource.data.get('msgUsed', 0) + 1)
+        && request.resource.data.get('adCountToday', 0) == resource.data.get('adCountToday', 0)
+        && request.resource.data.get('adTotal', 0) == resource.data.get('adTotal', 0)
+        && request.resource.data.get('scrollAdCountToday', 0) == resource.data.get('scrollAdCountToday', 0)
+        && request.resource.data.get('scrollAdTotal', 0) == resource.data.get('scrollAdTotal', 0);
       allow update: if isReferCredit();
       allow update: if isAdClaim(uid);
+      allow update: if isScrollAdClaim(uid);
       allow delete: if isBondhuAdmin();
     }
     match /bondhu_refer_codes/{code} {

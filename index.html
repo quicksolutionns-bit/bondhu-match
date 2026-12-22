@@ -1939,6 +1939,8 @@ renderMsgCounter();
    reward is timer + return + Claim, with daily cap + cooldown. */
 BM.adLink="https://uplcm.com/4/12546147"; BM.adLink2="https://asiaso.org/4/22083a58cf979b576ea12000ab19574f"; BM.adReward=5; BM.adDailyCap=10; BM.adTotal=0;
 BM.socialBarOn=true; BM.socialBarDelaySec=10; BM.socialBarCap24h=4; BM.popunderOn=true; BM.popunderCap24h=1;
+BM.scrollAdOn=true; BM.scrollAdFirstAt=5; BM.scrollAdSecondAt=20; BM.scrollAdReward=20; BM.scrollAdWaitSec=40; BM.scrollAdDailyCap=4;
+BM.scrollAdDay=""; BM.scrollAdCountToday=0; BM.scrollAdTotal=0; BM.scrollAdLastClaim=0;
 BM.adWaitSec=15; BM.adCountToday=0; BM.adDay=""; BM.adLastClaim=0;
 var _adReadyAt=0,_adTimer=null,_adOpened=false;
 function bmAdDay(){try{return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Dhaka",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());}catch(e){return new Date().toISOString().slice(0,10);}}
@@ -2015,6 +2017,119 @@ function claimAdReward(){ /* demo/offline; live.js overrides with Firestore */
    "🎉 +"+(BM.adReward||5)+" মেসেজ যোগ হয়েছে! এখন "+msgLeft()+" বাকি",
    "🎉 +"+(BM.adReward||5)+" message mil gaya! Ab "+msgLeft()+" baki"));
  openAdReward();
+}
+
+/* ================= Scroll ad popup: 5 scroll Adsterra, 20 scroll Monetag =================
+   Voluntary only: popup offers, user taps Watch (new tab), stays 40s,
+   returns and Claims +20 messages. Close / Not now always available.
+   No forced redirect. Daily show cap per device + claim cap in rules. */
+var _scrollCount=0,_scrollLastIdx=0,_scrollFirstDone=false,_scrollSecondDone=false;
+var _scrollNet="",_scrollOpened=false,_scrollReadyAt=0,_scrollTimer=null,_scrollSettle=null;
+function bmScrollShows(){
+ try{var o=JSON.parse(localStorage.getItem("bmScrollAdShows")||"{}");
+  if(o.day!==bmAdDay())return{day:bmAdDay(),count:0};return o;}catch(e){return{day:bmAdDay(),count:0};}
+}
+function bmScrollCapLeft(){
+ var cap=(BM.scrollAdDailyCap==null?4:BM.scrollAdDailyCap);
+ var shown=bmScrollShows().count;
+ var claimed=(BM.scrollAdDay===bmAdDay())?(BM.scrollAdCountToday||0):0;
+ return Math.max(0,cap-Math.max(shown,claimed));
+}
+function bmScrollResetCycle(){_scrollCount=0;_scrollFirstDone=false;_scrollSecondDone=false;}
+function bmScrollMaybePopup(){
+ if(BM.scrollAdOn===false)return;
+ if(BM.premium||BM.unlimitedMsg)return; /* unlimited hole reward dorkar nai */
+ if(bmScrollCapLeft()<=0)return;
+ var app=document.getElementById("appWrap"),feed=document.getElementById("view-feed");
+ if(!app||app.classList.contains("hidden"))return;
+ if(!feed||feed.classList.contains("hidden"))return;
+ if(!document.documentElement.classList.contains("reelHome"))return;
+ var host=document.getElementById("overlayHost");
+ if(host&&host.innerHTML.trim())return; /* onno sheet/chat khola thakle na */
+ if(document.getElementById("guestGate"))return;
+ var first=(BM.scrollAdFirstAt==null?5:BM.scrollAdFirstAt);
+ var second=(BM.scrollAdSecondAt==null?20:BM.scrollAdSecondAt);
+ if(!_scrollFirstDone&&first>0&&_scrollCount>=first){openScrollAd("Adsterra");return;}
+ if(_scrollFirstDone&&!_scrollSecondDone&&second>0&&_scrollCount>=second){openScrollAd("Monetag");}
+}
+function bmScrollFeedSettled(){
+ var feed=document.getElementById("feedList");if(!feed||!feed.clientHeight)return;
+ var idx=Math.round(feed.scrollTop/feed.clientHeight);
+ if(idx>_scrollLastIdx){_scrollCount+=(idx-_scrollLastIdx);}
+ _scrollLastIdx=idx;
+ bmScrollMaybePopup();
+}
+(function(){
+ var feed=document.getElementById("feedList");if(!feed)return;
+ feed.addEventListener("scroll",function(){
+  if(_scrollSettle)clearTimeout(_scrollSettle);
+  _scrollSettle=setTimeout(bmScrollFeedSettled,350);
+ },{passive:true});
+})();
+function openScrollAd(network){
+ _scrollNet=network;_scrollOpened=false;_scrollReadyAt=0;
+ if(network==="Adsterra")_scrollFirstDone=true;else _scrollSecondDone=true;
+ var shows=bmScrollShows();shows.count=(shows.count||0)+1;
+ try{localStorage.setItem("bmScrollAdShows",JSON.stringify(shows));}catch(e){}
+ var reward=(BM.scrollAdReward==null?20:BM.scrollAdReward);
+ var wait=(BM.scrollAdWaitSec==null?40:BM.scrollAdWaitSec);
+ openSheet('<div class="limitHero"><div class="big">🎁💬</div><h3>'
+  +L("Bonus! Watch 1 ad = +"+reward+" messages","বোনাস! ১টা অ্যাড দেখলেই +"+reward+" মেসেজ","Bonus! 1 ad dekho = +"+reward+" message")+'</h3>'
+  +'<p class="sub">📺 '+L("Ad network: ","অ্যাড নেটওয়ার্ক: ","Ad network: ")+'<b>'+network+'</b> · '
+  +L("Today: "+shows.count+"/"+(BM.scrollAdDailyCap==null?4:BM.scrollAdDailyCap)+" bonus popups","আজ: "+shows.count+"/"+(BM.scrollAdDailyCap==null?4:BM.scrollAdDailyCap)+" বার বোনাস পপআপ","Aaj: "+shows.count+"/"+(BM.scrollAdDailyCap==null?4:BM.scrollAdDailyCap)+" bonus popup")+'</p></div>'
+  +'<p class="sub" style="text-align:left;line-height:1.7">'
+  +L("1️⃣ Tap <b>Watch ad</b> below — the ad page opens in a new tab.<br>2️⃣ <b>Stay on that page for "+wait+" seconds.</b> Do not close it early.<br>3️⃣ Come back here and tap <b>Claim +"+reward+" messages</b>.",
+      "1️⃣ নিচে <b>অ্যাড দেখুন</b> চাপ দিন — নতুন ট্যাবে অ্যাড পেজ খুলবে।<br>2️⃣ <b>ওই পেজে "+wait+" সেকেন্ড থাকুন।</b> আগেই বন্ধ করবেন না।<br>3️⃣ এখানে ফিরে এসে <b>+"+reward+" মেসেজ নিন</b> চাপ দিন।",
+      "1️⃣ Neeche <b>Ad dekho</b> dabao — naye tab mein ad khulega.<br>2️⃣ <b>Us page par "+wait+" second ruko.</b> Jaldi band mat karo.<br>3️⃣ Wapas aakar <b>+"+reward+" message lo</b> dabao.")+'</p>'
+  +'<button class="btn" id="scrollAdWatchBtn" style="background:linear-gradient(135deg,#f59e0b,#ef4444)" onclick="watchScrollAd()">📺 '
+  +L("Watch ad ("+network+")","অ্যাড দেখুন ("+network+")","Ad dekho ("+network+")")+'</button>'
+  +'<button class="btn ghost" id="scrollAdClaimBtn" style="margin-top:10px" disabled onclick="claimScrollAdReward()">🎁 '
+  +L("Claim +"+reward+" messages","+"+reward+" মেসেজ নিন","+"+reward+" message lo")+'</button>'
+  +'<p class="sub" id="scrollAdWaitText" style="text-align:center;margin-top:8px"></p>'
+  +'<button class="btn ghost" style="margin-top:10px" onclick="closeScrollAd()">✕ '
+  +L("Not now / Close","এখন না / বন্ধ করুন","Abhi nahi / Band karo")+'</button>');
+ bmScrollTick();
+}
+function watchScrollAd(){
+ var link=(_scrollNet==="Monetag")?(BM.adLink||""):(BM.adLink2||"");
+ if(!link){toast(L("Ad link not set by admin yet","অ্যাডমিন এখনো অ্যাড লিংক সেট করেনি","Admin ne ad link set nahi kiya"));return;}
+ var w=window.open(link,"_blank","noopener");
+ _scrollOpened=true;_scrollReadyAt=Date.now()+((BM.scrollAdWaitSec==null?40:BM.scrollAdWaitSec)*1000);
+ if(!w)toast(L("Popup blocked — allow popups, then tap Watch again","পপআপ বন্ধ — পপআপ চালু করে আবার Watch চাপুন","Popup blocked — allow karke phir Watch dabao"));
+ bmScrollTick();
+}
+function bmScrollTick(){
+ if(_scrollTimer)clearInterval(_scrollTimer);
+ var upd=function(){
+  var btn=document.getElementById("scrollAdClaimBtn"),txt=document.getElementById("scrollAdWaitText");
+  if(!btn){clearInterval(_scrollTimer);return;}
+  if(!_scrollOpened){btn.disabled=true;btn.style.opacity=.55;if(txt)txt.textContent="";return;}
+  var s=Math.ceil((_scrollReadyAt-Date.now())/1000);
+  if(s>0){btn.disabled=true;btn.style.opacity=.55;
+   if(txt)txt.textContent=L("⏳ Stay on the ad page… claim in "+s+"s","⏳ অ্যাড পেজে থাকুন… "+s+" সেকেন্ডে নিতে পারবেন","⏳ Ad page par ruko… "+s+"s mein milega");}
+  else{btn.disabled=false;btn.style.opacity=1;clearInterval(_scrollTimer);
+   if(txt)txt.textContent=L("✅ Ready — tap Claim","✅ তৈরি — Claim চাপুন","✅ Ready — Claim dabao");}
+ };
+ upd();_scrollTimer=setInterval(upd,500);
+}
+function closeScrollAd(){
+ _scrollOpened=false;
+ if(_scrollTimer)clearInterval(_scrollTimer);
+ closeSheet();
+ if(_scrollSecondDone)bmScrollResetCycle(); /* 20 scroll cycle sesh, notun cycle */
+}
+function claimScrollAdReward(){ /* demo/offline; live.js overrides with Firestore */
+ if(!_scrollOpened||Date.now()<_scrollReadyAt)return;
+ _scrollOpened=false;
+ var reward=(BM.scrollAdReward==null?20:BM.scrollAdReward);
+ BM.scrollAdDay=bmAdDay();BM.scrollAdCountToday=(BM.scrollAdCountToday||0)+1;
+ BM.scrollAdTotal=(BM.scrollAdTotal||0)+1;BM.scrollAdLastClaim=Date.now();
+ BM.msgAllowance=(BM.msgAllowance||0)+reward;
+ renderMsgCounter();if(typeof renderHub==="function")renderHub();
+ toast(L("🎉 +"+reward+" messages added! Now "+msgLeft()+" left",
+   "🎉 +"+reward+" মেসেজ যোগ হয়েছে! এখন "+msgLeft()+" বাকি",
+   "🎉 +"+reward+" message mil gaya! Ab "+msgLeft()+" baki"));
+ closeScrollAd();
 }
 </script>
 <style>

@@ -20,7 +20,8 @@ var firebaseReady=false, firebaseFailed=false, demoMode=false;
 var settings={msgFree:50,msgRefer:100,referUnlimited:6,referPopupHours:6,announcement:"",cloudinaryCloud:"",
   cloudinaryPreset:"",premiumPrice:"",postApproval:false,
   adLink:"https://uplcm.com/4/12546147",adLink2:"https://asiaso.org/4/22083a58cf979b576ea12000ab19574f",adReward:5,adDailyCap:10,adWaitSec:15,
-  socialBarOn:true,socialBarDelaySec:10,socialBarCap24h:4,popunderOn:true,popunderCap24h:1,pwaInstallOn:true,browserNotifOn:true};
+  socialBarOn:true,socialBarDelaySec:10,socialBarCap24h:4,popunderOn:true,popunderCap24h:1,pwaInstallOn:true,browserNotifOn:true,
+  scrollAdOn:true,scrollAdFirstAt:5,scrollAdSecondAt:20,scrollAdReward:20,scrollAdWaitSec:40,scrollAdDailyCap:4};
 var unsubs=[], listenersUid=null, livePostIds={}, incomingLikes={}, outgoingSwipes={};
 var matchIdByOther={}, lastRead={}, follows={}, followerCount=0, followerIds=[], msgReqIn={}, msgReqOut={}, stories=[], storySeen={}, prevOnline={}, presenceTimer=null, spotIdx=0, spotTimer=null;
 try{lastRead=JSON.parse(localStorage.getItem("bmLastRead")||"{}");}catch(e){lastRead={};}
@@ -177,6 +178,12 @@ function listenSettings(){
       settings.popunderCap24h=(typeof d.popunderCap24h==="number"&&d.popunderCap24h>=0)?Math.floor(d.popunderCap24h):1;
       settings.pwaInstallOn=d.pwaInstallOn!==false;
       settings.browserNotifOn=d.browserNotifOn!==false;
+      settings.scrollAdOn=d.scrollAdOn!==false;
+      settings.scrollAdFirstAt=(typeof d.scrollAdFirstAt==="number"&&d.scrollAdFirstAt>=0)?Math.floor(d.scrollAdFirstAt):5;
+      settings.scrollAdSecondAt=(typeof d.scrollAdSecondAt==="number"&&d.scrollAdSecondAt>=0)?Math.floor(d.scrollAdSecondAt):20;
+      settings.scrollAdReward=(typeof d.scrollAdReward==="number"&&d.scrollAdReward>=1)?Math.floor(d.scrollAdReward):20;
+      settings.scrollAdWaitSec=(typeof d.scrollAdWaitSec==="number"&&d.scrollAdWaitSec>=0)?Math.floor(d.scrollAdWaitSec):40;
+      settings.scrollAdDailyCap=(typeof d.scrollAdDailyCap==="number"&&d.scrollAdDailyCap>=0)?Math.floor(d.scrollAdDailyCap):4;
     }
     applySettings();
   },function(){/* defaults stay */});
@@ -191,6 +198,8 @@ function applySettings(){
     BM.socialBarOn=settings.socialBarOn;BM.socialBarDelaySec=settings.socialBarDelaySec;BM.socialBarCap24h=settings.socialBarCap24h;
     BM.popunderOn=settings.popunderOn;BM.popunderCap24h=settings.popunderCap24h;
     BM.pwaInstallOn=settings.pwaInstallOn;BM.browserNotifOn=settings.browserNotifOn;
+    BM.scrollAdOn=settings.scrollAdOn;BM.scrollAdFirstAt=settings.scrollAdFirstAt;BM.scrollAdSecondAt=settings.scrollAdSecondAt;
+    BM.scrollAdReward=settings.scrollAdReward;BM.scrollAdWaitSec=settings.scrollAdWaitSec;BM.scrollAdDailyCap=settings.scrollAdDailyCap;
     if(typeof window.bmPwaSettingsChanged==="function")window.bmPwaSettingsChanged();
     if(typeof window.bmSocialBarSettingsChanged==="function")window.bmSocialBarSettingsChanged();
     if(typeof window.bmPopunderSettingsChanged==="function")window.bmPopunderSettingsChanged();
@@ -213,6 +222,8 @@ function syncMsgCounter(){
     BM.unlimitedMsg=BM.premium||BM.refers>=(settings.referUnlimited||6); /* 6 refer = unlimited */
     BM.verified=!!profile.verified||BM.refers>=10;   /* tier: 10 refers = verified */
     BM.adDay=profile.adDay||"";BM.adCountToday=profile.adCountToday||0;BM.adTotal=profile.adTotal||0;
+    BM.scrollAdDay=profile.scrollAdDay||"";BM.scrollAdCountToday=profile.scrollAdCountToday||0;BM.scrollAdTotal=profile.scrollAdTotal||0;
+    BM.scrollAdLastClaim=(profile.scrollAdLastAt&&profile.scrollAdLastAt.toMillis)?profile.scrollAdLastAt.toMillis():(profile.scrollAdLastClaim||0);
     BM.adLastClaim=(profile.adLastAt&&profile.adLastAt.toMillis)?profile.adLastAt.toMillis():(profile.adLastClaim||0);
   }
   if(typeof renderMsgCounter==="function")renderMsgCounter();
@@ -1799,6 +1810,55 @@ window.claimAdReward=function(){
       if(typeof openAdReward==="function")openAdReward();return;}
     if(e&&e.message==="AD_COOL"){toast(L3("⏳ Wait a little before the next ad",
       "⏳ পরের অ্যাডের আগে একটু অপেক্ষা করুন","⏳ Agle ad se pehle thoda ruko"));return;}
+    toast("⚠️ "+friendlyErr(e));
+    if(btn){btn.disabled=false;btn.style.opacity=1;}
+  });
+};
+
+/* ---------- Scroll ad popup claim (live, Firestore) ----------
+   5 scroll = Adsterra popup, 20 scroll = Monetag popup (index.html).
+   Voluntary tap + 40s wait + Claim +20. Daily cap + 60s cooldown
+   enforced here AND in firestore.rules (isScrollAdClaim). */
+var _demoClaimScrollAd=window.claimScrollAdReward;
+window.claimScrollAdReward=function(){
+  if(!isLive())return _demoClaimScrollAd&&_demoClaimScrollAd();
+  if(typeof _scrollOpened!=="undefined"&&!_scrollOpened)return;
+  if(typeof _scrollReadyAt!=="undefined"&&Date.now()<_scrollReadyAt)return;
+  var btn=$id("scrollAdClaimBtn");if(btn){btn.disabled=true;btn.style.opacity=.55;}
+  var today=(typeof bmAdDay==="function")?bmAdDay():new Date().toISOString().slice(0,10);
+  var ref=db.collection("bondhu_users").doc(liveUser.uid);
+  db.runTransaction(function(tx){
+    return tx.get(ref).then(function(doc){
+      var d=doc.data()||{};
+      var count=(d.scrollAdDay===today)?(d.scrollAdCountToday||0):0;
+      if(count>=settings.scrollAdDailyCap)throw new Error("SCROLL_CAP");
+      var last=(d.scrollAdLastAt&&d.scrollAdLastAt.toMillis)?d.scrollAdLastAt.toMillis():0;
+      if(last&&Date.now()-last<60000)throw new Error("SCROLL_COOL");
+      var computed=settings.msgFree+(d.referCount||0)*settings.msgRefer;
+      var base=Math.max(computed,d.msgAllowance||0);
+      tx.update(ref,{msgAllowance:base+settings.scrollAdReward,scrollAdDay:today,
+        scrollAdCountToday:count+1,scrollAdTotal:(d.scrollAdTotal||0)+1,
+        scrollAdLastAt:firebase.firestore.FieldValue.serverTimestamp(),
+        updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+      return {count:count+1,allowance:base+settings.scrollAdReward};
+    });
+  }).then(function(r){
+    if(typeof _scrollOpened!=="undefined")_scrollOpened=false;
+    profile.msgAllowance=r.allowance;profile.scrollAdDay=today;
+    profile.scrollAdCountToday=r.count;profile.scrollAdTotal=(profile.scrollAdTotal||0)+1;
+    profile.scrollAdLastClaim=Date.now();
+    syncMsgCounter();if(typeof renderHub==="function")renderHub();
+    toast(L3("🎉 +"+settings.scrollAdReward+" messages added!",
+      "🎉 +"+settings.scrollAdReward+" মেসেজ যোগ হয়েছে!",
+      "🎉 +"+settings.scrollAdReward+" message mil gaya!"));
+    if(typeof closeScrollAd==="function")closeScrollAd();
+  }).catch(function(e){
+    if(e&&e.message==="SCROLL_CAP"){toast(L3("⏳ Today's bonus limit finished — come back tomorrow",
+      "⏳ আজকের বোনাস লিমিট শেষ — কাল আবার আসুন","⏳ Aaj ka bonus limit khatam — kal aao"));
+      if(typeof closeScrollAd==="function")closeScrollAd();return;}
+    if(e&&e.message==="SCROLL_COOL"){toast(L3("⏳ Wait a little before the next bonus",
+      "⏳ পরের বোনাসের আগে একটু অপেক্ষা করুন","⏳ Agle bonus se pehle thoda ruko"));
+      if(btn){btn.disabled=false;btn.style.opacity=1;}return;}
     toast("⚠️ "+friendlyErr(e));
     if(btn){btn.disabled=false;btn.style.opacity=1;}
   });
