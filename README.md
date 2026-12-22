@@ -6,6 +6,10 @@ Built from the demo in `~/workspace/your_files/bondhu-match/index.html` — same
 now backed by Firebase (project **ns-it-student-platform**, shared with NS IT
 student platform + Sheru game; all Fantasy BD data is in `bondhu_*` collections).
 
+## Guest post gate
+
+Shared post link logged-out khulle oi post tai clear dekhabe (public `bondhu_share` card theke title/caption/photo shudhu — owner/private data na), scroll korle porer picture blurred locked + boro Google login button (18+ confirm shoho). Login/setup hole gate sore jay, deep-link feed e oi post ei continue kore. `api/share.js` human redirect e `post/doc/t/d/img` sob pathay.
+
 ## Files
 
 | File | What |
