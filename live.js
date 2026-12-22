@@ -224,6 +224,7 @@ function applySettings(){
     if(typeof renderBM5==="function")renderBM5();
   }
   syncMsgCounter();applyMaintenance();
+  if(isLive()&&typeof renderFeed==="function")renderFeed();
   if(isLive()&&typeof renderHub==="function")renderHub();
 }
 function applyMaintenance(){
@@ -710,8 +711,11 @@ function stopListeners(){
 }
 function subscribeFeed(uid,onErr){
   if(feedUnsub){try{feedUnsub();}catch(e){} feedUnsub=null;}
+  /* orderBy("createdAt") dile createdAt-field chara purono post Firestore
+     query thekei baad pore jay — tai orderBy nai, client e sort hoy.
+     Limit page page kore nijei bare jotokkhon sob post na ashe. */
   feedUnsub=db.collection("bondhu_posts")
-    .orderBy("createdAt","desc").limit(feedLimit).onSnapshot(function(snap){
+    .limit(feedLimit).onSnapshot(function(snap){
       if(!feedFirst){
         snap.docChanges().forEach(function(ch){
           if(ch.type!=="added")return;
@@ -735,7 +739,10 @@ function subscribeFeed(uid,onErr){
       snap.forEach(function(doc){
         var p=postToLocal(doc.id,doc.data());
         livePostIds[doc.id]=true;
-        if(p.status!=="approved"&&p.author!==uid)return; /* own pending still visible */
+        /* approval OFF thakle purono pending post-o sobai dekhbe (user:
+           "website e jotto post ase aktar por akta asbe"). Approval ON
+           korle pending shudhu author dekhbe, admin approve korle live. */
+        if(p.status!=="approved"&&p.author!==uid&&settings.postApproval)return;
         if(p.hidden&&p.author!==uid)return; /* admin hidden */
         if(blocked[p.author])return;
         list.push(p);
@@ -744,12 +751,10 @@ function subscribeFeed(uid,onErr){
       posts=list;renderSpotlight();
       if(typeof renderFeed==="function")renderFeed();
       if(typeof renderProfile==="function")renderProfile();
-      /* page er beshir bhag pending/hidden/blocked hole visible kom thake —
-         nije thekei porer page ano, na hole feed faka mone hoy */
-      if(!feedEnded&&list.length<12)setTimeout(function(){window.bmLoadMoreFeed();},0);
-      /* shared/deep-link post purono hole page load kore kore khuje ano */
-      if(!feedEnded&&feedDeepPost&&!livePostIds[feedDeepPost])
-        setTimeout(function(){window.bmLoadMoreFeed();},0);
+      /* Scroll sentinel er opekkha na kore nijei page page kore SOB post
+         ano — mobile e snap-scroll e sentinel miss holeo feed e aktar
+         por akta sob post thakbe. */
+      if(!feedEnded)setTimeout(function(){window.bmLoadMoreFeed();},50);
     },onErr||function(e){
       feedLoadingMore=false;
       toastErrOnce(L3("\u26a0\uFE0F Live data problem: ","\u26a0\uFE0F \u09b2\u09be\u0987\u09ad \u09a1\u09c7\u099f\u09be \u09b8\u09ae\u09b8\u09cd\u09af\u09be: ","\u26a0\uFE0F Live data problem: ")+friendlyErr(e));
@@ -1115,7 +1120,7 @@ function reelMediaHTML(p,photos){
 }
 window.renderFeed=function(){
   var list=posts.filter(function(p){
-    return (p.status==="approved"||(isLive()&&p.author===liveUser.uid))&&!blocked[p.author];
+    return (p.status==="approved"||!settings.postApproval||(isLive()&&p.author===liveUser.uid))&&!blocked[p.author];
   });
   var feedEl=$id("feedList");if(!feedEl)return;
   /* re-render e scroll jayga dhore rakha: age prottek snapshot/like e feed

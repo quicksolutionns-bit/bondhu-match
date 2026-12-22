@@ -154,7 +154,7 @@ function checkAdmin(user){
 function refresh(){stats();if(["control","home","office","inbox","fraud","posts","reports","moderation","growth"].indexOf(tabName)>-1)render();if(tabName==="users")renderUsers();}
 function startListeners(){
   unsubs.push(db.collection("bondhu_users").limit(500).onSnapshot(function(s){users=[];s.forEach(function(d){users.push(Object.assign({id:d.id},d.data()));});users.sort(function(a,b){return(a.name||"").localeCompare(b.name||"");});refresh();},err));
-  unsubs.push(db.collection("bondhu_posts").orderBy("createdAt","desc").limit(200).onSnapshot(function(s){posts=[];s.forEach(function(d){posts.push(Object.assign({id:d.id},d.data()));});refresh();},err));
+  unsubs.push(db.collection("bondhu_posts").limit(1000).onSnapshot(function(s){posts=[];s.forEach(function(d){posts.push(Object.assign({id:d.id},d.data()));});posts.sort(function(a,b){return((b.createdAt&&b.createdAt.toMillis?b.createdAt.toMillis():0)-(a.createdAt&&a.createdAt.toMillis?a.createdAt.toMillis():0));});refresh();},err));
   unsubs.push(db.collection("bondhu_reports").limit(200).onSnapshot(function(s){reports=[];s.forEach(function(d){reports.push(Object.assign({id:d.id},d.data()));});reports.sort(function(a,b){return((b.ts&&b.ts.toMillis?b.ts.toMillis():0)-(a.ts&&a.ts.toMillis?a.ts.toMillis():0));});refresh();},err));
   unsubs.push(db.collection("bondhu_stories").orderBy("createdAt","desc").limit(200).onSnapshot(function(s){stories=[];s.forEach(function(d){stories.push(Object.assign({id:d.id},d.data()));});refresh();},err));
   unsubs.push(db.collection("bondhu_anon_posts").orderBy("createdAt","desc").limit(200).onSnapshot(function(s){anonPosts=[];s.forEach(function(d){anonPosts.push(Object.assign({id:d.id},d.data()));});refresh();},err));

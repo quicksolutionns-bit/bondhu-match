@@ -1,7 +1,7 @@
 /* Fantasy BD service worker: app shell cache + notifications.
    NOTE: real push when the app is fully closed needs FCM (server +
    VAPID key). The 'push' handler below is ready for that payload. */
-var CACHE="fantasy-bd-v1";
+var CACHE="fantasy-bd-v2";
 var SHELL=["/","/index.html","/manifest.json","/icon-192.png","/icon-512.png","/icon-maskable-512.png","/apple-touch-icon.png","/og-image.png"];
 self.addEventListener("install",function(e){
   e.waitUntil(caches.open(CACHE).then(function(c){return c.addAll(SHELL);}).then(function(){return self.skipWaiting();}));
@@ -17,7 +17,10 @@ self.addEventListener("fetch",function(e){
   var url=new URL(req.url);
   if(url.origin!==self.location.origin)return; /* Firebase/ads: network only */
   if(url.pathname.indexOf("/api/")===0||url.pathname==="/share"||url.pathname==="/share-img")return;
-  if(req.mode==="navigate"||url.pathname==="/"||url.pathname==="/index.html"){
+  if(req.mode==="navigate"||url.pathname==="/"||url.pathname==="/index.html"
+     ||url.pathname==="/live.js"||url.pathname==="/live.css"
+     ||url.pathname==="/config.js"||url.pathname==="/pwa.js"){
+    /* app code network-first: purono cached live.js diye feed atke thakbe na */
     /* network-first so new deploys show, cache fallback offline */
     e.respondWith(fetch(req).then(function(r){
       var copy=r.clone();caches.open(CACHE).then(function(c){c.put("/index.html",copy);});return r;

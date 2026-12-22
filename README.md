@@ -280,3 +280,20 @@ rejected.**
   (**publish rules** or pin/hide protection, share count, report
   validation and private-message admin block will not enforce),
   `README.md`.
+
+
+## Feed sob post fix (2026-12-22 night)
+Live check: `bondhu_settings/config` doc does not exist yet, so defaults
+apply — **postApproval is OFF** — but 1 older pending post was still
+hidden from everyone except its author, so the feed looked incomplete.
+Fixes: (1) approval OFF thakle pending post-o feed e sobai dekhe
+(approval ON korle pending abar author-only, admin approve korle live);
+(2) feed query theke `orderBy(createdAt)` sorano — createdAt-field chara
+purono post query thekei baad porto, ekhn client-side sort; (3) scroll
+sentinel er opekkha na kore feed nijei page page kore **sob post**
+load kore (aktar por akta scroll); (4) cache-bust `live.js?v=...` +
+service worker v2 network-first for app code, purono cached live.js
+diye feed atke thakbe na; (5) admin posts list-o orderBy chara
+limit 1000, createdAt chara post admin-eo dekhabe. Deploy:
+`index.html`, `live.js`, `admin.html`, `sw.js`, `README.md`.
+Rules publish lagbe na.
