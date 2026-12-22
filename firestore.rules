@@ -417,8 +417,24 @@ service cloud.firestore {
         && request.resource.data.participants.size() == 2
         && request.resource.data.text is string
         && request.resource.data.text.size() >= 1
-        && request.resource.data.text.size() <= 2000;
-      allow update, delete: if isBondhuAdmin();
+        && request.resource.data.text.size() <= 2000
+        && (!('kind' in request.resource.data)
+          || request.resource.data.kind in ['text', 'photo'])
+        && (!('photo' in request.resource.data)
+          || (request.resource.data.photo is string
+            && request.resource.data.photo.size() <= 900000))
+        && (!('timerSec' in request.resource.data)
+          || request.resource.data.timerSec in [5, 10, 30]);
+      /* disappearing photo: recipient marks viewed, either side
+         expires it (photo cleared) — nothing else can change */
+      allow update: if isBondhuAdmin()
+        || (isSignedIn() && request.auth.uid in resource.data.participants
+          && resource.data.kind == 'photo'
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['viewedAt', 'deleted', 'photo'])
+          && request.resource.data.photo is string
+          && request.resource.data.photo.size() <= 900000);
+      allow delete: if isBondhuAdmin();
     }
     match /bondhu_notifications/{id} {
       allow create: if isSignedIn() && request.resource.data.from == request.auth.uid;

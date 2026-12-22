@@ -188,3 +188,10 @@ time. Note: cap is per device/browser — clearing site data resets it.
 - Overlay: profile, like, comment (bottom sheet), share, message, follow/favorite, report
 - Stories overlay, Post/Search/Fit/Daily chips; Daily prompt/interest/trending in ⭐ Daily overlay, composer in ➕ Post overlay
 - Native ad slide after 3rd post, banner ad slide at end; bottom tabs + Discover search unchanged
+
+## Timer photo (disappearing)
+Chat 📷 button: pick photo, timer 5/10/30s. Receiver sees blurred
+preview, tap opens fullscreen with countdown; timer end / close /
+app hidden deletes the photo for both (Firestore photo cleared).
+Screenshot cannot be fully prevented on any phone — warning shown
+before sending and viewing. Counts as 1 message.

@@ -678,7 +678,7 @@ function startListeners(){
       snap.forEach(function(doc){
         var d=doc.data()||{};
         if(!byMatch[d.matchId])byMatch[d.matchId]=[];
-        byMatch[d.matchId].push(d);
+        d._id=doc.id;byMatch[d.matchId].push(d);
       });
       Object.keys(matchIdByOther).forEach(function(other){
         var mid=matchIdByOther[other];
@@ -696,7 +696,9 @@ function startListeners(){
           "আপনারা ম্যাচ করেছেন! সম্মান দিয়ে কথা শুরু করুন 💘",
           "Match ho gaya! Respect se baat shuru karo 💘")}];
         docs.forEach(function(d){
-          msgs.push({from:d.sender===uid?"me":"them",text:d.text||"",
+          msgs.push({from:d.sender===uid?"me":"them",text:d.text||"",id:d._id||"",
+            kind:d.kind||"text",photo:d.photo||"",timerSec:d.timerSec||10,
+            viewedAt:d.viewedAt||0,deleted:!!d.deleted,
             ts:d.ts&&d.ts.toMillis?d.ts.toMillis():(d.clientTs||0)});
         });
         matches[other].msgs=msgs.concat(temps);
@@ -1803,6 +1805,143 @@ window.openUserProfile=function(id){
       }).catch(function(){openSheet(profileSheetHTML(u,id,localPosts));});
   }).catch(function(e){if(!cached)toast("⚠️ "+friendlyErr(e));});
 };
+
+/* ---------- disappearing blurred chat photo ---------- */
+var _vanishTimer=null,_vanishMsg=null;
+function vanishCSS(){if($id("vanishCSS"))return;var st=document.createElement("style");st.id="vanishCSS";
+ st.textContent=".vanish{position:relative;width:190px;height:240px;border-radius:18px;overflow:hidden;background:#222;cursor:pointer}"
+ +".vanish img{width:100%;height:100%;object-fit:cover;filter:blur(28px) brightness(.75);transform:scale(1.25)}"
+ +".vanish .vOver{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-weight:900;text-shadow:0 2px 8px #000;gap:6px}"
+ +".vanish .vOver small{font-weight:700;opacity:.92}.bubble.vanishBubble{padding:6px;background:transparent}"
+ +".vanishGone{opacity:.75;font-style:italic}"
+ +"#vanishViewer{position:fixed;inset:0;background:#000;z-index:9999;display:flex;align-items:center;justify-content:center}"
+ +"#vanishViewer img{max-width:100%;max-height:100%;object-fit:contain}"
+ +"#vanishBar{position:absolute;top:0;left:0;height:5px;background:#ff4d7e;width:100%;transition:width linear}"
+ +"#vanishCount{position:absolute;top:16px;right:16px;background:rgba(0,0,0,.65);color:#fff;border-radius:99px;padding:8px 14px;font-weight:900}"
+ +"#vanishClose{position:absolute;top:14px;left:14px;background:rgba(0,0,0,.65);color:#fff;border:0;border-radius:99px;width:42px;height:42px;font-size:20px}"
+ +".timerRow{display:flex;gap:10px;justify-content:center;margin:16px 0}.timerRow button{flex:1;padding:16px;border-radius:16px;border:2px solid #eee;background:#fff;font-size:20px;font-weight:900}.timerRow button.on{border-color:#e8365d;color:#e8365d;background:#fff0f4}";
+ document.head.appendChild(st);}
+window.renderChat=function(){
+  vanishCSS(); if(!currentChat)return; var m=matches[currentChat]; if(!m)return;
+  $id("chatBody").innerHTML=m.msgs.map(function(msg,idx){
+    if(msg.from==="sys")return '<div class="chatSys">'+escHtml(msg.text)+'</div>';
+    if(msg.kind==="photo"){
+      if(msg.deleted||!msg.photo)return '<div class="bubble '+msg.from+' vanishGone">📷 '
+        +L3("Photo deleted","ছবি ডিলিট হয়ে গেছে","Photo delete ho gayi")+'</div>';
+      var mine=msg.from==="me";
+      return '<div class="bubble '+msg.from+' vanishBubble"><div class="vanish" '
+        +(mine?"":'onclick="bmViewVanish('+idx+')"')+'><img src="'+escHtml(msg.photo)+'" alt="">'
+        +'<div class="vOver"><span style="font-size:34px">🔒</span><span>'
+        +(mine?L3("Photo sent","ছবি পাঠানো হয়েছে","Photo bheji"):L3("Tap to view","দেখতে ট্যাপ করুন","Dekhne ke liye tap karo"))
+        +'</span><small>⏱ '+(msg.timerSec||10)+'s · '+L3("then deleted","তারপর ডিলিট","phir delete")+'</small></div></div></div>';
+    }
+    return '<div class="bubble '+msg.from+'">'+escHtml(msg.text)+'</div>';
+  }).join("");
+  var body=$id("chatBody");body.scrollTop=body.scrollHeight;
+  ensureVanishBtn();
+};
+function ensureVanishBtn(){
+  var input=document.querySelector(".chatInput"); if(!input||$id("vanishBtn"))return;
+  var b=document.createElement("button");b.id="vanishBtn";b.type="button";b.textContent="📷";
+  b.title="Timer photo";b.style.background="#7c3aed";
+  b.onclick=function(){var f=$id("vanishFile");if(f)f.click();};
+  var file=document.createElement("input");file.id="vanishFile";file.type="file";
+  file.accept="image/*";file.style.display="none";
+  file.onchange=function(){if(file.files&&file.files[0])bmPickVanish(file.files[0]);file.value="";};
+  input.insertBefore(b,input.firstChild);input.appendChild(file);
+}
+var _vanishData="",_vanishSec=10;
+window.bmPickVanish=function(file){
+  var r=new FileReader();
+  r.onload=function(){_vanishData=r.result;_vanishSec=10;vanishCSS();
+    openSheet('<div class="sheetHead"><h3>📷 '+L3("Timer photo","টাইমার ছবি","Timer photo")
+    +'</h3><button class="storyClose" style="position:static" onclick="closeSheet()">✕</button></div>'
+    +'<div class="vanish" style="margin:0 auto"><img src="'+escHtml(_vanishData)+'"><div class="vOver"><span style="font-size:34px">🔒</span><span>'
+    +L3("Blurred preview","ব্লার প্রিভিউ","Blur preview")+'</span></div></div>'
+    +'<div class="timerRow">'+[5,10,30].map(function(n){
+      return '<button class="'+(n===10?"on":"")+'" onclick="bmVanishSec('+n+',this)">'+n+'s</button>';}).join("")+'</div>'
+    +'<p class="sub">⚠️ '+L3("After viewing, the photo is deleted for both. Screenshot cannot be fully stopped on any phone — only send if you trust this person.",
+      "দেখার পর ছবি দুজনের কাছ থেকেই ডিলিট হবে। কোনো ফোনেই স্ক্রিনশট পুরোপুরি আটকানো যায় না — বিশ্বাস থাকলেই পাঠান।",
+      "Dekhne ke baad photo dono taraf delete hogi. Screenshot pura rokna mumkin nahi — bharosa ho tabhi bhejo.")+'</p>'
+    +'<button class="btn" onclick="bmSendVanish()">➤ '+L3("Send timer photo","টাইমার ছবি পাঠান","Timer photo bhejo")+'</button>');
+  };
+  r.readAsDataURL(file);
+};
+window.bmVanishSec=function(n,el){_vanishSec=n;
+  el.parentNode.querySelectorAll("button").forEach(function(b){b.classList.remove("on");});
+  el.classList.add("on");};
+window.bmSendVanish=function(){
+  if(!currentChat||!_vanishData)return;
+  var other=currentChat,sec=_vanishSec;
+  if(typeof closeSheet==="function")closeSheet();
+  uploadPhoto(_vanishData,700).then(function(url){
+    if(!isLive()){
+      matches[other].msgs.push({from:"me",kind:"photo",photo:url,timerSec:sec,text:"📷 Photo",ts:Date.now()});
+      renderChat();toast(L3("Timer photo sent 📷","টাইমার ছবি পাঠানো হয়েছে 📷","Timer photo bheji 📷"));return;
+    }
+    var mid=matchIdByOther[other]; if(!mid)return;
+    var premium=(typeof BM!=="undefined"&&BM.premium);
+    var left=(typeof msgLeft==="function")?msgLeft():99;
+    if(!premium&&left<=0){window.openMsgLimit();return;}
+    var clientMsgId=liveUser.uid+"_"+Date.now()+"_"+Math.random().toString(36).slice(2,8);
+    matches[other].msgs.push({from:"me",kind:"photo",photo:url,timerSec:sec,
+      text:"📷 Photo",_temp:clientMsgId,ts:Date.now()});
+    renderChat();profile.msgUsed=(profile.msgUsed||0)+1;syncMsgCounter();
+    var FV=firebase.firestore.FieldValue;
+    db.collection("bondhu_messages").add({matchId:mid,
+      participants:[liveUser.uid,other].sort(),sender:liveUser.uid,
+      text:"📷 Photo",kind:"photo",photo:url,timerSec:sec,viewedAt:0,deleted:false,
+      clientMsgId:clientMsgId,clientTs:Date.now(),ts:FV.serverTimestamp()
+    }).then(function(){
+      return db.collection("bondhu_users").doc(liveUser.uid).update({msgUsed:FV.increment(1)});
+    }).then(function(){
+      return db.collection("bondhu_matches").doc(mid)
+        .update({lastText:"📷 Photo",lastTs:FV.serverTimestamp()}).catch(function(){});
+    }).catch(function(e){toast("⚠️ "+friendlyErr(e));});
+  });
+};
+function vanishDelete(msg){
+  msg.deleted=true;var photo=msg.photo;msg.photo="";
+  if(isLive()&&msg.id){
+    db.collection("bondhu_messages").doc(msg.id)
+      .update({deleted:true,photo:""}).catch(function(){});
+  }
+  if(currentChat&&typeof renderChat==="function")renderChat();
+}
+window.bmViewVanish=function(idx){
+  var m=matches[currentChat]; if(!m)return; var msg=m.msgs[idx];
+  if(!msg||msg.deleted||!msg.photo)return;
+  vanishCSS();
+  if(isLive()&&msg.id&&!msg.viewedAt){
+    msg.viewedAt=Date.now();
+    db.collection("bondhu_messages").doc(msg.id)
+      .update({viewedAt:msg.viewedAt}).catch(function(){});
+  }
+  _vanishMsg=msg;
+  var sec=msg.timerSec||10,left=sec;
+  var v=document.createElement("div");v.id="vanishViewer";
+  v.innerHTML='<div id="vanishBar"></div><button id="vanishClose" onclick="bmCloseVanish()">✕</button>'
+    +'<div id="vanishCount">⏱ '+left+'s</div><img src="'+escHtml(msg.photo)+'">';
+  document.body.appendChild(v);
+  requestAnimationFrame(function(){var bar=$id("vanishBar");
+    if(bar){bar.style.transitionDuration=sec+"s";bar.style.width="0%";}});
+  toast("⚠️ "+L3("Screenshot cannot be stopped — photo deletes after timer",
+    "স্ক্রিনশট আটকানো যায় না — টাইমার শেষে ছবি ডিলিট হবে",
+    "Screenshot rokna mumkin nahi — timer ke baad delete"));
+  clearInterval(_vanishTimer);
+  _vanishTimer=setInterval(function(){left--;
+    var c=$id("vanishCount");if(c)c.textContent="⏱ "+Math.max(left,0)+"s";
+    if(left<=0)bmCloseVanish();
+  },1000);
+};
+window.bmCloseVanish=function(){
+  clearInterval(_vanishTimer);
+  var v=$id("vanishViewer");if(v)v.remove();
+  if(_vanishMsg){var msg=_vanishMsg;_vanishMsg=null;vanishDelete(msg);}
+};
+document.addEventListener("visibilitychange",function(){
+  if(document.hidden&&_vanishMsg)bmCloseVanish();
+});
 
 setupAuthUI();
 })();
