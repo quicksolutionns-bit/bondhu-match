@@ -228,7 +228,12 @@ Reel feed scroll count (settled post index advances, per cycle):
 link popup**, then the cycle resets. Voluntary only — popup offers,
 user taps Watch (direct link opens in a NEW TAB), instruction says
 stay on the ad page **40 seconds**, then return and Claim **+20
-messages**. Close / Not now always available; no forced redirect.
+messages**. No big "Not now" button — a small ✕ at the top-right
+appears after **10 seconds**; before that the popup cannot be closed
+(backdrop tap included). Claim closes it immediately. No forced
+redirect. **Pull-to-refresh:** pulling down at the very top of the
+reel feed shows a spinner and reloads the newest posts from Firestore
+(same loaded limit, so older posts stay).
 Popup does not show on auth/guest gate, other tabs, while a sheet/chat
 is open, or for premium/unlimited users. Daily cap default **4/day**
 per user: popup shows counted per device (`bmScrollAdShows`,

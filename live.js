@@ -1015,7 +1015,7 @@ function stopListeners(){
   unsubs=[];listenersUid=null;feedUnsub=null;feedLoadingMore=false;
   peopleUnsub=null;peopleLoadingMore=false;peopleLoadAll=false;pendingPeopleAction=null;
 }
-function subscribeFeed(uid,onErr){
+function subscribeFeed(uid,onErr,onSnap){
   if(feedUnsub){try{feedUnsub();}catch(e){} feedUnsub=null;}
   /* orderBy("createdAt") dile createdAt-field chara purono post Firestore
      query thekei baad pore jay — tai orderBy nai, client e sort hoy.
@@ -1051,6 +1051,7 @@ function subscribeFeed(uid,onErr){
       try{renderSpotlight();}catch(e){}
       try{if(typeof renderFeed==="function")renderFeed();}catch(e){}
       try{if(typeof renderProfile==="function")renderProfile();}catch(e){}
+      if(onSnap)try{onSnap();}catch(e){}
     },onErr||function(e){
       feedLoadingMore=false;
       toastErrOnce(L3("\u26a0\uFE0F Live data problem: ","\u26a0\uFE0F \u09b2\u09be\u0987\u09ad \u09a1\u09c7\u099f\u09be \u09b8\u09ae\u09b8\u09cd\u09af\u09be: ","\u26a0\uFE0F Live data problem: ")+friendlyErr(e));
@@ -1063,6 +1064,19 @@ window.bmLoadMoreFeed=function(){
   feedLimit+=FEED_PAGE;
   subscribeFeed(liveUser.uid);
   if(typeof renderFeed==="function")renderFeed(); /* tail e loading dekhabe */
+};
+/* Pull-to-refresh: ek-i limit e abar subscribe kore prothom snapshot
+   porjonto wait — notun post load hobe, loaded sob post thakbe
+   (limit reset korle purono post hariye jeto). */
+window.bmRefreshFeed=function(){
+  if(!isLive()){if(typeof renderFeed==="function")renderFeed();return Promise.resolve();}
+  return new Promise(function(resolve){
+    var done=false;
+    var finish=function(){if(!done){done=true;resolve();}};
+    setTimeout(finish,8000);
+    feedLoadingMore=false;
+    subscribeFeed(liveUser.uid,function(){finish();},function(){finish();});
+  });
 };
 window.bmFeedState=function(){
   return {limit:feedLimit,raw:feedRawCount,visible:(typeof posts!=="undefined"?posts.length:0),
@@ -2548,11 +2562,11 @@ window.claimScrollAdReward=function(){
     toast(L3("🎉 +"+settings.scrollAdReward+" messages added!",
       "🎉 +"+settings.scrollAdReward+" মেসেজ যোগ হয়েছে!",
       "🎉 +"+settings.scrollAdReward+" message mil gaya!"));
-    if(typeof closeScrollAd==="function")closeScrollAd();
+    if(typeof closeScrollAd==="function")closeScrollAd(true);
   }).catch(function(e){
     if(e&&e.message==="SCROLL_CAP"){toast(L3("⏳ Today's bonus limit finished — come back tomorrow",
       "⏳ আজকের বোনাস লিমিট শেষ — কাল আবার আসুন","⏳ Aaj ka bonus limit khatam — kal aao"));
-      if(typeof closeScrollAd==="function")closeScrollAd();return;}
+      if(typeof closeScrollAd==="function")closeScrollAd(true);return;}
     if(e&&e.message==="SCROLL_COOL"){toast(L3("⏳ Wait a little before the next bonus",
       "⏳ পরের বোনাসের আগে একটু অপেক্ষা করুন","⏳ Agle bonus se pehle thoda ruko"));
       if(btn){btn.disabled=false;btn.style.opacity=1;}return;}

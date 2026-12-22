@@ -342,6 +342,17 @@ input,select,textarea{min-height:44px}
 .profilePosts img,.profilePosts .ppArt{width:100%;aspect-ratio:1;object-fit:cover;border-radius:13px;display:grid;place-items:center;font-size:34px;color:#fff}
 .viewProfileBtn{margin-top:10px;background:rgba(255,255,255,.92);color:#a4134c;border:0;border-radius:999px;padding:9px 16px;font-weight:900;cursor:pointer}
 .sheet{max-height:92vh;overflow-y:auto}
+/* pull-to-refresh (feed top theke tene refresh) */
+#view-feed{position:relative}
+#ptrIndicator{position:absolute;top:10px;left:50%;z-index:80;pointer-events:none;
+  display:flex;align-items:center;gap:8px;background:rgba(20,5,12,.72);color:#fff;
+  font-weight:800;font-size:12.5px;padding:8px 14px;border-radius:999px;opacity:0;
+  transform:translate(-50%,-56px);transition:transform .25s ease,opacity .25s ease;backdrop-filter:blur(6px)}
+html.reelHome #ptrIndicator{top:78px}
+#ptrIndicator .ptrSpin{width:16px;height:16px;flex:none;border-radius:50%;
+  border:2.5px solid rgba(255,255,255,.35);border-top-color:#fff}
+#ptrIndicator.ptrRefreshing .ptrSpin{animation:ptrRot .7s linear infinite}
+@keyframes ptrRot{to{transform:rotate(360deg)}}
 .reasonBtn{display:flex;width:100%;text-align:left;gap:11px;align-items:center;background:var(--soft);
   border-radius:14px;padding:14px;font-weight:700;margin-bottom:9px}
 .storyView{width:100%;max-width:400px;border-radius:26px;overflow:hidden;color:#fff;position:relative;height:min(640px,88%)}
@@ -491,6 +502,7 @@ input,select,textarea{min-height:44px}
             <span class="adLabel">Sponsored</span>
             <div id="container-aeecfe68560fc58162187a5fc43c44e3"></div>
           </div>
+          <div id="ptrIndicator" aria-hidden="true"><span class="ptrSpin"></span><span id="ptrText"></span></div>
           <div id="feedList"></div>
           <div class="adSlot adSkyscraper" id="adBannerSlot" aria-label="Sponsored">
             <span class="adLabel">Sponsored</span>
@@ -1245,9 +1257,10 @@ function deletePost(){}
 function resolveReport(){}
 
 /* ================= sheets ================= */
-function openSheet(html){
+function openSheet(html,backdropClose){
+  var fn=backdropClose||"closeSheet";
   $("overlayHost").innerHTML =
-    '<div class="overlay" onclick="if(event.target===this)closeSheet()"><div class="sheet">'+html+'</div></div>';
+    '<div class="overlay" onclick="if(event.target===this)'+fn+'()"><div class="sheet">'+html+'</div></div>';
 }
 function closeSheet(){
   clearInterval(storyTimer);
@@ -2036,11 +2049,13 @@ function claimAdReward(){ /* demo/offline; live.js overrides with Firestore */
 }
 
 /* ================= Scroll ad popup: 5 scroll Adsterra, 20 scroll Monetag =================
-   Voluntary only: popup offers, user taps Watch (new tab), stays 40s,
-   returns and Claims +20 messages. Close / Not now always available.
+   Popup offers, user taps Watch (new tab), stays 40s, returns and
+   Claims +20 messages. Boro "Not now" button nai — choto X top-right e
+   10 second por ashe, tar age close (backdrop tap shoho) hobe na.
    No forced redirect. Daily show cap per device + claim cap in rules. */
 var _scrollCount=0,_scrollLastIdx=0,_scrollFirstDone=false,_scrollSecondDone=false;
 var _scrollNet="",_scrollOpened=false,_scrollReadyAt=0,_scrollTimer=null,_scrollSettle=null;
+var _scrollCloseAt=0,_scrollCloseTimer=null,_scrollCloseDelaySec=10;
 function bmScrollShows(){
  try{var o=JSON.parse(localStorage.getItem("bmScrollAdShows")||"{}");
   if(o.day!==bmAdDay())return{day:bmAdDay(),count:0};return o;}catch(e){return{day:bmAdDay(),count:0};}
@@ -2082,14 +2097,109 @@ function bmScrollFeedSettled(){
   _scrollSettle=setTimeout(bmScrollFeedSettled,350);
  },{passive:true});
 })();
+
+/* ================= Pull-to-refresh: feed top theke tene refresh =================
+   Shudhu feed ekdom top e (scrollTop 0) thakle pull kaj kore, tai reel
+   snap-scroll / photo horizontal swipe er sathe clash kore na.
+   Live e bmRefreshFeed() (live.js) Firestore theke notun post ane;
+   demo te renderFeed. Spinner shoho indicator top e dekhay. */
+var _ptrStartY=0,_ptrStartX=0,_ptrPulling=false,_ptrRefreshing=false,_ptrDy=0;
+function bmPtrEl(){return document.getElementById("ptrIndicator");}
+function bmPtrShow(dy,refreshing){
+ var el=bmPtrEl();if(!el)return;
+ var txt=document.getElementById("ptrText");
+ el.classList.toggle("ptrRefreshing",!!refreshing);
+ if(refreshing){
+  el.style.opacity="1";el.style.transform="translate(-50%,0)";
+  if(txt)txt.textContent=L("Refreshing…","রিফ্রেশ হচ্ছে…","Refresh ho raha hai…");
+ }else if(dy>0){
+  var y=Math.min(dy*0.5,64)-56;
+  el.style.opacity=String(Math.min(1,dy/50));
+  el.style.transform="translate(-50%,"+y+"px)";
+  var spin=el.querySelector(".ptrSpin");
+  if(spin)spin.style.transform="rotate("+(dy*3)+"deg)";
+  if(txt)txt.textContent=dy>=80
+   ?L("Release to refresh","ছাড়লেই রিফ্রেশ হবে","Chhodo, refresh hoga")
+   :L("Pull to refresh","টেনে রিফ্রেশ করুন","Kheencho, refresh karo");
+ }else{
+  el.style.opacity="0";el.style.transform="translate(-50%,-56px)";
+ }
+}
+function bmPtrRefresh(){
+ if(_ptrRefreshing)return;
+ _ptrRefreshing=true;bmPtrShow(0,true);
+ var feed=document.getElementById("feedList");
+ var done=function(){
+  _ptrRefreshing=false;bmPtrShow(0,false);
+  if(feed)feed.scrollTop=0;
+  toast(L("✅ Feed refreshed — new posts loaded","✅ ফিড রিফ্রেশ হয়েছে — নতুন পোস্ট লোড হয়েছে","✅ Feed refresh ho gaya — naye post load hue"));
+ };
+ var minWait=new Promise(function(r){setTimeout(r,650);});
+ var work;
+ if(typeof window.bmRefreshFeed==="function"){
+  try{work=Promise.resolve(window.bmRefreshFeed());}catch(e){work=Promise.resolve();}
+ }else{
+  if(typeof renderFeed==="function")renderFeed();
+  if(typeof renderStories==="function")renderStories();
+  work=Promise.resolve();
+ }
+ Promise.all([work.catch(function(){}),minWait]).then(done,done);
+}
+(function(){
+ var feed=document.getElementById("feedList");if(!feed)return;
+ function start(x,y){
+  if(_ptrRefreshing)return;
+  if(feed.scrollTop>0)return;
+  var view=document.getElementById("view-feed");
+  if(!view||view.classList.contains("hidden"))return;
+  var host=document.getElementById("overlayHost");
+  if(host&&host.innerHTML.trim())return;
+  _ptrStartX=x;_ptrStartY=y;_ptrDy=0;_ptrPulling=true;
+ }
+ function move(x,y,e){
+  if(!_ptrPulling||_ptrRefreshing)return;
+  var dy=y-_ptrStartY,dx=x-_ptrStartX;
+  if(Math.abs(dx)>Math.abs(dy)&&Math.abs(dx)>24){_ptrPulling=false;bmPtrShow(0,false);return;}
+  if(dy<=0||feed.scrollTop>0){_ptrDy=0;bmPtrShow(0,false);return;}
+  _ptrDy=dy;
+  if(e&&e.cancelable)e.preventDefault();
+  bmPtrShow(dy,false);
+ }
+ function end(){
+  if(!_ptrPulling)return;
+  _ptrPulling=false;
+  if(_ptrDy>=80)bmPtrRefresh();else bmPtrShow(0,false);
+  _ptrDy=0;
+ }
+ feed.addEventListener("touchstart",function(e){
+  if(e.touches.length===1)start(e.touches[0].clientX,e.touches[0].clientY);
+ },{passive:true});
+ feed.addEventListener("touchmove",function(e){
+  if(e.touches.length===1)move(e.touches[0].clientX,e.touches[0].clientY,e);
+ },{passive:false});
+ feed.addEventListener("touchend",end,{passive:true});
+ feed.addEventListener("touchcancel",end,{passive:true});
+ /* desktop mouse pull (test / boro screen) */
+ var mouseDown=false;
+ feed.addEventListener("mousedown",function(e){mouseDown=true;start(e.clientX,e.clientY);});
+ feed.addEventListener("mousemove",function(e){if(mouseDown)move(e.clientX,e.clientY,e);});
+ feed.addEventListener("mouseup",function(){mouseDown=false;end();});
+ feed.addEventListener("mouseleave",function(){if(mouseDown){mouseDown=false;end();}});
+})();
 function openScrollAd(network){
  _scrollNet=network;_scrollOpened=false;_scrollReadyAt=0;
+ _scrollCloseAt=Date.now()+_scrollCloseDelaySec*1000;
  if(network==="Adsterra")_scrollFirstDone=true;else _scrollSecondDone=true;
  var shows=bmScrollShows();shows.count=(shows.count||0)+1;
  try{localStorage.setItem("bmScrollAdShows",JSON.stringify(shows));}catch(e){}
  var reward=(BM.scrollAdReward==null?20:BM.scrollAdReward);
  var wait=(BM.scrollAdWaitSec==null?40:BM.scrollAdWaitSec);
- openSheet('<div class="limitHero"><div class="big">🎁💬</div><h3>'
+ openSheet('<div style="position:relative">'
+  +'<button id="scrollAdCloseBtn" aria-label="Close" onclick="closeScrollAd()" '
+  +'style="display:none;position:absolute;top:-14px;right:-10px;z-index:5;width:32px;height:32px;'
+  +'border-radius:50%;border:1px solid var(--line);background:var(--soft);color:var(--muted);'
+  +'font-size:15px;font-weight:900;align-items:center;justify-content:center;cursor:pointer">✕</button>'
+  +'<div class="limitHero"><div class="big">🎁💬</div><h3>'
   +L("Bonus! Watch 1 ad = +"+reward+" messages","বোনাস! ১টা অ্যাড দেখলেই +"+reward+" মেসেজ","Bonus! 1 ad dekho = +"+reward+" message")+'</h3>'
   +'<p class="sub">📺 '+L("Ad network: ","অ্যাড নেটওয়ার্ক: ","Ad network: ")+'<b>'+network+'</b> · '
   +L("Today: "+shows.count+"/"+(BM.scrollAdDailyCap==null?4:BM.scrollAdDailyCap)+" bonus popups","আজ: "+shows.count+"/"+(BM.scrollAdDailyCap==null?4:BM.scrollAdDailyCap)+" বার বোনাস পপআপ","Aaj: "+shows.count+"/"+(BM.scrollAdDailyCap==null?4:BM.scrollAdDailyCap)+" bonus popup")+'</p></div>'
@@ -2102,9 +2212,21 @@ function openScrollAd(network){
   +'<button class="btn ghost" id="scrollAdClaimBtn" style="margin-top:10px" disabled onclick="claimScrollAdReward()">🎁 '
   +L("Claim +"+reward+" messages","+"+reward+" মেসেজ নিন","+"+reward+" message lo")+'</button>'
   +'<p class="sub" id="scrollAdWaitText" style="text-align:center;margin-top:8px"></p>'
-  +'<button class="btn ghost" style="margin-top:10px" onclick="closeScrollAd()">✕ '
-  +L("Not now / Close","এখন না / বন্ধ করুন","Abhi nahi / Band karo")+'</button>');
- bmScrollTick();
+  +'<p class="sub" id="scrollAdCloseText" style="text-align:center;margin-top:6px;font-size:12px"></p></div>',
+  "closeScrollAd");
+ bmScrollTick();bmScrollCloseTick();
+}
+function bmScrollCloseTick(){
+ if(_scrollCloseTimer)clearInterval(_scrollCloseTimer);
+ var upd=function(){
+  var btn=document.getElementById("scrollAdCloseBtn"),txt=document.getElementById("scrollAdCloseText");
+  if(!btn){clearInterval(_scrollCloseTimer);return;}
+  var s=Math.ceil((_scrollCloseAt-Date.now())/1000);
+  if(s>0){btn.style.display="none";
+   if(txt)txt.textContent=L("✕ Close button in "+s+"s","✕ "+s+" সেকেন্ড পর বন্ধ করা যাবে","✕ "+s+"s baad band kar sakte ho");}
+  else{btn.style.display="flex";if(txt)txt.textContent="";clearInterval(_scrollCloseTimer);}
+ };
+ upd();_scrollCloseTimer=setInterval(upd,250);
 }
 function watchScrollAd(){
  var link=(_scrollNet==="Monetag")?(BM.adLink||""):(BM.adLink2||"");
@@ -2128,9 +2250,11 @@ function bmScrollTick(){
  };
  upd();_scrollTimer=setInterval(upd,500);
 }
-function closeScrollAd(){
- _scrollOpened=false;
+function closeScrollAd(force){
+ if(!force&&Date.now()<_scrollCloseAt)return; /* 10s age close na */
+ _scrollOpened=false;_scrollCloseAt=0;
  if(_scrollTimer)clearInterval(_scrollTimer);
+ if(_scrollCloseTimer)clearInterval(_scrollCloseTimer);
  closeSheet();
  if(_scrollSecondDone)bmScrollResetCycle(); /* 20 scroll cycle sesh, notun cycle */
 }
@@ -2145,7 +2269,7 @@ function claimScrollAdReward(){ /* demo/offline; live.js overrides with Firestor
  toast(L("🎉 +"+reward+" messages added! Now "+msgLeft()+" left",
    "🎉 +"+reward+" মেসেজ যোগ হয়েছে! এখন "+msgLeft()+" বাকি",
    "🎉 +"+reward+" message mil gaya! Ab "+msgLeft()+" baki"));
- closeScrollAd();
+ closeScrollAd(true);
 }
 </script>
 <style>
@@ -2653,9 +2777,9 @@ function bmCopyFallback(text){var ta=document.createElement("textarea");ta.value
   setTimeout(function(){clearInterval(iv);},10*60*1000);
 })();
 </script>
-<link rel="stylesheet" href="live.css?v=20261222auditfix">
+<link rel="stylesheet" href="live.css?v=20261222ptrclose">
 <script src="config.js?v=20261222auditfix"></script>
-<script src="live.js?v=20261222postnotif"></script>
+<script src="live.js?v=20261222ptrclose"></script>
 <script src="pwa.js?v=20261222installrepeat"></script>
 </body>
 </html>
