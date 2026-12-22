@@ -173,3 +173,11 @@ after login reschedule the pending timer from the original feed-open
 time. Note: cap is per device/browser — clearing site data resets it.
 
 - Popunder (Adsterra ahuramazda.org/1/5058...): login/feed er por random 30s-5min e, 24h te max 1 bar/device (admin on/off+cap, localStorage bmPopunderShows).
+
+## PWA install + notifications
+- `manifest.json` + icons (192/512/maskable/apple-touch) + `sw.js` (app-shell cache, offline fallback) + `pwa.js`.
+- Install popup: `beforeinstallprompt` (Android/Chrome) login/feed er por, dismiss korle 7 din ar na; iOS e Share → Add to Home Screen guide. Profile e "App & notifications" card thekeo install kora jay.
+- Browser notification: user permission dile, app open/background e thakle new message, follow/match/like notification, follow kora/official new post — service worker diye alert asbe. App shamne khola thakle duplicate na.
+- ⚠️ Honest limit: app puropuri bondho (tab/app closed) thakle push asbe na — setar jonno FCM server + VAPID key lagbe. `sw.js` te push handler ready ache, server bosalei kaj korbe.
+- Admin Settings: Install popup on/off + Browser notification on/off (`pwaInstallOn` / `browserNotifOn`).
+- Deploy: `manifest.json`, `sw.js`, `pwa.js`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png` shoho upload korte hobe.

@@ -20,7 +20,7 @@ var firebaseReady=false, firebaseFailed=false, demoMode=false;
 var settings={msgFree:50,msgRefer:100,announcement:"",cloudinaryCloud:"",
   cloudinaryPreset:"",premiumPrice:"",postApproval:false,
   adLink:"https://uplcm.com/4/12546147",adLink2:"https://asiaso.org/4/22083a58cf979b576ea12000ab19574f",adReward:5,adDailyCap:10,adWaitSec:15,
-  socialBarOn:true,socialBarDelaySec:30,socialBarCap24h:2,popunderOn:true,popunderCap24h:1};
+  socialBarOn:true,socialBarDelaySec:30,socialBarCap24h:2,popunderOn:true,popunderCap24h:1,pwaInstallOn:true,browserNotifOn:true};
 var unsubs=[], listenersUid=null, livePostIds={}, incomingLikes={}, outgoingSwipes={};
 var matchIdByOther={}, lastRead={}, follows={}, followerCount=0, prevOnline={}, presenceTimer=null, spotIdx=0, spotTimer=null;
 try{lastRead=JSON.parse(localStorage.getItem("bmLastRead")||"{}");}catch(e){lastRead={};}
@@ -171,6 +171,8 @@ function listenSettings(){
       settings.socialBarCap24h=(typeof d.socialBarCap24h==="number"&&d.socialBarCap24h>=0)?Math.floor(d.socialBarCap24h):2;
       settings.popunderOn=d.popunderOn!==false;
       settings.popunderCap24h=(typeof d.popunderCap24h==="number"&&d.popunderCap24h>=0)?Math.floor(d.popunderCap24h):1;
+      settings.pwaInstallOn=d.pwaInstallOn!==false;
+      settings.browserNotifOn=d.browserNotifOn!==false;
     }
     applySettings();
   },function(){/* defaults stay */});
@@ -184,6 +186,8 @@ function applySettings(){
     BM.adDailyCap=settings.adDailyCap;BM.adWaitSec=settings.adWaitSec;
     BM.socialBarOn=settings.socialBarOn;BM.socialBarDelaySec=settings.socialBarDelaySec;BM.socialBarCap24h=settings.socialBarCap24h;
     BM.popunderOn=settings.popunderOn;BM.popunderCap24h=settings.popunderCap24h;
+    BM.pwaInstallOn=settings.pwaInstallOn;BM.browserNotifOn=settings.browserNotifOn;
+    if(typeof window.bmPwaSettingsChanged==="function")window.bmPwaSettingsChanged();
     if(typeof window.bmSocialBarSettingsChanged==="function")window.bmSocialBarSettingsChanged();
     if(typeof window.bmPopunderSettingsChanged==="function")window.bmPopunderSettingsChanged();
   }
@@ -499,6 +503,9 @@ function notifyUser(toUid,icon,text,type){
     ts:firebase.firestore.FieldValue.serverTimestamp()
   }).catch(function(){});
 }
+function browserNotify(title,body,url,tag){
+  if(typeof window.bmPwaNotify==="function")window.bmPwaNotify(title,body,url,tag);
+}
 function userToPerson(uid,d){
   var last=d.lastActive&&d.lastActive.toMillis?d.lastActive.toMillis():0;
   return {
@@ -584,8 +591,22 @@ function startListeners(){
     if(typeof renderEasyFilter==="function")renderEasyFilter();
   },onErr));
   /* feed */
+  var postsFirst=true;
   unsubs.push(db.collection("bondhu_posts")
     .orderBy("createdAt","desc").limit(60).onSnapshot(function(snap){
+      if(!postsFirst){
+        snap.docChanges().forEach(function(ch){
+          if(ch.type!=="added")return;
+          var d=ch.doc.data()||{};
+          if(d.author===uid||d.approved===false||blocked[d.author])return;
+          if(d.official||follows[d.author]){
+            browserNotify("Fantasy BD 💘",
+              (d.authorName||"Someone")+L3(" shared a new post"," নতুন পোস্ট করেছে"," ne naya post kiya"),
+              "/?source=pwa&post="+ch.doc.id,"post-"+ch.doc.id);
+          }
+        });
+      }
+      postsFirst=false;
       var list=[];livePostIds={};
       snap.forEach(function(doc){
         var p=postToLocal(doc.id,doc.data());
@@ -638,9 +659,21 @@ function startListeners(){
       if(typeof renderProfile==="function")renderProfile();
     },onErr));
   /* messages */
+  var msgsFirst=true;
   unsubs.push(db.collection("bondhu_messages")
     .where("participants","array-contains",uid).limit(400)
     .onSnapshot(function(snap){
+      if(!msgsFirst){
+        snap.docChanges().forEach(function(ch){
+          if(ch.type!=="added")return;
+          var d=ch.doc.data()||{};
+          if(d.sender===uid||blocked[d.sender])return;
+          var sender=(typeof person==="function"&&person(d.sender))?person(d.sender).name:"Someone";
+          browserNotify("💬 "+sender,String(d.text||"").slice(0,90),
+            "/?source=pwa&view=matches","msg-"+ch.doc.id);
+        });
+      }
+      msgsFirst=false;
       var byMatch={};
       snap.forEach(function(doc){
         var d=doc.data()||{};
@@ -690,8 +723,20 @@ function startListeners(){
       if(typeof renderProfile==="function")renderProfile();
     },onErr));
   /* notifications */
+  var notifFirst=true;
   unsubs.push(db.collection("bondhu_notifications").where("to","==",uid)
     .limit(60).onSnapshot(function(snap){
+      if(!notifFirst){
+        snap.docChanges().forEach(function(ch){
+          if(ch.type!=="added")return;
+          var d=ch.doc.data()||{};
+          if(d.read)return;
+          if(d.type==="new_post"&&profile&&profile.notifyFollowPost===false)return;
+          browserNotify("Fantasy BD "+(d.icon||"🔔"),String(d.text||"").slice(0,110),
+            "/?source=pwa&view=alerts","notif-"+ch.doc.id);
+        });
+      }
+      notifFirst=false;
       var list=[];
       snap.forEach(function(doc){
         var d=doc.data()||{};
