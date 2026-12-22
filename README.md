@@ -195,3 +195,12 @@ preview, tap opens fullscreen with countdown; timer end / close /
 app hidden deletes the photo for both (Firestore photo cleared).
 Screenshot cannot be fully prevented on any phone — warning shown
 before sending and viewing. Counts as 1 message.
+
+
+## Message everywhere + story + refer unlimited (2026-12-22)
+- **Message button sob jaygay:** reel feed, Discover card, profile sheet, match/chat list, interest-match row, Following/Followers list, story viewer.
+- Match thakle direct chat. Match na thakle **inbox message request** (`bondhu_msg_requests`): first message likhe request, recipient Message tab e Accept/Decline korbe; accept hole match + chat khulbe, request er text chat e asbe. Request er sathe like-o jay. Message limit: request = 1 message count (update e abar count na).
+- No-match Message tab e incoming request, sent request ar suggested people with Message button thake — chat access atke thake na.
+- **Story:** Your story / New story theke photo ba text story, gradient color, **24 ghonta por expire** (listener filter + `expiresAt`), viewer e progress bar, prev/next tap, seen ring, reply box — match thakle chat e jay, na hole message request hoy. Nijer story delete kora jay. Collection `bondhu_stories`.
+- **Refer:** total **6 refer = unlimited message** (default). Admin Settings e `referUnlimited` threshold editable, `referPopupHours` diye majhe majhe progress popup (default 6 ghonta, 0 = off; login er 45s por first check, chat/sheet khola thakle popup asbe na). 1 refer = +100 message ager tai.
+- Deploy: `index.html`, `live.js`, `live.css`, `admin.html`, `firestore.rules` (rules publish na korle request/story live kaj korbe na), `README.md`.

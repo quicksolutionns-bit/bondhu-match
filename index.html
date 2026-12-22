@@ -1009,6 +1009,7 @@ function renderDeck(){
     + '<p>'+esc(p.bio)+'</p>'
     + '<div class="tagRow">'+p.tags.map(function(x){return '<span class="tag">'+esc(x)+'</span>';}).join("")+'</div>'
     + '<button class="viewProfileBtn" onpointerdown="event.stopPropagation()" onclick="event.stopPropagation();openUserProfile(\''+p.id+'\')">👁 '+L("View profile","প্রোফাইল দেখুন","Profile dekho")+'</button>'
+    + '<button class="viewProfileBtn" onpointerdown="event.stopPropagation()" onclick="event.stopPropagation();bmMessage(\''+p.id+'\')">✉️ '+L("Message","মেসেজ","Message")+'</button>'
     + '<button class="viewProfileBtn" onpointerdown="event.stopPropagation()" onclick="event.stopPropagation();shareProfile(\''+p.id+'\')">↗ '+L("Share","শেয়ার","Share")+'</button>'
     + '</div></div>';
   attachDrag($("topCard"));
@@ -1278,8 +1279,8 @@ function openUserProfile(id){
     +'<div class="stack">'
     +(isMe?'<button class="btn" onclick="closeSheet();go(\'profile\')">👤 '+L("My profile","আমার প্রোফাইল","Mera profile")+'</button>'
       :isAdmin?'<button class="btn" onclick="closeSheet()">OK</button>'
-      :(matches[id]?'<button class="btn" onclick="closeSheet();openChat(\''+id+'\')">💬 '+L("Send a message","মেসেজ পাঠান","Message bhejo")+'</button>'
-                    :'<button class="btn" onclick="closeSheet();go(\'discover\')">💘 '+L("Like in Discover to match","ম্যাচ করতে ডিসকভারে লাইক করুন","Match ke liye Discover mein like karo")+'</button>')
+      :'<button class="btn" onclick="bmMessage(\''+id+'\')">💬 '+L("Message","মেসেজ","Message")+'</button>'
+       +(matches[id]?"":'<button class="btn ghost" onclick="bmLikeFromMsg(\''+id+'\')">♥ '+L("Like to match","ম্যাচ করতে লাইক করুন","Match ke liye like karo")+'</button>')
        +'<button class="btn ghost" onclick="openReport(\''+id+'\',\'profile\')">⚠️ '+L("Report / Block","রিপোর্ট / ব্লক","Report / Block")+'</button>')
     +'<button class="btn ghost" onclick="shareProfile(\''+id+'\')">↗ '+L("Share profile","প্রোফাইল শেয়ার","Profile share")+'</button>'
     +'<button class="btn ghost" onclick="closeSheet()">'+L("Close","বন্ধ করুন","Band karo")+'</button></div>');
@@ -1339,7 +1340,7 @@ authTab("login");
 var BM={coins:120,refers:0,verified:false,premium:false,level:3,xp:64,dailyClaimed:false,contestVotes:{},notice:"",cloud:{name:"",preset:""}};
 var TIERS=[{n:1,ic:"🖼️",en:"Profile frame + extra likes",bn:"প্রোফাইল ফ্রেম + বাড়তি লাইক",hi:"Profile frame + extra likes"},
 {n:3,ic:"👀",en:"See who liked you",bn:"কে লাইক করলো দেখুন",hi:"Kisne like kiya dekho"},
-{n:5,ic:"👑",en:"Premium 7 days + unlimited messages",bn:"প্রিমিয়াম ৭ দিন + আনলিমিটেড মেসেজ",hi:"Premium 7 din + unlimited message"},
+{n:6,ic:"👑",en:"Unlimited messages",bn:"আনলিমিটেড মেসেজ",hi:"Unlimited message"},
 {n:10,ic:"✅",en:"Verified badge + clear blurred photos",bn:"ভেরিফাইড ব্যাজ + ব্লার ছবি ক্লিয়ার",hi:"Verified badge + blur photo clear"},
 {n:20,ic:"🏆",en:"VIP badge + top profile",bn:"VIP ব্যাজ + টপ প্রোফাইল",hi:"VIP badge + top profile"}];
 function L(en,bn,hi){return lang==="bn"?bn:(lang==="hi"?(hi||en):en);}
@@ -1503,7 +1504,7 @@ function openRefer(){
   +'<span class="pill2 '+(ok?"ok":"")+'">'+(ok?L("UNLOCKED ✓","আনলক ✓","UNLOCK ✓"):L("LOCKED 🔒","লক 🔒","LOCK 🔒"))+'</span></div>';}).join("");
  openSheet('<div class="sheetHead"><h3>👫 '+L("Refer & Unlock","রেফার করে আনলক","Refer karke Unlock")+'</h3><button class="storyClose" style="position:static" onclick="closeSheet()">✕</button></div>'
  +'<p class="sub">'+L("Invite friends. Both of you get coins, and special features unlock step by step.","বন্ধুদের আনুন। দুজনেই কয়েন পাবেন, ধাপে ধাপে স্পেশাল ফিচার আনলক হবে।","Doston ko bulao. Dono ko coin milega, step by step special feature unlock hoga.")+'</p>'
- +'<div class="progress"><i style="width:'+Math.min(100,BM.refers/20*100)+'%"></i></div>'
+ +'<div class="progress"><i style="width:'+Math.min(100,BM.refers/(BM.referUnlimited||6)*100)+'%"></i></div>'
  +'<p><b>'+BM.refers+'</b> '+L("friends joined","বন্ধু যোগ দিয়েছে","dost join hue")+'</p>'+rows
  +'<div class="field"><label>'+L("Your refer link","আপনার রেফার লিংক","Aapka refer link")+'</label>'
  +'<input readonly value="https://bondhumatch.app/r/BM-'+esc((me.name||"YOU").toUpperCase().replace(/\s+/g,""))+'"></div>'
@@ -1512,7 +1513,7 @@ function openRefer(){
 }
 function copyRefer(){toast(L("Refer link copied 📋","রেফার লিংক কপি হয়েছে 📋","Refer link copy ho gaya 📋"));}
 function simulateRefer(){BM.refers++;BM.coins+=30;
- TIERS.forEach(function(x){if(BM.refers===x.n){if(x.n===5)BM.premium=true;if(x.n===10)BM.verified=true;
+ TIERS.forEach(function(x){if(BM.refers===x.n){if(x.n===6)BM.unlimitedMsg=true;if(x.n===10)BM.verified=true;
   notify("🎉",L("<b>Unlocked:</b> ","<b>আনলক:</b> ","<b>Unlock:</b> ")+x[lang==="bn"?"bn":(lang==="hi"?"hi":"en")]);}});
  closeSheet();renderAll();openRefer();toast(L("Friend joined! +30 coins 🎉","বন্ধু যোগ দিয়েছে! +৩০ কয়েন 🎉","Dost join hua! +30 coin 🎉"));}
 function openPremium(){
@@ -1856,10 +1857,10 @@ setLang=function(l){_setLang3(l);relabelNav();renderEasyFilter();renderEasySetti
 </style>
 <script>
 /* ================= v4: message limit + refer unlock ================= */
-BM.msgFree=50; BM.msgPerRefer=100; BM.msgSent=0; BM.msgAllowance=50;
-function msgLeft(){return BM.premium?Infinity:Math.max(0,BM.msgAllowance-BM.msgSent);}
+BM.msgFree=50; BM.msgPerRefer=100; BM.msgSent=0; BM.msgAllowance=50; BM.referUnlimited=6; BM.referPopupHours=6; BM.unlimitedMsg=false;
+function msgLeft(){return (BM.premium||BM.unlimitedMsg)?Infinity:Math.max(0,BM.msgAllowance-BM.msgSent);}
 function msgText(){
- if(BM.premium)return L("👑 Premium — unlimited messages","👑 প্রিমিয়াম — আনলিমিটেড মেসেজ","👑 Premium — unlimited message");
+ if(BM.premium||BM.unlimitedMsg)return L("👑 Unlimited messages","👑 প্রিমিয়াম — আনলিমিটেড মেসেজ","👑 Premium — unlimited message");
  return "💬 "+msgLeft()+" "+L("messages left","মেসেজ বাকি","message baki")+" · "+BM.msgSent+"/"+BM.msgAllowance;
 }
 function renderMsgCounter(){
@@ -1867,16 +1868,16 @@ function renderMsgCounter(){
  var el=document.getElementById("msgCounter");
  if(!el){el=document.createElement("div");el.id="msgCounter";
    var input=wrap.querySelector(".chatInput"); wrap.insertBefore(el,input);}
- var left=msgLeft(), pct=BM.premium?100:(BM.msgAllowance?Math.min(100,BM.msgSent/BM.msgAllowance*100):100);
- el.className="msgCounter"+(BM.premium?" premium":(left<=10?" low":""));
- el.innerHTML='<span style="font-size:24px">'+(BM.premium?"👑":(left?"💬":"🔒"))+'</span><span class="grow">'+msgText()
-  +'<small>'+(BM.premium?L("No limit. Chat freely!","কোনো লিমিট নেই। মন খুলে চ্যাট করুন!","Koi limit nahi. Dil khol ke chat karo!")
+ var left=msgLeft(), pct=(BM.premium||BM.unlimitedMsg)?100:(BM.msgAllowance?Math.min(100,BM.msgSent/BM.msgAllowance*100):100);
+ el.className="msgCounter"+((BM.premium||BM.unlimitedMsg)?" premium":(left<=10?" low":""));
+ el.innerHTML='<span style="font-size:24px">'+((BM.premium||BM.unlimitedMsg)?"👑":(left?"💬":"🔒"))+'</span><span class="grow">'+msgText()
+  +'<small>'+((BM.premium||BM.unlimitedMsg)?L("No limit. Chat freely!","কোনো লিমিট নেই। মন খুলে চ্যাট করুন!","Koi limit nahi. Dil khol ke chat karo!")
     :L("Refer 1 friend = +"+BM.msgPerRefer+" messages","১ জন রেফার = +"+BM.msgPerRefer+" মেসেজ","1 dost refer = +"+BM.msgPerRefer+" message"))+'</small>'
   +'<span class="msgBar"><i style="width:'+pct+'%"></i></span></span>'
-  +(BM.premium?"":'<button class="mini go" onclick="openMsgLimit()">👫 '+L("Refer","রেফার","Refer")+'</button>');
+  +((BM.premium||BM.unlimitedMsg)?"":'<button class="mini go" onclick="openMsgLimit()">👫 '+L("Refer","রেফার","Refer")+'</button>');
  var inp=document.getElementById("chatText");
- if(inp){inp.disabled=!BM.premium&&left<=0;
-  inp.placeholder=(!BM.premium&&left<=0)?L("Message limit finished — refer to unlock","মেসেজ লিমিট শেষ — রেফার করে আনলক করুন","Message limit khatam — refer karke unlock karo"):t("msgPh");}
+ if(inp){inp.disabled=!(BM.premium||BM.unlimitedMsg)&&left<=0;
+  inp.placeholder=(!(BM.premium||BM.unlimitedMsg)&&left<=0)?L("Message limit finished — refer to unlock","মেসেজ লিমিট শেষ — রেফার করে আনলক করুন","Message limit khatam — refer karke unlock karo"):t("msgPh");}
 }
 function referLink(){return "https://bondhumatch.app/r/BM-"+((me.name||"YOU").toUpperCase().replace(/\s+/g,""));}
 function openMsgLimit(){
@@ -1906,17 +1907,17 @@ var _sendChat=sendChat;
 sendChat=function(){
  var inp=document.getElementById("chatText");
  if(!inp||!inp.value.trim()||!currentChat)return;
- if(!BM.premium&&msgLeft()<=0){openMsgLimit();return;}
+ if(!(BM.premium||BM.unlimitedMsg)&&msgLeft()<=0){openMsgLimit();return;}
  BM.msgSent++; _sendChat(); renderMsgCounter();
- if(!BM.premium&&msgLeft()===10)toast(L("⚠️ Only 10 messages left — refer 1 friend for +"+BM.msgPerRefer,"⚠️ মাত্র ১০ মেসেজ বাকি — ১ জন রেফার করলে +"+BM.msgPerRefer,"⚠️ Sirf 10 message baki — 1 dost refer = +"+BM.msgPerRefer));
- if(!BM.premium&&msgLeft()<=0)setTimeout(openMsgLimit,450);
+ if(!(BM.premium||BM.unlimitedMsg)&&msgLeft()===10)toast(L("⚠️ Only 10 messages left — refer 1 friend for +"+BM.msgPerRefer,"⚠️ মাত্র ১০ মেসেজ বাকি — ১ জন রেফার করলে +"+BM.msgPerRefer,"⚠️ Sirf 10 message baki — 1 dost refer = +"+BM.msgPerRefer));
+ if(!(BM.premium||BM.unlimitedMsg)&&msgLeft()<=0)setTimeout(openMsgLimit,450);
 };
 /* wrap refer: +100 messages per friend */
 var _simulateRefer=simulateRefer;
 simulateRefer=function(){
  BM.msgAllowance+=BM.msgPerRefer;
  _simulateRefer(); renderMsgCounter();
- toast(L("🎉 +"+BM.msgPerRefer+" messages unlocked! Now "+msgLeft()+" left","🎉 +"+BM.msgPerRefer+" মেসেজ আনলক! এখন "+msgLeft()+" বাকি","🎉 +"+BM.msgPerRefer+" message unlock! Ab "+msgLeft()+" baki"));
+ toast(BM.unlimitedMsg?L("👑 Unlimited messages unlocked!","👑 আনলিমিটেড মেসেজ আনলক!","👑 Unlimited message unlock!"):L("🎉 +"+BM.msgPerRefer+" messages unlocked! Now "+msgLeft()+" left","🎉 +"+BM.msgPerRefer+" মেসেজ আনলক! এখন "+msgLeft()+" বাকি","🎉 +"+BM.msgPerRefer+" message unlock! Ab "+msgLeft()+" baki"));
 };
 /* premium unlimited */
 var _buyPremium=buyPremium;
@@ -2112,7 +2113,7 @@ function bm5HomeHTML(){
    :'<textarea class="bm5Input" id="bm5PromptText" rows="2" maxlength="280" placeholder="'+L("Your answer…","তোমার উত্তর…","Tumhara jawab…")+'"></textarea><button class="btn" style="margin-top:9px" onclick="bm5AnswerPrompt()">⭐ '+L("Answer & get 10 points","উত্তর দিয়ে ১০ পয়েন্ট নিন","Jawab do, 10 points lo")+'</button>')
  +'</div>'
  +'<div class="bm5Card"><h3>💘 '+L("Interest matches for you","তোমার আগ্রহের ম্যাচ","Tumhare interest matches")+'</h3>'
- +(suggested.length?suggested.map(function(x){return '<div class="leaderRow" onclick="openUserProfile(\''+x.p.id+'\')" style="cursor:pointer">'+avaHTML(x.p,"avaSm")+'<div class="grow"><b>'+esc(x.p.name)+', '+x.p.age+'</b><small style="display:block;color:var(--muted)">'+esc(x.p.city)+' · '+esc((x.p.tags||[]).join(", "))+'</small></div><span class="matchPct">'+x.pct+'% match</span></div>';}).join("")
+ +(suggested.length?suggested.map(function(x){return '<div class="leaderRow" onclick="openUserProfile(\''+x.p.id+'\')" style="cursor:pointer">'+avaHTML(x.p,"avaSm")+'<div class="grow"><b>'+esc(x.p.name)+', '+x.p.age+'</b><small style="display:block;color:var(--muted)">'+esc(x.p.city)+' · '+esc((x.p.tags||[]).join(", "))+'</small></div><span class="matchPct">'+x.pct+'% match</span><button class="followBtn" onclick="event.stopPropagation();bmMessage(\''+x.p.id+'\')">✉️ '+L("Message","মেসেজ","Message")+'</button></div>';}).join("")
    :'<p>'+L("Add wishlist below to get better matches.","ভালো ম্যাচ পেতে নিচে উইশলিস্ট যোগ করুন।","Achhe match ke liye wishlist add karo.")+'</p>')
  +'<button class="btn ghost" onclick="go(\'discover\')">💘 '+L("See matches","ম্যাচ দেখুন","Match dekho")+'</button></div>'
  +'<div class="bm5Card"><h3>🔥 '+L("Trending anonymous posts","জনপ্রিয় বেনামি পোস্ট","Trending anonymous posts")+'</h3>'

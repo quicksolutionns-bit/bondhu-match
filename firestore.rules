@@ -476,6 +476,54 @@ service cloud.firestore {
       allow delete: if isBondhuAdmin()
         || (isSignedIn() && resource.data.author == request.auth.uid);
     }
+    match /bondhu_msg_requests/{id} {
+      allow get, list: if isBondhuAdmin()
+        || (isSignedIn() && (resource.data.to == request.auth.uid
+            || resource.data.from == request.auth.uid));
+      allow create: if isSignedIn()
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.to != request.auth.uid
+        && id == request.resource.data.from + '_' + request.resource.data.to
+        && request.resource.data.status == 'pending'
+        && request.resource.data.text is string
+        && request.resource.data.text.size() >= 1
+        && request.resource.data.text.size() <= 300;
+      // Sender can update own pending request text; recipient can accept/decline.
+      allow update: if isBondhuAdmin()
+        || (isSignedIn() && resource.data.from == request.auth.uid
+            && request.resource.data.from == resource.data.from
+            && request.resource.data.to == resource.data.to
+            && request.resource.data.status == 'pending'
+            && request.resource.data.text is string
+            && request.resource.data.text.size() <= 300)
+        || (isSignedIn() && resource.data.to == request.auth.uid
+            && request.resource.data.from == resource.data.from
+            && request.resource.data.to == resource.data.to
+            && request.resource.data.text == resource.data.text
+            && request.resource.data.status in ['accepted', 'declined']);
+      allow delete: if isBondhuAdmin()
+        || (isSignedIn() && (resource.data.to == request.auth.uid
+            || resource.data.from == request.auth.uid));
+    }
+    match /bondhu_stories/{id} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.author == request.auth.uid
+        && request.resource.data.text is string
+        && request.resource.data.text.size() <= 280
+        && (!('photo' in request.resource.data)
+          || (request.resource.data.photo is string
+            && request.resource.data.photo.size() <= 900000))
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt > request.time
+        && request.resource.data.expiresAt <= request.time + duration.value(25, 'h');
+      // Viewers may only add themselves to viewedBy; author/admin delete.
+      allow update: if isBondhuAdmin()
+        || (isSignedIn()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['viewedBy']));
+      allow delete: if isBondhuAdmin()
+        || (isSignedIn() && resource.data.author == request.auth.uid);
+    }
     match /bondhu_private_replies/{id} {
       allow create: if isSignedIn() && request.resource.data.from == request.auth.uid
         && request.resource.data.text is string

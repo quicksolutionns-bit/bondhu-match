@@ -17,13 +17,14 @@ function L3(en,bn,hi){return (typeof L==="function")?L(en,bn,hi):en;}
 /* ---------- state ---------- */
 var fb=null, auth=null, db=null, liveUser=null, profile=null;
 var firebaseReady=false, firebaseFailed=false, demoMode=false;
-var settings={msgFree:50,msgRefer:100,announcement:"",cloudinaryCloud:"",
+var settings={msgFree:50,msgRefer:100,referUnlimited:6,referPopupHours:6,announcement:"",cloudinaryCloud:"",
   cloudinaryPreset:"",premiumPrice:"",postApproval:false,
   adLink:"https://uplcm.com/4/12546147",adLink2:"https://asiaso.org/4/22083a58cf979b576ea12000ab19574f",adReward:5,adDailyCap:10,adWaitSec:15,
   socialBarOn:true,socialBarDelaySec:30,socialBarCap24h:2,popunderOn:true,popunderCap24h:1,pwaInstallOn:true,browserNotifOn:true};
 var unsubs=[], listenersUid=null, livePostIds={}, incomingLikes={}, outgoingSwipes={};
-var matchIdByOther={}, lastRead={}, follows={}, followerCount=0, prevOnline={}, presenceTimer=null, spotIdx=0, spotTimer=null;
+var matchIdByOther={}, lastRead={}, follows={}, followerCount=0, followerIds=[], msgReqIn={}, msgReqOut={}, stories=[], storySeen={}, prevOnline={}, presenceTimer=null, spotIdx=0, spotTimer=null;
 try{lastRead=JSON.parse(localStorage.getItem("bmLastRead")||"{}");}catch(e){lastRead={};}
+try{storySeen=JSON.parse(localStorage.getItem("bmStorySeen")||"{}");}catch(e){storySeen={};}
 var refParam="";
 try{
   refParam=(new URLSearchParams(location.search).get("ref")||"").trim().toUpperCase();
@@ -155,6 +156,8 @@ function listenSettings(){
       var d=doc.data()||{};
       settings.msgFree=(typeof d.msgFree==="number")?d.msgFree:50;
       settings.msgRefer=(typeof d.msgRefer==="number")?d.msgRefer:100;
+      settings.referUnlimited=(typeof d.referUnlimited==="number"&&d.referUnlimited>=1)?Math.floor(d.referUnlimited):6;
+      settings.referPopupHours=(typeof d.referPopupHours==="number"&&d.referPopupHours>=0)?d.referPopupHours:6;
       settings.announcement=d.announcement||"";
       settings.cloudinaryCloud=d.cloudinaryCloud||"";
       settings.cloudinaryPreset=d.cloudinaryPreset||"";
@@ -179,7 +182,7 @@ function listenSettings(){
 }
 function applySettings(){
   if(typeof BM!=="undefined"){
-    BM.msgFree=settings.msgFree;BM.msgPerRefer=settings.msgRefer;
+    BM.msgFree=settings.msgFree;BM.msgPerRefer=settings.msgRefer;BM.referUnlimited=settings.referUnlimited;BM.referPopupHours=settings.referPopupHours;
     BM.notice=settings.announcement||"";
     BM.cloud={name:settings.cloudinaryCloud,preset:settings.cloudinaryPreset};
     BM.adLink=settings.adLink;BM.adLink2=settings.adLink2;BM.adReward=settings.adReward;
@@ -205,7 +208,8 @@ function syncMsgCounter(){
     BM.msgSent=profile.msgUsed||0;
     BM.msgAllowance=effectiveAllowance();
     BM.refers=profile.referCount||0;
-    BM.premium=!!profile.premium||BM.refers>=5;      /* tier: 5 refers = premium */
+    BM.premium=!!profile.premium;
+    BM.unlimitedMsg=BM.premium||BM.refers>=(settings.referUnlimited||6); /* 6 refer = unlimited */
     BM.verified=!!profile.verified||BM.refers>=10;   /* tier: 10 refers = verified */
     BM.adDay=profile.adDay||"";BM.adCountToday=profile.adCountToday||0;BM.adTotal=profile.adTotal||0;
     BM.adLastClaim=(profile.adLastAt&&profile.adLastAt.toMillis)?profile.adLastAt.toMillis():(profile.adLastClaim||0);
@@ -390,7 +394,7 @@ function applyReferral(){
       return db.collection("bondhu_users").doc(liveUser.uid)
         .update({referredBy:referrerUid,referredCode:refParam});
     }).then(function(){
-      notifyUser(referrerUid,"👫",L3("Your friend joined Fantasy BD! +"+settings.msgRefer+" messages unlocked 🎉",
+      notifyUser(referrerUid,"👫",L3("Your friend joined Fantasy BD! Total "+(settings.referUnlimited||6)+" refers = unlimited messages. +"+settings.msgRefer+" messages unlocked 🎉",
         "আপনার বন্ধু Fantasy BD-এ যোগ দিয়েছে! +"+settings.msgRefer+" মেসেজ আনলক 🎉",
         "Dost join hua! +"+settings.msgRefer+" message unlock 🎉"),"refer");
     });
@@ -589,6 +593,8 @@ function startListeners(){
     if(typeof renderDeck==="function")renderDeck();
     if(typeof renderMatches==="function")renderMatches();
     if(typeof renderEasyFilter==="function")renderEasyFilter();
+    if(typeof renderBM5==="function")renderBM5();
+    if(typeof renderFollowStats==="function")renderFollowStats();
   },onErr));
   /* feed */
   var postsFirst=true;
@@ -721,8 +727,35 @@ function startListeners(){
     },onErr));
   unsubs.push(db.collection("bondhu_follows").where("following","==",uid)
     .onSnapshot(function(snap){
-      followerCount=snap.size;
+      followerCount=snap.size;followerIds=[];
+      snap.forEach(function(doc){followerIds.push(doc.data().follower);});
       if(typeof renderProfile==="function")renderProfile();
+      if(typeof renderFollowStats==="function")renderFollowStats();
+    },onErr));
+  /* message requests (inbox request system) */
+  unsubs.push(db.collection("bondhu_msg_requests").where("to","==",uid).limit(100)
+    .onSnapshot(function(snap){
+      msgReqIn={};snap.forEach(function(doc){var d=doc.data()||{};d._id=doc.id;msgReqIn[d.from]=d;});
+      if(typeof renderMatches==="function")renderMatches();
+      if(typeof renderBadges==="function")renderBadges();
+    },onErr));
+  unsubs.push(db.collection("bondhu_msg_requests").where("from","==",uid).limit(100)
+    .onSnapshot(function(snap){
+      msgReqOut={};snap.forEach(function(doc){var d=doc.data()||{};d._id=doc.id;msgReqOut[d.to]=d;});
+      if(typeof renderMatches==="function")renderMatches();
+    },onErr));
+  /* stories: 24h expire (client filter + expiresAt) */
+  unsubs.push(db.collection("bondhu_stories").orderBy("createdAt","desc").limit(100)
+    .onSnapshot(function(snap){
+      var now=Date.now();stories=[];
+      snap.forEach(function(doc){var d=doc.data()||{};
+        var exp=d.expiresAt&&d.expiresAt.toMillis?d.expiresAt.toMillis():(d.expiresMs||0);
+        if(exp&&exp<now)return; if(blocked[d.author])return;
+        stories.push({id:doc.id,author:d.author,authorName:d.authorName||"User",
+          photo:d.photo||"",text:d.text||"",grad:(typeof d.grad==="number"?d.grad:gradFor(d.author)),
+          createdMs:d.createdAt&&d.createdAt.toMillis?d.createdAt.toMillis():(d.clientTs||0),
+          expiresMs:exp,viewedBy:d.viewedBy||[]});});
+      if(typeof renderStories==="function")renderStories();
     },onErr));
   /* notifications */
   var notifFirst=true;
@@ -796,11 +829,7 @@ window.bmReelDaily=function(){
   var d=$id("bm5Home");if(!d){toast("⭐ Daily");return;}
   d.classList.toggle("reelOpen");
 };
-window.bmReelMessage=function(author){
-  if(typeof matches!=="undefined"&&matches[author]&&typeof openChat==="function"){openChat(author);return;}
-  toast(L3("Match first, then message 💘","আগে ম্যাচ করুন, তারপর মেসেজ 💘","Pehle match, phir message 💘"));
-  if(typeof openUserProfile==="function")openUserProfile(author);
-};
+window.bmReelMessage=function(author){window.bmMessage(author);};
 window.bmReelScroll=function(track,id){
   var i=Math.round(track.scrollLeft/Math.max(1,track.clientWidth));
   var c=$id("reelCount-"+id);if(c)c.textContent=(i+1)+"/"+track.children.length;
@@ -898,7 +927,7 @@ window.renderFeed=function(){
       +(a.online?' · <span style="color:#4ade80;font-weight:900">● '+L3("Online","অনলাইন","Online")+"</span>":"")
       +'</small></span></button>'
       +(p.text?'<p class="reelCaption">'+escHtml(p.text)+'</p>':"")
-      +(!mine&&!a.official?'<div class="reelFollow">'+followBtnHTML(p.author)+" "+favBtnHTML(p.author)+'</div>':"")
+      +(!mine&&!a.official?'<div class="reelFollow">'+followBtnHTML(p.author)+" "+msgBtnHTML(p.author)+" "+favBtnHTML(p.author)+'</div>':"")
       +'</div>'
       +'<div class="reelRail">'
       +'<button class="railAva" onclick="openUserProfile(\''+p.author+'\')" aria-label="Profile">'
@@ -1090,41 +1119,459 @@ window.resolveSwipe=function(action){
   if(typeof renderBadges==="function")renderBadges();
 };
 
+
+/* ---------- message everywhere: match = chat, no match = inbox request ---------- */
+function ensurePerson(id){
+  if(typeof person==="function"&&person(id))return person(id);
+  var p={id:id,name:"User",age:"",city:"",km:0,grad:gradFor(id),likesYou:false,
+    online:false,status:"approved",bio:"",tags:[],photo:null,country:"Bangladesh",language:"Bangla"};
+  if(typeof people!=="undefined")people.push(p);return p;
+}
+function msgBtnHTML(id){
+  return '<button class="followBtn" onclick="event.stopPropagation();bmMessage(\''+id+'\')">✉️ '
+    +L3("Message","মেসেজ","Message")+"</button>";
+}
+function unlimitedNow(){return !!(typeof BM!=="undefined"&&(BM.premium||BM.unlimitedMsg));}
+function createMatchWith(p){
+  if(!isLive()){
+    if(!matches[p.id])matches[p.id]={unread:0,msgs:[{from:"sys",
+      text:L3("You matched! Start kindly 💘","ম্যাচ হয়েছে! সম্মান দিয়ে কথা শুরু করুন 💘","Match ho gaya 💘")}]};
+    return Promise.resolve(true);
+  }
+  var participants=[liveUser.uid,p.id].sort(),mid=participants.join("_");
+  matchIdByOther[p.id]=mid;
+  if(!matches[p.id])matches[p.id]={unread:0,msgs:[{from:"sys",
+    text:L3("You matched! Start kindly and be respectful 💘","আপনারা ম্যাচ করেছেন! সম্মান দিয়ে কথা শুরু করুন 💘","Match ho gaya 💘")}]};
+  matches[p.id].matchId=mid;
+  return db.collection("bondhu_matches").doc(mid).set({participants:participants,
+    createdAt:firebase.firestore.FieldValue.serverTimestamp(),lastText:"",
+    lastTs:firebase.firestore.FieldValue.serverTimestamp()},{merge:true}).then(function(){return true;});
+}
+function likePerson(id){
+  var p=ensurePerson(id);
+  if(!isLive()){
+    if(p.likesYou){return createMatchWith(p).then(function(){window.makeMatch(p);return true;});}
+    toast(L3("You liked ","লাইক পাঠানো হয়েছে ","Like bheja ")+p.name+" ♥");return Promise.resolve(false);
+  }
+  outgoingSwipes[id]="like";
+  return db.collection("bondhu_likes").doc(liveUser.uid+"_"+id).set({
+    from:liveUser.uid,to:id,action:"like",ts:firebase.firestore.FieldValue.serverTimestamp()
+  }).then(function(){
+    return db.collection("bondhu_likes").doc(id+"_"+liveUser.uid).get();
+  }).then(function(doc){
+    var d=doc.exists?doc.data():null;
+    if(d&&(d.action==="like"||d.action==="super")){
+      return createMatchWith(p).then(function(){
+        notifyUser(id,"💘",L3("You matched with ","ম্যাচ হয়েছে: ","Match: ")+profile.name+" 💘","match");
+        window.makeMatch(p);return true;});
+    }
+    notifyUser(id,"♥",L3("Someone liked your profile ♥","কেউ আপনার প্রোফাইল লাইক করেছে ♥","Kisi ne profile like kiya ♥"),"swipe");
+    toast(L3("You liked ","লাইক পাঠানো হয়েছে ","Like bheja ")+p.name+" ♥");
+    return false;
+  }).catch(function(e){toast("⚠️ "+friendlyErr(e));return false;});
+}
+window.bmLikeFromMsg=function(id){likePerson(id);};
+window.bmMessage=function(id){
+  if(!id)return;
+  if(isLive()&&id===liveUser.uid){toast(L3("This is your own profile","এটা আপনার নিজের প্রোফাইল","Ye aapka profile hai"));return;}
+  if(id==="admin"||id==="me"){
+    openSheet("<h3>💘 Fantasy BD</h3><p>"+L3("Official account — post, match and message real people from Discover or the feed.",
+      "অফিসিয়াল অ্যাকাউন্ট — ডিসকভার বা ফিড থেকে আসল মানুষকে মেসেজ করুন।","Official account — Discover ya feed se logo ko message karo.")
+      +'</p><div class="stack"><button class="btn" onclick="closeSheet();go(\'discover\')">💘 '
+      +L3("Discover people","মানুষ খুঁজুন","Log dhundo")+'</button><button class="btn ghost" onclick="closeSheet()">'
+      +L3("Close","বন্ধ করুন","Band karo")+"</button></div>");return;
+  }
+  if(blocked[id]){toast(L3("This user is blocked 🚫","এই ইউজার ব্লক করা 🚫","User blocked hai 🚫"));return;}
+  var p=ensurePerson(id);
+  if(matches[id]){if(typeof closeSheet==="function")closeSheet();openChat(id);return;}
+  var inc=msgReqIn[id],out=msgReqOut[id];
+  var head='<div style="text-align:center">'+avaHTML(p,"avaLg")+"<h3>"+escHtml(p.name)
+    +(p.age?", "+p.age:"")+"</h3><p class=\"sub\">📍 "+escHtml(p.city||"")+"</p></div>";
+  if(inc&&inc.status==="pending"){
+    openSheet(head+"<p>✉️ <b>"+escHtml(p.name)+"</b> "
+      +L3("sent you a message request:","আপনাকে মেসেজ রিকোয়েস্ট পাঠিয়েছে:","ne message request bheja:")
+      +'</p><div class="bubble them" style="max-width:100%">'+escHtml(inc.text||"")+'</div>'
+      +'<div class="stack" style="margin-top:14px"><button class="btn" onclick="bmAcceptMsgRequest(\''+id+'\')">💬 '
+      +L3("Accept & chat","গ্রহণ করে চ্যাট করুন","Accept karke chat karo")+'</button>'
+      +'<button class="btn ghost" onclick="bmDeclineMsgRequest(\''+id+'\')">'
+      +L3("Decline","না করুন","Decline")+'</button>'
+      +'<button class="btn ghost" onclick="openUserProfile(\''+id+'\')">👁 '
+      +L3("View profile","প্রোফাইল দেখুন","Profile dekho")+"</button></div>");return;
+  }
+  var sent=out&&out.status==="pending";
+  openSheet(head
+    +"<p>"+(sent
+      ?L3("⏳ Request sent — chat opens when they accept. You can update your first message below.",
+          "⏳ রিকোয়েস্ট পাঠানো হয়েছে — সে গ্রহণ করলেই চ্যাট খুলবে। নিচে প্রথম মেসেজ বদলাতে পারেন।",
+          "⏳ Request bheja — accept karte hi chat khulega.")
+      :L3("Not matched yet. Send a <b>message request</b> — chat opens when they accept. Be kind 💘",
+          "এখনো ম্যাচ হয়নি। <b>মেসেজ রিকোয়েস্ট</b> পাঠান — সে গ্রহণ করলেই চ্যাট খুলবে। ভদ্র থাকুন 💘",
+          "Abhi match nahi. <b>Message request</b> bhejo — accept karte hi chat khulega 💘"))
+    +'</p><div class="field"><label>'+L3("First message","প্রথম মেসেজ","Pehla message")
+    +'</label><textarea id="bmReqText" rows="3" maxlength="300" placeholder="'
+    +L3("Hi! I liked your profile 😊","হাই! আপনার প্রোফাইল ভালো লেগেছে 😊","Hi! Profile achha laga 😊")
+    +'">'+escHtml(sent?(out.text||""):"")+"</textarea></div>"
+    +'<div class="stack"><button class="btn" onclick="bmSendMsgRequest(\''+id+'\')">✉️ '
+    +(sent?L3("Update request","রিকোয়েস্ট আপডেট করুন","Request update karo")
+          :L3("Send message request","মেসেজ রিকোয়েস্ট পাঠান","Message request bhejo"))+"</button>"
+    +'<button class="btn ghost" onclick="bmLikeFromMsg(\''+id+'\')">♥ '
+    +L3("Like to match","ম্যাচ করতে লাইক করুন","Match ke liye like karo")+"</button>"
+    +'<button class="btn ghost" onclick="openUserProfile(\''+id+'\')">👁 '
+    +L3("View profile","প্রোফাইল দেখুন","Profile dekho")+"</button>"
+    +'<button class="btn ghost" onclick="closeSheet()">'+L3("Close","বন্ধ করুন","Band karo")+"</button></div>");
+  setTimeout(function(){var t=$id("bmReqText");if(t)t.focus();},80);
+};
+window.bmSendMsgRequest=function(id){
+  var p=ensurePerson(id),el=$id("bmReqText");
+  var text=((el&&el.value)||"").trim()||L3("Hi! I liked your profile 😊","হাই! আপনার প্রোফাইল ভালো লেগেছে 😊","Hi! Profile achha laga 😊");
+  if(matches[id]){closeSheet();openChat(id);return;}
+  var already=msgReqOut[id]&&msgReqOut[id].status==="pending";
+  if(!already&&!unlimitedNow()&&typeof msgLeft==="function"&&msgLeft()<=0){window.openMsgLimit();return;}
+  if(!isLive()){
+    msgReqOut[id]={from:"me",to:id,text:text,status:"pending"};
+    closeSheet();toast(L3("✉️ Message request sent to ","✉️ মেসেজ রিকোয়েস্ট পাঠানো হয়েছে ","✉️ Request bheja ")+p.name);
+    if(typeof renderMatches==="function")renderMatches();return;
+  }
+  var FV=firebase.firestore.FieldValue;
+  var req={from:liveUser.uid,to:id,fromName:profile.name||"User",text:text.slice(0,300),
+    status:"pending",clientTs:Date.now(),ts:FV.serverTimestamp()};
+  msgReqOut[id]=Object.assign({},req,{ts:null});
+  db.collection("bondhu_msg_requests").doc(liveUser.uid+"_"+id).set(req)
+  .then(function(){
+    /* request er sathe like-o jay, tai like-back hole match hobe */
+    return db.collection("bondhu_likes").doc(liveUser.uid+"_"+id).set({
+      from:liveUser.uid,to:id,action:"like",ts:FV.serverTimestamp()}).catch(function(){});
+  }).then(function(){
+    if(!already&&!unlimitedNow()){
+      profile.msgUsed=(profile.msgUsed||0)+1;syncMsgCounter();
+      return db.collection("bondhu_users").doc(liveUser.uid).update({msgUsed:FV.increment(1)}).catch(function(){});
+    }
+  }).then(function(){
+    notifyUser(id,"✉️",profile.name+L3(" sent you a message request 💬 Open Message tab to accept.",
+      " আপনাকে মেসেজ রিকোয়েস্ট পাঠিয়েছে 💬 গ্রহণ করতে Message ট্যাব খুলুন।",
+      " ne message request bheja 💬 Message tab mein accept karo."),"msg_request");
+    closeSheet();
+    toast(L3("✉️ Request sent — chat opens when ","✉️ রিকোয়েস্ট গেছে — গ্রহণ করলেই চ্যাট খুলবে: ","✉️ Request bheja — accept par chat: ")+p.name);
+    if(typeof renderMatches==="function")renderMatches();
+  }).catch(function(e){toast("⚠️ "+friendlyErr(e));});
+};
+window.bmAcceptMsgRequest=function(id){
+  var p=ensurePerson(id),inc=msgReqIn[id]||{};
+  function done(){
+    if(inc.text&&matches[id])matches[id].msgs.push({from:"them",text:inc.text,ts:Date.now()});
+    delete msgReqIn[id];
+    if(typeof closeSheet==="function")closeSheet();
+    toast(L3("💬 Chat opened with ","💬 চ্যাট খুলেছে: ","💬 Chat khula: ")+p.name);
+    openChat(id);
+    if(typeof renderMatches==="function")renderMatches();
+  }
+  if(!isLive()){createMatchWith(p).then(done);return;}
+  var FV=firebase.firestore.FieldValue;
+  db.collection("bondhu_likes").doc(liveUser.uid+"_"+id).set({
+    from:liveUser.uid,to:id,action:"like",ts:FV.serverTimestamp()}).catch(function(){})
+  .then(function(){return createMatchWith(p);})
+  .then(function(){
+    return db.collection("bondhu_msg_requests").doc(id+"_"+liveUser.uid)
+      .update({status:"accepted",ts:FV.serverTimestamp()}).catch(function(){});
+  }).then(function(){
+    notifyUser(id,"💬",profile.name+L3(" accepted your message request — chat is open!",
+      " আপনার মেসেজ রিকোয়েস্ট গ্রহণ করেছে — চ্যাট খুলেছে!"," ne request accept kiya — chat khul gaya!"),"msg_request");
+    done();
+  }).catch(function(e){toast("⚠️ "+friendlyErr(e));});
+};
+window.bmDeclineMsgRequest=function(id){
+  var p=ensurePerson(id);delete msgReqIn[id];
+  if(isLive())db.collection("bondhu_msg_requests").doc(id+"_"+liveUser.uid)
+    .update({status:"declined",ts:firebase.firestore.FieldValue.serverTimestamp()}).catch(function(){});
+  if(typeof closeSheet==="function")closeSheet();
+  toast(L3("Request declined","রিকোয়েস্ট না করা হয়েছে","Request decline ho gaya"));
+  if(typeof renderMatches==="function")renderMatches();
+};
+
+/* ---------- stories: upload photo/text, 24h, viewer, reply ---------- */
+var _storyPhoto="",_storyGrad=0,_storyQueue=[],_storyIdx=0;
+function storyGroups(){
+  var by={},order=[];
+  stories.forEach(function(s){
+    if(!by[s.author]){by[s.author]=[];order.push(s.author);}
+    by[s.author].push(s);
+  });
+  order.forEach(function(a){by[a].sort(function(x,y){return x.createdMs-y.createdMs;});});
+  return {by:by,order:order};
+}
+window.renderStories=function(){
+  var el=$id("stories");if(!el)return;
+  var myId=isLive()?liveUser.uid:"me";
+  var g=storyGroups();
+  var myStories=g.by[myId]||[];
+  var html='<button class="story" onclick="'+(myStories.length?"openStory('"+myId+"')":"bmAddStory()")+'">'
+    +'<span class="ring'+(myStories.length?"":" seen")+'"><span class="ava" style="background:'+GRADS[0]+'">'
+    +((typeof me!=="undefined"&&me.photo)?'<img src="'+escHtml(me.photo)+'" alt="">':escHtml(initial((typeof me!=="undefined"&&me.name)||"Y")))
+    +'</span></span><small>'+(myStories.length?L3("Your story","আপনার স্টোরি","Aapki story")
+      :"➕ "+L3("Add story","স্টোরি দিন","Story do"))+"</small></button>"
+    +'<button class="story" onclick="bmAddStory()"><span class="ring seen"><span class="ava" style="background:linear-gradient(135deg,#f59e0b,#e8365d)">➕</span></span><small>'
+    +L3("New story","নতুন স্টোরি","Nayi story")+"</small></button>";
+  g.order.filter(function(a){return a!==myId;}).forEach(function(a){
+    var p=ensurePerson(a),list=g.by[a];
+    var seen=list.every(function(s){return storySeen[s.id];});
+    html+='<button class="story" onclick="openStory(\''+a+'\')">'
+      +'<span class="ring'+(seen?" seen":"")+'"><span class="ava" style="background:'+GRADS[(p.grad||0)%GRADS.length]+'">'
+      +(p.photo?'<img src="'+escHtml(p.photo)+'" alt="">':escHtml(initial(p.name)))
+      +'</span></span><small>'+escHtml(p.name)+"</small></button>";
+  });
+  if(!isLive()&&g.order.length<=1){
+    (typeof people!=="undefined"?people:[]).filter(function(p){return p.status==="approved"&&!blocked[p.id];}).slice(0,7)
+    .forEach(function(p){
+      html+='<button class="story" onclick="openStory(\''+p.id+'\')">'
+        +'<span class="ring'+(typeof seenStories!=="undefined"&&seenStories[p.id]?" seen":"")+'"><span class="ava" style="background:'+GRADS[(p.grad||0)%GRADS.length]+'">'
+        +escHtml(initial(p.name))+'</span></span><small>'+escHtml(p.name)+"</small></button>";
+    });
+  }
+  el.innerHTML=html;
+};
+window.bmAddStory=function(){
+  _storyPhoto="";_storyGrad=Math.floor(Math.random()*8);
+  openSheet('<div class="sheetHead"><h3>📸 '+L3("Add story (24 hours)","স্টোরি দিন (২৪ ঘণ্টা)","Story do (24 ghante)")
+    +'</h3><button class="storyClose" style="position:static" onclick="closeSheet()">✕</button></div>'
+    +'<div id="storyPreview" style="height:280px;border-radius:22px;display:grid;place-items:center;color:#fff;font-weight:900;font-size:22px;text-align:center;padding:20px;background:'+GRADS[_storyGrad]+'">'
+    +L3("Your story preview","স্টোরির প্রিভিউ","Story preview")+"</div>"
+    +'<label class="btn ghost" style="margin-top:12px;cursor:pointer">🖼️ '
+    +L3("Choose photo","ছবি বেছে নিন","Photo chuno")
+    +'<input type="file" accept="image/*" style="display:none" onchange="bmStoryPhoto(this)"></label>'
+    +'<div class="field"><label>'+L3("Story text","স্টোরির লেখা","Story text")
+    +'</label><textarea id="storyText" rows="3" maxlength="280" placeholder="'
+    +L3("Write something…","কিছু লিখুন…","Kuch likho…")+'" oninput="bmStoryPreviewText(this.value)"></textarea></div>'
+    +'<div style="display:flex;gap:8px;justify-content:center;margin:10px 0">'
+    +GRADS.slice(0,8).map(function(gr,i){
+        return '<button aria-label="Color '+(i+1)+'" onclick="bmStoryGrad('+i+')" style="width:34px;height:34px;border-radius:50%;background:'+gr+';border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.2)"></button>';}).join("")
+    +'</div><button class="btn" onclick="bmPublishStory()">📸 '
+    +L3("Publish story","স্টোরি প্রকাশ করুন","Story publish karo")+"</button>"
+    +'<p class="sub" style="text-align:center">'+L3("Story auto-deletes after 24 hours.","স্টোরি ২৪ ঘণ্টা পর নিজে মুছে যাবে।","Story 24 ghante baad delete ho jayegi.")+"</p>");
+};
+window.bmStoryGrad=function(i){_storyGrad=i;var p=$id("storyPreview");if(p&&!_storyPhoto)p.style.background=GRADS[i];};
+window.bmStoryPreviewText=function(v){var p=$id("storyPreview");if(p&&!_storyPhoto)p.textContent=v||L3("Your story preview","স্টোরির প্রিভিউ","Story preview");};
+window.bmStoryPhoto=function(input){
+  var f=input.files&&input.files[0];if(!f)return;
+  var r=new FileReader();
+  r.onload=function(){_storyPhoto=r.result;var p=$id("storyPreview");
+    if(p){p.style.background="url("+_storyPhoto+") center/cover";p.textContent="";}};
+  r.readAsDataURL(f);
+};
+window.bmPublishStory=function(){
+  var text=(($id("storyText")||{}).value||"").trim();
+  if(!_storyPhoto&&!text){toast(L3("Add a photo or write text first","আগে ছবি দিন বা লেখা লিখুন","Pehle photo ya text do"));return;}
+  var myId=isLive()?liveUser.uid:"me";
+  function done(photo){
+    var s={id:"story"+Date.now(),author:myId,authorName:(typeof me!=="undefined"&&me.name)||"Me",
+      photo:photo||"",text:text,grad:_storyGrad,createdMs:Date.now(),expiresMs:Date.now()+86400000,viewedBy:[]};
+    stories.unshift(s);closeSheet();window.renderStories();
+    toast(L3("📸 Story published — 24 hours","📸 স্টোরি প্রকাশ হয়েছে — ২৪ ঘণ্টা","📸 Story publish — 24 ghante"));
+  }
+  if(!isLive()){done(_storyPhoto);return;}
+  var photoP=_storyPhoto?uploadPhoto(_storyPhoto,900):Promise.resolve("");
+  photoP.then(function(photo){
+    var FV=firebase.firestore.FieldValue;
+    return db.collection("bondhu_stories").add({
+      author:liveUser.uid,authorName:profile.name||"User",photo:photo||"",text:text.slice(0,280),
+      grad:_storyGrad,viewedBy:[],clientTs:Date.now(),expiresMs:Date.now()+86400000,
+      createdAt:FV.serverTimestamp(),
+      expiresAt:firebase.firestore.Timestamp.fromMillis(Date.now()+86400000)
+    });
+  }).then(function(){done("");}).catch(function(e){toast("⚠️ "+friendlyErr(e));});
+};
+window.openStory=function(authorId){
+  var g=storyGroups(),list=g.by[authorId]||[];
+  if(!list.length&&!isLive()){
+    var p=ensurePerson(authorId);
+    list=[{id:"demo-"+authorId,author:authorId,authorName:p.name,photo:p.photo||"",
+      text:p.bio||"",grad:p.grad||0,createdMs:Date.now()-3600000,expiresMs:Date.now()+82800000}];
+  }
+  if(!list.length){if(authorId===(isLive()?liveUser.uid:"me"))window.bmAddStory();return;}
+  _storyQueue=list;_storyIdx=0;showStory();
+};
+function showStory(){
+  var s=_storyQueue[_storyIdx];if(!s){closeSheet();window.renderStories();return;}
+  var p=s.author==="me"||(isLive()&&s.author===liveUser.uid)
+    ?{name:(typeof me!=="undefined"&&me.name)||s.authorName,photo:(typeof me!=="undefined"&&me.photo),grad:0,city:""}
+    :ensurePerson(s.author);
+  storySeen[s.id]=true;
+  try{localStorage.setItem("bmStorySeen",JSON.stringify(storySeen));}catch(e){}
+  if(typeof seenStories!=="undefined")seenStories[s.author]=true;
+  if(isLive()&&s.author!==liveUser.uid&&String(s.id).indexOf("demo")!==0){
+    db.collection("bondhu_stories").doc(s.id).update({
+      viewedBy:firebase.firestore.FieldValue.arrayUnion(liveUser.uid)}).catch(function(){});
+  }
+  var mine=s.author==="me"||(isLive()&&s.author===liveUser.uid);
+  var bars=_storyQueue.map(function(_,i){
+    return '<span style="flex:1;height:4px;border-radius:99px;background:rgba(255,255,255,.35);overflow:hidden"><i id="storySeg'+i+'" style="display:block;height:100%;width:'+(i<_storyIdx?"100":0)+'%;background:#fff"></i></span>';
+  }).join("");
+  $id("overlayHost").innerHTML='<div class="overlay" onclick="if(event.target===this)closeSheet()">'
+    +'<div class="storyView" style="background:'+(s.photo?"#160812":GRADS[(s.grad||0)%GRADS.length])+'">'
+    +(s.photo?'<img src="'+escHtml(s.photo)+'" alt="Story photo" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">':"")
+    +'<div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.45),transparent 35%,transparent 55%,rgba(0,0,0,.65))"></div>'
+    +'<div style="position:absolute;top:12px;left:14px;right:14px;display:flex;gap:5px;z-index:3">'+bars+"</div>"
+    +'<div class="storyMeta" style="top:26px;display:flex;align-items:center;gap:8px;cursor:pointer" onclick="openUserProfile(\''+s.author+'\')">'
+    +avaHTML(p,"avaSm")+"<span>"+escHtml(p.name||s.authorName)
+    +'<small style="display:block;font-weight:700;opacity:.9">'+escHtml(relTime(s.createdMs)||"")
+    +" · "+L3("24h story","২৪ ঘণ্টার স্টোরি","24h story")+"</small></span></div>"
+    +'<button class="storyClose" onclick="closeSheet()" aria-label="Close">✕</button>'
+    +'<button aria-label="Previous story" onclick="bmStoryNav(-1)" style="position:absolute;left:0;top:70px;bottom:110px;width:28%;z-index:2;background:transparent"></button>'
+    +'<button aria-label="Next story" onclick="bmStoryNav(1)" style="position:absolute;right:0;top:70px;bottom:110px;width:28%;z-index:2;background:transparent"></button>'
+    +(s.text?'<div style="position:absolute;left:20px;right:20px;bottom:104px;z-index:2;text-align:center;font-size:22px;font-weight:900;line-height:1.4;text-shadow:0 2px 14px rgba(0,0,0,.7)">'+escHtml(s.text)+"</div>":"")
+    +'<div style="position:absolute;left:14px;right:14px;bottom:16px;z-index:3;display:flex;gap:8px">'
+    +(mine
+      ?'<button class="btn" onclick="bmDeleteStory(\''+s.id+'\')">🗑️ '+L3("Delete story","স্টোরি মুছুন","Story delete karo")+"</button>"
+       +'<button class="btn ghost" onclick="bmAddStory()">➕ '+L3("Add more","আরো দিন","Aur do")+"</button>"
+      :'<input id="storyReplyText" maxlength="300" placeholder="'+L3("Reply to story…","স্টোরিতে উত্তর দিন…","Story par reply…")
+       +'" style="flex:1;border-radius:999px;border:1px solid rgba(255,255,255,.7);background:rgba(0,0,0,.35);color:#fff;padding:13px 16px;font-weight:700" onkeydown="if(event.key===\'Enter\')bmStoryReply(\''+s.author+'\')">'
+       +'<button class="followBtn" onclick="bmStoryReply(\''+s.author+'\')">✉️ '+L3("Reply","উত্তর","Reply")+"</button>"
+       +'<button class="followBtn" onclick="bmMessage(\''+s.author+'\')" aria-label="Message">💬</button>')
+    +"</div></div></div>";
+  var w=0;clearInterval(storyTimer);
+  storyTimer=setInterval(function(){
+    var inp=$id("storyReplyText");
+    if(inp&&document.activeElement===inp)return; /* reply likhle pause */
+    w+=2;var bar=$id("storySeg"+_storyIdx);
+    if(!bar){clearInterval(storyTimer);return;}
+    bar.style.width=Math.min(100,w)+"%";
+    if(w>=100)window.bmStoryNav(1);
+  },100);
+}
+window.bmStoryNav=function(d){
+  _storyIdx+=d;
+  if(_storyIdx<0)_storyIdx=0;
+  if(_storyIdx>=_storyQueue.length){clearInterval(storyTimer);closeSheet();window.renderStories();return;}
+  showStory();
+};
+window.bmStoryReply=function(authorId){
+  var el=$id("storyReplyText"),text=((el&&el.value)||"").trim();
+  if(!text){toast(L3("Write a reply first","আগে উত্তর লিখুন","Pehle reply likho"));return;}
+  clearInterval(storyTimer);
+  if(matches[authorId]){
+    closeSheet();openChat(authorId);
+    setTimeout(function(){var inp=$id("chatText");if(inp){inp.value="📸 "+text;window.sendChat();}},150);
+    return;
+  }
+  /* match na hole story reply = message request */
+  window.bmMessage(authorId);
+  setTimeout(function(){var t=$id("bmReqText");if(t)t.value="📸 "+L3("Story reply: ","স্টোরির উত্তর: ","Story reply: ")+text;},60);
+};
+window.bmDeleteStory=function(id){
+  stories=stories.filter(function(s){return s.id!==id;});
+  if(isLive()&&String(id).indexOf("story")!==0)
+    db.collection("bondhu_stories").doc(id).delete().catch(function(e){toast("⚠️ "+friendlyErr(e));});
+  closeSheet();window.renderStories();
+  toast(L3("Story deleted","স্টোরি মোছা হয়েছে","Story delete ho gaya"));
+};
+
+/* ---------- refer progress popup (majhe majhe) ---------- */
+window.bmReferProgress=function(force){
+  if(typeof BM==="undefined")return;
+  var need=0;
+  if(isLive())need=settings.referUnlimited||6;
+  else need=BM.referUnlimited||6;
+  var refers=BM.refers||0;
+  if(BM.premium||BM.unlimitedMsg||refers>=need)return;
+  if(!force){
+    var hours=isLive()?(settings.referPopupHours==null?6:settings.referPopupHours):(BM.referPopupHours==null?6:BM.referPopupHours);
+    if(!hours)return;
+    var last=0;try{last=+localStorage.getItem("bmReferPopupAt")||0;}catch(e){}
+    if(Date.now()-last<hours*3600000)return;
+    var host=$id("overlayHost");
+    if(host&&host.innerHTML.trim())return;
+    if(typeof currentChat!=="undefined"&&currentChat)return;
+  }
+  try{localStorage.setItem("bmReferPopupAt",String(Date.now()));}catch(e){}
+  var left=need-refers,pct=Math.min(100,Math.round(refers/need*100));
+  openSheet('<div style="text-align:center;font-size:52px">👫💬</div>'
+    +"<h3>"+L3("Unlimited messages unlock!","আনলিমিটেড মেসেজ আনলক!","Unlimited message unlock!")+"</h3>"
+    +"<p>"+L3("Total <b>"+need+" refers</b> = <b>unlimited messages</b>. You have <b>"+refers+"/"+need+"</b> — only <b>"+left+" more</b> friend"+(left>1?"s":"")+" to go!",
+        "মোট <b>"+need+" রেফার</b> = <b>আনলিমিটেড মেসেজ</b>। আপনার <b>"+refers+"/"+need+"</b> — আর মাত্র <b>"+left+" জন</b> বন্ধু বাকি!",
+        "Total <b>"+need+" refer</b> = <b>unlimited message</b>. Aapka <b>"+refers+"/"+need+"</b> — sirf <b>"+left+" dost</b> aur!")
+    +'</p><div class="progress"><i style="width:'+pct+'%"></i></div>'
+    +"<p><b>"+refers+" / "+need+"</b> · "+pct+"%</p>"
+    +'<div class="stack"><button class="btn" onclick="shareRefer()">📤 '
+    +L3("Share refer link","রেফার লিংক শেয়ার করুন","Refer link share karo")+"</button>"
+    +'<button class="btn ghost" onclick="copyRefer()">📋 '+L3("Copy link","লিংক কপি","Link copy")+"</button>"
+    +'<button class="btn ghost" onclick="closeSheet()">'+L3("Later","পরে","Baad mein")+"</button></div>");
+};
+setTimeout(function(){window.bmReferProgress(false);},45000);
+setInterval(function(){window.bmReferProgress(false);},30*60*1000);
+
 /* ---------- matches list + chat ---------- */
 window.renderMatches=function(){
   var el=$id("matchList");if(!el)return;
   var ids=Object.keys(matches).filter(function(id){return !blocked[id];});
-  if(!ids.length){
-    el.innerHTML='<div class="empty"><div class="big">💬</div><h3>'
-      +L3("No matches yet","এখনো ম্যাচ নেই","Abhi match nahi")+"</h3><p>"
-      +L3("Head to Discover and like someone — chat opens when you both like each other.",
-        "ডিসকভারে গিয়ে কাউকে লাইক করুন — দুজন লাইক করলেই চ্যাট খুলবে।",
-        "Discover mein like karo — dono like karein tab chat khulega.")
-      +'</p><button class="btn small" onclick="go(\'discover\')">💘 '+t("navDiscover")+"</button></div>";
-    return;
+  var inIds=Object.keys(msgReqIn).filter(function(id){
+    return msgReqIn[id].status==="pending"&&!blocked[id]&&!matches[id];});
+  var outIds=Object.keys(msgReqOut).filter(function(id){
+    return msgReqOut[id].status==="pending"&&!blocked[id]&&!matches[id];});
+  var html="";
+  if(inIds.length){
+    html+='<h3 style="margin:6px 0 10px">✉️ '+L3("Message requests","মেসেজ রিকোয়েস্ট","Message requests")
+      +' <span class="unread">'+inIds.length+"</span></h3>"
+      +inIds.map(function(id){
+        var p=ensurePerson(id),r=msgReqIn[id];
+        return '<div class="matchRow"><button class="profileLink" onclick="openUserProfile(\''+id+'\')" aria-label="View profile">'
+          +avaHTML(p,"avaSm")+'</button><span style="flex:1;min-width:0"><b>'+escHtml(p.name)
+          +(p.age?", "+p.age:"")+"</b><small>"+escHtml(r.text||"")+"</small></span>"
+          +'<button class="followBtn" onclick="bmAcceptMsgRequest(\''+id+'\')">💬 '
+          +L3("Accept","গ্রহণ","Accept")+'</button>'
+          +'<button class="favBtn" onclick="bmDeclineMsgRequest(\''+id+'\')" aria-label="Decline">✕</button></div>';
+      }).join("");
   }
-  el.innerHTML=ids.map(function(id){
-    var p=(typeof person==="function"&&person(id))||{name:"User",age:"",grad:gradFor(id),photo:null,online:false};
-    var m=matches[id];
-    var real=(m.msgs||[]).filter(function(x){return x.from!=="sys";});
-    var last=real[real.length-1];
-    var preview=last?((last.from==="me"?L3("You: ","আপনি: ","Aap: "):"")+last.text)
-      :L3("Say hello 👋","হ্যালো বলুন 👋","Hello bolo 👋");
-    return '<div class="matchRow" onclick="openChat(\''+id+'\')" role="button">'
-      +'<button class="profileLink" onclick="event.stopPropagation();openUserProfile(\''+id+'\')" aria-label="View profile"><span style="position:relative;display:inline-block">'+avaHTML(p,"avaSm")
-      +(p.online?'<span class="online"></span>':"")+"</span></button>"
-      +'<span style="flex:1;min-width:0"><b>'+escHtml(p.name)+(p.age?", "+p.age:"")
-      +"</b><small>"+escHtml(preview)+"</small></span>"
-      +(m.unread?'<span class="unread">'+m.unread+"</span>":"")
-      +"</div>";
-  }).join("");
+  if(ids.length){
+    html+='<h3 style="margin:14px 0 10px">💬 '+L3("Your chats","আপনার চ্যাট","Aapki chat")+"</h3>"
+      +ids.map(function(id){
+        var p=ensurePerson(id),m=matches[id];
+        var real=(m.msgs||[]).filter(function(x){return x.from!=="sys";});
+        var last=real[real.length-1];
+        var preview=last?((last.from==="me"?L3("You: ","আপনি: ","Aap: "):"")+last.text)
+          :L3("Say hello 👋","হ্যালো বলুন 👋","Hello bolo 👋");
+        return '<div class="matchRow" onclick="openChat(\''+id+'\')" role="button">'
+          +'<button class="profileLink" onclick="event.stopPropagation();openUserProfile(\''+id+'\')" aria-label="View profile"><span style="position:relative;display:inline-block">'+avaHTML(p,"avaSm")
+          +(p.online?'<span class="online"></span>':"")+"</span></button>"
+          +'<span style="flex:1;min-width:0"><b>'+escHtml(p.name)+(p.age?", "+p.age:"")
+          +"</b><small>"+escHtml(preview)+"</small></span>"
+          +(m.unread?'<span class="unread">'+m.unread+"</span>":"")
+          +'<button class="followBtn" onclick="event.stopPropagation();openChat(\''+id+'\')">✉️ '
+          +L3("Message","মেসেজ","Message")+"</button></div>";
+      }).join("");
+  }
+  if(outIds.length){
+    html+='<h3 style="margin:14px 0 10px">⏳ '+L3("Requests you sent","আপনার পাঠানো রিকোয়েস্ট","Bheje hue requests")+"</h3>"
+      +outIds.map(function(id){
+        var p=ensurePerson(id);
+        return '<div class="matchRow"><button class="profileLink" onclick="openUserProfile(\''+id+'\')">'
+          +avaHTML(p,"avaSm")+'</button><span style="flex:1;min-width:0"><b>'+escHtml(p.name)
+          +"</b><small>"+L3("Waiting for accept…","গ্রহণের অপেক্ষায়…","Accept ka wait…")+"</small></span>"
+          +msgBtnHTML(id)+"</div>";
+      }).join("");
+  }
+  if(!ids.length){
+    var sug=(typeof people!=="undefined"?people:[]).filter(function(p){
+      return p.status==="approved"&&!blocked[p.id]&&!matches[p.id]
+        &&!(isLive()&&p.id===liveUser.uid);}).slice(0,6);
+    html+='<div class="empty"><div class="big">💬</div><h3>'
+      +L3("No matches yet — message anyone","এখনো ম্যাচ নেই — কাউকে মেসেজ করুন","Abhi match nahi — kisi ko message karo")
+      +"</h3><p>"+L3("Tap Message on any profile and send a request. Chat opens when they accept — or like each other in Discover for an instant match.",
+        "যেকোনো প্রোফাইলে Message চাপুন, রিকোয়েস্ট পাঠান। সে গ্রহণ করলেই চ্যাট খুলবে — অথবা ডিসকভারে দুজন লাইক করলেই ম্যাচ।",
+        "Kisi profile par Message dabao, request bhejo. Accept karte hi chat khulega.")
+      +'</p><button class="btn small" onclick="go(\'discover\')">💘 '+t("navDiscover")+"</button></div>";
+    if(sug.length){
+      html+='<h3 style="margin:14px 0 10px">💘 '+L3("People you can message","যাদের মেসেজ করতে পারেন","Jinhe message kar sakte ho")+"</h3>"
+        +sug.map(function(p){
+          return '<div class="matchRow"><button class="profileLink" onclick="openUserProfile(\''+p.id+'\')">'
+            +avaHTML(p,"avaSm")+'</button><span style="flex:1;min-width:0"><b>'+escHtml(p.name)
+            +(p.age?", "+p.age:"")+"</b><small>📍 "+escHtml(p.city||"")+"</small></span>"
+            +msgBtnHTML(p.id)+"</div>";
+        }).join("");
+    }
+  }
+  el.innerHTML=html;
 };
 window.openChat=function(id){
-  if(isLive()&&!matches[id]){
-    toast(L3("Chat opens after you both like each other 💘",
-      "দুজন লাইক করলেই চ্যাট খুলবে 💘","Dono like karein tab chat khulega 💘"));
-    return;
-  }
+  if(!matches[id]){window.bmMessage(id);return;}
   if(isLive()&&typeof person==="function"&&!person(id)){
     people.push({id:id,name:"User",age:"",city:"",km:0,grad:gradFor(id),
       likesYou:false,online:false,status:"approved",bio:"",tags:[],photo:null,
@@ -1152,7 +1599,7 @@ window.sendChat=function(){
     return;
   }
   if(blocked[other]){toast(L3("This user is blocked 🚫","এই ইউজার ব্লক করা 🚫","User blocked hai 🚫"));return;}
-  var premium=(typeof BM!=="undefined"&&BM.premium);
+  var premium=unlimitedNow();
   var left=(typeof msgLeft==="function")?msgLeft():99;
   if(!premium&&left<=0){window.openMsgLimit();return;}
   var clientMsgId=liveUser.uid+"_"+Date.now()+"_"+Math.random().toString(36).slice(2,8);
@@ -1270,12 +1717,12 @@ window.openRefer=function(){
   if(!isLive())return O.openRefer();
   openSheet('<div class="sheetHead"><h3>👫 '+L3("Refer & Unlock","রেফার করে আনলক","Refer karke Unlock")
     +'</h3><button class="storyClose" style="position:static" onclick="closeSheet()">✕</button></div>'
-    +'<p class="sub">'+L3("Every friend who joins with your link gives you +"+settings.msgRefer+" messages. Features unlock step by step.",
+    +'<p class="sub">'+L3("Every friend who joins gives +"+settings.msgRefer+" messages. Total "+(settings.referUnlimited||6)+" refers = <b>unlimited messages</b> 👑",
       "আপনার লিংকে প্রতি বন্ধু যোগ দিলে +"+settings.msgRefer+" মেসেজ পাবেন। ধাপে ধাপে ফিচার আনলক হবে।",
       "Har dost join = +"+settings.msgRefer+" message. Feature step by step unlock.")
-    +'</p><div class="progress"><i style="width:'+Math.min(100,BM.refers/20*100)+'%"></i></div>'
+    +'</p><div class="progress"><i style="width:'+Math.min(100,BM.refers/(settings.referUnlimited||6)*100)+'%"></i></div>'
     +"<p><b>"+BM.refers+"</b> "+L3("friends joined","বন্ধু যোগ দিয়েছে","dost join hue")
-    +" · 💬 "+(typeof msgText==="function"?msgText():"")+"</p>"+tiersRows()
+    +" / "+(settings.referUnlimited||6)+" · 💬 "+(typeof msgText==="function"?msgText():"")+"</p>"+tiersRows()
     +'<div class="field"><label>'+L3("Your refer link","আপনার রেফার লিংক","Aapka refer link")
     +'</label><input readonly value="'+escHtml(window.referLink())+'"></div>'
     +'<button class="btn" onclick="shareRefer()">📤 '+L3("Share refer link","রেফার লিংক শেয়ার করুন","Refer link share karo")+"</button>"
@@ -1289,7 +1736,7 @@ window.openMsgLimit=function(){
     +'<p class="sub">'+L3("You used "+BM.msgSent+" messages. Refer just <b>1 friend</b> and get <b>+"+settings.msgRefer+" messages</b> instantly. Every new friend = +"+settings.msgRefer+" more.",
       "আপনি "+BM.msgSent+" মেসেজ ব্যবহার করেছেন। মাত্র <b>১ জন বন্ধু</b> রেফার করলেই সাথে সাথে <b>+"+settings.msgRefer+" মেসেজ</b> পাবেন।",
       "Aapne "+BM.msgSent+" message use kiye. 1 dost refer = <b>+"+settings.msgRefer+" message</b>.")
-    +'</p></div><div class="field"><label>'+L3("Your refer link","আপনার রেফার লিংক","Aapka refer link")
+    +'</p><p><b>'+BM.refers+" / "+(settings.referUnlimited||6)+'</b> '+L3("refers — total "+(settings.referUnlimited||6)+" = unlimited messages 👑","রেফার — মোট "+(settings.referUnlimited||6)+" হলেই আনলিমিটেড মেসেজ 👑","refer — total "+(settings.referUnlimited||6)+" = unlimited message 👑")+'</p><div class="progress"><i style="width:'+Math.min(100,BM.refers/(settings.referUnlimited||6)*100)+'%">'+'</i></div></div><div class="field"><label>'+L3("Your refer link","আপনার রেফার লিংক","Aapka refer link")
     +'</label><input id="msgRefLink" readonly value="'+escHtml(window.referLink())+'"></div>'
     +'<button class="btn" onclick="shareRefer()">📤 '+L3("Share refer link","রেফার লিংক শেয়ার করুন","Refer link share karo")+"</button>"
     +'<button class="btn ghost" style="margin-top:10px" onclick="copyRefer()">📋 '
@@ -1363,9 +1810,9 @@ window.buyPremium=function(){
     +(settings.premiumPrice
       ?L3("Premium price: ","প্রিমিয়াম দাম: ","Premium price: ")+escHtml(settings.premiumPrice)+"<br>"
       :"")
-    +L3("To activate Premium, contact the admin. Or refer 5 friends — Premium unlocks free!",
+    +L3("To activate Premium, contact the admin. Or refer "+(settings.referUnlimited||6)+" friends — unlimited messages unlock free!",
       "প্রিমিয়াম চালু করতে অ্যাডমিনের সাথে যোগাযোগ করুন। অথবা ৫ জন বন্ধু রেফার করুন — প্রিমিয়াম ফ্রি আনলক!",
-      "Premium ke liye admin se contact karo. Ya 5 dost refer karo — free unlock!")
+      "Premium ke liye admin se contact karo. Ya "+(settings.referUnlimited||6)+" dost refer karo — unlimited message free!")
     +'</p><div class="stack"><button class="btn" onclick="closeSheet();openRefer()">👫 '
     +L3("Refer friends","বন্ধু রেফার করুন","Dost refer karo")+"</button>"
     +'<button class="btn ghost" onclick="closeSheet()">OK</button></div>');
@@ -1454,10 +1901,11 @@ window.renderDeck=function(){
     var face=card.querySelector(".face");if(face)face.style.display="none";
   }
   var deck=$id("deck");
-  if(deck&&p&&!$id("deckSocial")){
+  if(deck&&p){
+    var old=$id("deckSocial");if(old)old.remove();
     var d=document.createElement("div");d.id="deckSocial";d.className="deckSocial";
     d.innerHTML='<button class="followBtn" onclick="openUserProfile(\''+p.id+'\')">👁 '
-      +L3("Profile","প্রোফাইল","Profile")+"</button>"+followBtnHTML(p.id)+favBtnHTML(p.id)
+      +L3("Profile","প্রোফাইল","Profile")+"</button>"+msgBtnHTML(p.id)+followBtnHTML(p.id)+favBtnHTML(p.id)
       +'<button class="followBtn" onclick="shareProfile(\''+p.id+'\')">↗ '+L3("Share","শেয়ার","Share")+"</button>";deck.appendChild(d);
   }
 };
@@ -1586,13 +2034,26 @@ function renderPrivacyBox(){
         "ফলো করা কেউ পোস্ট করলে নোটিফিকেশন।","Follow wala post kare to notification."),true)
     +'</div>';
 }
-function renderFollowStats(){
+window.renderFollowStats=function(){
   var el=$id("followStats");if(!el)return;
   var fav=profile&&profile.favorites?profile.favorites.length:0;
+  function personRow(id,sub){
+    var p=ensurePerson(id);
+    return '<div class="matchRow" style="margin-top:8px"><button class="profileLink" onclick="openUserProfile(\''+id+'\')">'
+      +avaHTML(p,"avaSm")+'</button><span style="flex:1;min-width:0"><b>'+escHtml(p.name)
+      +(p.age?", "+p.age:"")+"</b><small>"+escHtml(sub||p.city||"")+"</small></span>"
+      +msgBtnHTML(id)+"</div>";
+  }
+  var following=Object.keys(follows).filter(function(id){return !blocked[id];});
+  var followers=(followerIds||[]).filter(function(id){return !blocked[id];});
   el.innerHTML='<div class="followStats">'
-    +'<div class="stat"><b>'+Object.keys(follows).length+'</b><small>'+L3("Following","ফলো করছি","Following")+'</small></div>'
+    +'<div class="stat"><b>'+following.length+'</b><small>'+L3("Following","ফলো করছি","Following")+'</small></div>'
     +'<div class="stat"><b>'+followerCount+'</b><small>'+L3("Followers","ফলোয়ার","Followers")+'</small></div>'
-    +'<div class="stat"><b>'+fav+'</b><small>⭐ '+L3("Favorites","প্রিয়","Favorites")+'</small></div></div>';
+    +'<div class="stat"><b>'+fav+'</b><small>⭐ '+L3("Favorites","প্রিয়","Favorites")+'</small></div></div>'
+    +(following.length?'<h3 style="margin:14px 0 4px">👫 '+L3("Following","ফলো করছি","Following")+"</h3>"
+      +following.slice(0,20).map(function(id){return personRow(id);}).join(""):"")
+    +(followers.length?'<h3 style="margin:14px 0 4px">👥 '+L3("Followers","ফলোয়ার","Followers")+"</h3>"
+      +followers.slice(0,20).map(function(id){return personRow(id);}).join(""):"");
 }
 function checkOnlineAlerts(list){
   list.forEach(function(p){
@@ -1669,7 +2130,7 @@ if(typeof _setLangLive==="function")window.setLang=function(l){
   _setLangLive(l);renderSpotlight();renderPrivacyBox();renderFollowStats();
   if(typeof renderFeed==="function")renderFeed();
 };
-setTimeout(function(){renderSpotlight();renderPrivacyBox();renderFollowStats();},600);
+setTimeout(function(){renderSpotlight();renderPrivacyBox();renderFollowStats();if(typeof renderStories==="function")renderStories();if(typeof renderFeed==="function")renderFeed();if(typeof renderMatches==="function")renderMatches();},600);
 
 /* ---------- v5 live: interest/anon/daily/telegram ---------- */
 settings.telegramBot="";
@@ -1771,11 +2232,11 @@ function profileSheetHTML(u,id,userPosts){
     +'<div class="stack">'
     +(isMe?'<button class="btn" onclick="closeSheet();go(\'profile\')">👤 '
         +L3("My profile","আমার প্রোফাইল","Mera profile")+"</button>"
-      :(matches[id]
-        ?'<button class="btn" onclick="closeSheet();openChat(\''+id+'\')">💬 '
-          +L3("Send a message","মেসেজ পাঠান","Message bhejo")+"</button>"
-        :'<button class="btn" onclick="closeSheet();go(\'discover\')">💘 '
-          +L3("Like in Discover to match","ম্যাচ করতে ডিসকভারে লাইক করুন","Match ke liye Discover mein like karo")+"</button>")
+      :'<button class="btn" onclick="bmMessage(\''+id+'\')">💬 '
+          +(matches[id]?L3("Send a message","মেসেজ পাঠান","Message bhejo")
+                       :L3("Message","মেসেজ","Message"))+"</button>"
+       +(matches[id]?"":'<button class="btn ghost" onclick="bmLikeFromMsg(\''+id+'\')">♥ '
+          +L3("Like to match","ম্যাচ করতে লাইক করুন","Match ke liye like karo")+"</button>")
        +'<div style="display:flex;gap:8px;justify-content:center">'
        +'<span onclick="setTimeout(function(){openUserProfile(\''+id+'\')},80)">'+followBtnHTML(id)+"</span>"
        +'<span onclick="setTimeout(function(){openUserProfile(\''+id+'\')},80)">'+favBtnHTML(id)+"</span></div>"
@@ -1880,7 +2341,7 @@ window.bmSendVanish=function(){
       renderChat();toast(L3("Timer photo sent 📷","টাইমার ছবি পাঠানো হয়েছে 📷","Timer photo bheji 📷"));return;
     }
     var mid=matchIdByOther[other]; if(!mid)return;
-    var premium=(typeof BM!=="undefined"&&BM.premium);
+    var premium=unlimitedNow();
     var left=(typeof msgLeft==="function")?msgLeft():99;
     if(!premium&&left<=0){window.openMsgLimit();return;}
     var clientMsgId=liveUser.uid+"_"+Date.now()+"_"+Math.random().toString(36).slice(2,8);

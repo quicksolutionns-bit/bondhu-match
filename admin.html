@@ -123,7 +123,7 @@ if(typeof firebase==="undefined"){document.getElementById("loginErr").textConten
 firebase.initializeApp(window.FIREBASE_CONFIG);
 var auth=firebase.auth(),db=firebase.firestore();
 var me=null,tabName="control",users=[],posts=[],reports=[],matchCount=0,msgCount=0;
-var settings={msgFree:50,msgRefer:100,announcement:"",cloudinaryCloud:"",cloudinaryPreset:"",premiumPrice:"",postApproval:false,telegramBot:"",adLink:"https://uplcm.com/4/12546147",adLink2:"https://asiaso.org/4/22083a58cf979b576ea12000ab19574f",adReward:5,adDailyCap:10,adWaitSec:15,socialBarOn:true,socialBarDelaySec:30,socialBarCap24h:2,popunderOn:true,popunderCap24h:1,pwaInstallOn:true,browserNotifOn:true};
+var settings={msgFree:50,msgRefer:100,referUnlimited:6,referPopupHours:6,announcement:"",cloudinaryCloud:"",cloudinaryPreset:"",premiumPrice:"",postApproval:false,telegramBot:"",adLink:"https://uplcm.com/4/12546147",adLink2:"https://asiaso.org/4/22083a58cf979b576ea12000ab19574f",adReward:5,adDailyCap:10,adWaitSec:15,socialBarOn:true,socialBarDelaySec:30,socialBarCap24h:2,popunderOn:true,popunderCap24h:1,pwaInstallOn:true,browserNotifOn:true};
 var adminPhotos=[],unsubs=[],userQuery="";
 if(localStorage.getItem("bondhuAdminSimple")==="1")document.body.classList.add("simple");
 function $(id){return document.getElementById(id);}
@@ -205,7 +205,7 @@ function render(){
     var max=Math.max(users.length,posts.length,matchCount,msgCount,1);
     var refTotal=users.reduce(function(s,u){return s+(u.referCount||0);},0);
     var msgUsed=users.reduce(function(s,u){return s+(u.msgUsed||0);},0);
-    var tiers=[1,3,5,10,20].map(function(t){return bar(t+"+ refer",users.filter(function(u){return(u.referCount||0)>=t;}).length,Math.max(users.length,1));}).join("");
+    var tiers=[1,3,6,10,20].map(function(t){return bar(t+"+ refer",users.filter(function(u){return(u.referCount||0)>=t;}).length,Math.max(users.length,1));}).join("");
     b.innerHTML='<div class="card"><h2>🏠 Home Dashboard</h2>'
       +bar("👥 Users",users.length,max)+bar("🖼️ Posts",posts.length,max)
       +bar("💘 Matches",matchCount,max)+bar("💬 Messages",msgCount,max)
@@ -265,7 +265,7 @@ function render(){
       +'<li><b>📥 Inbox:</b> pending user/post approve, report solve — sob ek jaygay.</li>'
       +'<li><b>📣 Admin Post:</b> gallery theke 4–5 chobi + caption diye sobar feed e post.</li>'
       +'<li><b>👥 Users:</b> user e tap = User 360. Approve, Ban, Premium, +100 message deya jay.</li>'
-      +'<li><b>💬 Message limit:</b> Settings e free 50, 1 refer = +100. Premium = unlimited.</li>'
+      +'<li><b>💬 Message limit:</b> Settings e free 50, 1 refer = +100, total 6 refer = unlimited message (admin editable). Premium = unlimited.</li>'
       +'<li><b>🕵️ Fraud/Ban:</b> fake/suspicious user list, ban/unban ekhane.</li>'
       +'<li><b>📣 Notice:</b> Control Center theke sobaike notice publish.</li>'
       +'<li><b>☁️ Cloudinary:</b> Settings e cloud name + unsigned preset dile chobi Cloudinary te uthbe.</li>'
@@ -328,7 +328,9 @@ function renderFraud(b){
 function renderSettings(b){
   b.innerHTML='<div class="card"><h3>💬 Message limit</h3><p class="muted">Free message prothome. Sesh hole 1 refer = aro message. Premium = unlimited.</p><div class="grid2">'
     +'<div><label>Free messages</label><input id="sFree" type="number" min="0" value="'+(settings.msgFree==null?50:settings.msgFree)+'"></div>'
-    +'<div><label>Per refer unlock</label><input id="sRefer" type="number" min="1" value="'+(settings.msgRefer==null?100:settings.msgRefer)+'"></div></div>'
+    +'<div><label>Per refer unlock</label><input id="sRefer" type="number" min="1" value="'+(settings.msgRefer==null?100:settings.msgRefer)+'"></div>'
+    +'<div><label>Total refer = unlimited message</label><input id="sReferUnlimited" type="number" min="1" value="'+(settings.referUnlimited==null?6:settings.referUnlimited)+'"></div>'
+    +'<div><label>Refer popup reminder (hours, 0=off)</label><input id="sReferPopup" type="number" min="0" step="0.5" value="'+(settings.referPopupHours==null?6:settings.referPopupHours)+'"></div></div>'
     +'<h3>📺 Ad reward — Monetag + Adsterra rotation</h3><p class="muted">1 ad = +message. Ekbar Monetag, porerbar Adsterra — rotation auto. Direct link notun tab e khulbe, timer seshe user Claim korbe. Daily cap + 60s cooldown anti-abuse. Feed e Adsterra Native Banner + niche Banner 160x600 bosano ache (code fixed).</p>'
     +'<label>1st ad direct link (Monetag)</label><input id="sAdLink" value="'+esc(settings.adLink||"https://uplcm.com/4/12546147")+'" placeholder="https://uplcm.com/4/12546147">'
     +'<label>2nd ad direct link (Adsterra Smartlink)</label><input id="sAdLink2" value="'+esc(settings.adLink2||"https://asiaso.org/4/22083a58cf979b576ea12000ab19574f")+'" placeholder="https://asiaso.org/4/22083a58cf979b576ea12000ab19574f">'
@@ -408,13 +410,13 @@ function resolveReport(id,against,ban){
   Promise.all(jobs).then(function(){toast(ban?"User banned, report resolved ✓":"Report dismissed ✓");}).catch(err);
 }
 function saveSettings(){
-  var free=parseInt($("sFree").value,10),refer=parseInt($("sRefer").value,10);
+  var free=parseInt($("sFree").value,10),refer=parseInt($("sRefer").value,10),referUnlimited=parseInt($("sReferUnlimited").value,10),referPopup=parseFloat($("sReferPopup").value);
   var adReward=parseInt($("sAdReward").value,10),adCap=parseInt($("sAdCap").value,10),adWait=parseInt($("sAdWait").value,10);
   var socialDelay=parseInt($("sSocialDelay").value,10),socialCap=parseInt($("sSocialCap").value,10),popCap=parseInt($("sPopCap").value,10);
   var adLink=$("sAdLink").value.trim(),adLink2=$("sAdLink2").value.trim();
-  if(isNaN(free)||free<0||isNaN(refer)||refer<1){toast("⚠️ Free 0+ / per-refer 1+");return;}
+  if(isNaN(free)||free<0||isNaN(refer)||refer<1||isNaN(referUnlimited)||referUnlimited<1||isNaN(referPopup)||referPopup<0){toast("⚠️ Free 0+ / per-refer 1+ / unlimited refer 1+");return;}
   if(!/^https:\/\/[^\s]+$/.test(adLink)||!/^https:\/\/[^\s]+$/.test(adLink2)||isNaN(adReward)||adReward<1||isNaN(adCap)||adCap<0||isNaN(adWait)||adWait<0||isNaN(socialDelay)||socialDelay<0||isNaN(socialCap)||socialCap<0||isNaN(popCap)||popCap<0){toast("⚠️ Ad link https:// + reward 1+ / cap,wait,social delay/cap 0+");return;}
-  db.collection("bondhu_settings").doc("config").set({msgFree:free,msgRefer:refer,premiumPrice:$("sPremium").value.trim(),postApproval:$("sApproval").checked,cloudinaryCloud:$("sCloud").value.trim(),cloudinaryPreset:$("sPreset").value.trim(),announcement:$("sAnn").value.trim(),adLink:adLink,adLink2:adLink2,adReward:adReward,adDailyCap:adCap,adWaitSec:adWait,socialBarOn:$("sSocialOn").checked,socialBarDelaySec:socialDelay,socialBarCap24h:socialCap,popunderOn:$("sPopOn").checked,popunderCap24h:popCap,pwaInstallOn:$("sPwaOn").checked,browserNotifOn:$("sNotifOn").checked,telegramBot:$("sTelegram").value.trim().replace(/^@/,""),updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true})
+  db.collection("bondhu_settings").doc("config").set({msgFree:free,msgRefer:refer,referUnlimited:referUnlimited,referPopupHours:referPopup,premiumPrice:$("sPremium").value.trim(),postApproval:$("sApproval").checked,cloudinaryCloud:$("sCloud").value.trim(),cloudinaryPreset:$("sPreset").value.trim(),announcement:$("sAnn").value.trim(),adLink:adLink,adLink2:adLink2,adReward:adReward,adDailyCap:adCap,adWaitSec:adWait,socialBarOn:$("sSocialOn").checked,socialBarDelaySec:socialDelay,socialBarCap24h:socialCap,popunderOn:$("sPopOn").checked,popunderCap24h:popCap,pwaInstallOn:$("sPwaOn").checked,browserNotifOn:$("sNotifOn").checked,telegramBot:$("sTelegram").value.trim().replace(/^@/,""),updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true})
     .then(function(){toast("Settings saved ✓ Free "+free+" · refer +"+refer+" · 1 ad +"+adReward);}).catch(err);
 }
 function saveAnnouncement(){
@@ -442,7 +444,7 @@ function restoreSettings(input){
   var r=new FileReader();r.onload=function(){
     try{
       var j=JSON.parse(r.result),s=j.settings||j;
-      var data={};["msgFree","msgRefer","premiumPrice","postApproval","cloudinaryCloud","cloudinaryPreset","announcement","telegramBot","adLink","adLink2","adReward","adDailyCap","adWaitSec","socialBarOn","socialBarDelaySec","socialBarCap24h","popunderOn","popunderCap24h","pwaInstallOn","browserNotifOn"].forEach(function(k){if(s[k]!==undefined)data[k]=s[k];});
+      var data={};["msgFree","msgRefer","referUnlimited","referPopupHours","premiumPrice","postApproval","cloudinaryCloud","cloudinaryPreset","announcement","telegramBot","adLink","adLink2","adReward","adDailyCap","adWaitSec","socialBarOn","socialBarDelaySec","socialBarCap24h","popunderOn","popunderCap24h","pwaInstallOn","browserNotifOn"].forEach(function(k){if(s[k]!==undefined)data[k]=s[k];});
       if(!Object.keys(data).length){toast("⚠️ Backup e settings nai");return;}
       if(!confirm("Backup theke settings restore korba?"))return;
       data.updatedAt=firebase.firestore.FieldValue.serverTimestamp();
