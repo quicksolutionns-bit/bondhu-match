@@ -302,3 +302,16 @@ Rules publish lagbe na.
 - Match "Sob account" grid: setup-baki / pending / age-nai account-o dekhabe ("New account" badge); shudhu banned + explicit 18-er-niche baad. Deck e shudhu complete approved profile.
 - Feed: post field variant (photos string, img/image field, likes number, comments kharap) holeo render hobe; ekta kharap post e puro feed atkabe na.
 - Cache-bust live.js?v=20261222sobfix, service worker v3.
+
+## Post publish fix (2026-12-22 night)
+Karon: (1) 5 photo dataURL mile Firestore 1MB doc limit par hole post
+reject hoto, chhoto toast miss hoye "post hoyeche kintu show hoy na"
+mone hoto; (2) live na thakle (demo/Firebase fail/setup baki) demo
+publishPost "Posted" dekhaito kintu Firestore e save hoto na.
+Fix: photo budget (mot ~760k char, prottek photo auto chhoto hoy),
+authorPhoto chhoto, caption 2000, double-tap guard, demo post e clear
+warning, live na hole fake success na diye karon shoho error sheet
+(caption/photo thake, retry kora jay), HEIC/kharap photo clear error.
+Admin post eo eki budget. Rules: caption/photos/likes/comments
+create validation — **firestore.rules publish korte hobe**.
+Deploy: index.html, live.js, admin.html, sw.js, firestore.rules, README.md.

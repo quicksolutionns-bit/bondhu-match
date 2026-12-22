@@ -619,7 +619,7 @@ function compress(dataUrl,maxPx){
     img.onload=function(){var scale=Math.min(1,maxPx/Math.max(img.width,img.height));var c=document.createElement("canvas");
       c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);
       c.getContext("2d").drawImage(img,0,0,c.width,c.height);res(c.toDataURL("image/jpeg",0.72));};
-    img.onerror=function(){res(dataUrl);};img.src=dataUrl;});
+    img.onerror=function(){res("");};img.src=dataUrl;});
 }
 function uploadPhoto(dataUrl){
   return compress(dataUrl,700).then(function(small){
@@ -631,13 +631,28 @@ function uploadPhoto(dataUrl){
     return small;
   });
 }
+function fitAdminPhoto(dataUrl,budget){
+  if(settings.cloudinaryCloud&&settings.cloudinaryPreset)return uploadPhoto(dataUrl);
+  var steps=[760,680,600,520,450,390,330],i=0;
+  function next(){if(i>=steps.length)return Promise.resolve("");
+    return compress(dataUrl,steps[i++]).then(function(out){
+      if(!out)return "";return(out.length<=budget||i>=steps.length)?out:next();});}
+  return next();
+}
+var adminPosting=false;
 function publishAdminPost(){
-  var caption=$("cap").value.trim();
+  if(adminPosting){toast("Publishing… wait");return;}
+  var caption=$("cap").value.trim().slice(0,2000);
   if(!caption&&!adminPhotos.length){toast("Write something or add a photo first");return;}
-  toast("Publishing…");
-  Promise.all(adminPhotos.map(uploadPhoto)).then(function(urls){
-    return db.collection("bondhu_posts").add({author:me.uid,authorName:"Fantasy BD",authorPhoto:"",official:true,photos:urls,caption:caption,likes:[],comments:[],approved:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
-  }).then(function(){adminPhotos=[];render();toast("Admin post is live 🎉 Check the feed");}).catch(err);
+  adminPosting=true;toast("Publishing…");
+  var per=adminPhotos.length?Math.floor(760000/adminPhotos.length):760000;
+  Promise.all(adminPhotos.slice(0,5).map(function(u){return fitAdminPhoto(u,per);}))
+  .then(function(urls){
+    if(urls.some(function(u){return !u;}))throw new Error("Ekta photo pora jay nai — JPG/PNG din");
+    return db.collection("bondhu_posts").add({author:me.uid,authorName:"Fantasy BD",authorPhoto:"",official:true,photos:urls,caption:caption,likes:[],comments:[],approved:true,pinned:false,hidden:false,shareCount:0,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+  }).then(function(){adminPhotos=[];$("cap").value="";render();toast("Admin post is live 🎉 Check the feed");})
+  .catch(function(e){toast("⚠️ Post save hoy nai: "+((e&&e.message)||e)+" — caption/photo ache, abar try koro");})
+  .then(function(){adminPosting=false;});
 }
 </script>
 </body>

@@ -448,6 +448,14 @@ service cloud.firestore {
       allow get, list: if isSignedIn();
       allow create: if isSignedIn()
         && request.resource.data.author == request.auth.uid
+        && request.resource.data.get('caption', '') is string
+        && request.resource.data.get('caption', '').size() <= 2000
+        && request.resource.data.get('photos', []) is list
+        && request.resource.data.get('photos', []).size() <= 5
+        && request.resource.data.get('likes', []) is list
+        && request.resource.data.get('likes', []).size() == 0
+        && request.resource.data.get('comments', []) is list
+        && request.resource.data.get('comments', []).size() == 0
         && (request.resource.data.get('official', false) == false || isBondhuAdmin())
         && (isBondhuAdmin()
             || (request.resource.data.get('pinned', false) == false

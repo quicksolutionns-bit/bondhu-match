@@ -121,6 +121,10 @@ function friendlyErr(e){
   if(c.indexOf("invalid-email")>-1)return L3("Please write a correct email.","সঠিক ইমেইল লিখুন।","Sahi email likho.");
   if(c.indexOf("popup")>-1)return L3("Google popup was closed/blocked — try again.","Google পপআপ বন্ধ হয়েছে — আবার চেষ্টা করুন।","Google popup band hua — phir try karo.");
   if(c.indexOf("permission")>-1)return L3("Permission denied — publish the new firestore.rules first (see README).","পারমিশন নেই — আগে নতুন firestore.rules পাবলিশ করুন (README দেখুন)।","Permission nahi — rules publish karo.");
+  if(c.indexOf("invalid-argument")>-1)return L3("Post was too large — photos are auto-shrunk now, please tap Post again.","পোস্টটা বড় হয়ে গিয়েছিল — ছবি এখন অটো ছোট হবে, আবার Post চাপুন।","Post bada tha — photo auto chhota hoga, phir Post dabao.");
+  if(c.indexOf("unavailable")>-1||c.indexOf("network")>-1)return L3("Network problem — post not saved. Check internet and tap Post again.","নেটওয়ার্ক সমস্যা — পোস্ট সেভ হয়নি। ইন্টারনেট দেখে আবার Post চাপুন।","Network problem — post save nahi hua, phir try karo.");
+  if(c.indexOf("unauthenticated")>-1)return L3("Login expired — log in again, then post.","লগইন শেষ হয়ে গেছে — আবার লগইন করে পোস্ট করুন।","Login khatam — phir login karke post karo.");
+  if(c.indexOf("resource-exhausted")>-1)return L3("Server busy/quota full — post not saved, try a little later.","সার্ভার ব্যস্ত — পোস্ট সেভ হয়নি, একটু পরে আবার চেষ্টা করুন।","Server busy — post save nahi, thodi der baad try karo.");
   return (e&&e.message)||String(e);
 }
 
@@ -572,12 +576,15 @@ function compressDataURL(dataUrl,maxPx,quality){
       c.getContext("2d").drawImage(img,0,0,c.width,c.height);
       try{res(c.toDataURL("image/jpeg",quality||0.72));}catch(e){res(dataUrl);}
     };
-    img.onerror=function(){res(dataUrl);};
+    img.onerror=function(){res("");}; /* HEIC/kharap photo: boro original ferot dile doc fail kore */
     img.src=dataUrl;
   });
 }
 function uploadPhoto(dataUrl,maxPx){
   return compressDataURL(dataUrl,maxPx||700,0.72).then(function(small){
+    if(!small&&dataUrl&&String(dataUrl).indexOf("data:image")===0){
+      var e=new Error("photo-decode");e.code="photo-decode";throw e;
+    }
     if(!small||String(small).indexOf("data:image")!==0)return small;
     if(settings.cloudinaryCloud&&settings.cloudinaryPreset){
       var fd=new FormData();
@@ -598,6 +605,47 @@ function uploadPhoto(dataUrl,maxPx){
         });
     }
     return small; /* compressed dataURL stored in Firestore */
+  });
+}
+
+/* Firestore ekta doc max ~1MB. Age 5 photo 700px kore dile mot size
+   1MB par hoye post silently fail korto (admin e post asto na).
+   Ekhon prottek photo budget er moddhe na asa porjonto chhoto hoy. */
+function fitPhotoToBudget(dataUrl,budgetChars){
+  if(!dataUrl||String(dataUrl).indexOf("data:image")!==0)
+    return Promise.resolve(dataUrl||"");
+  if(settings.cloudinaryCloud&&settings.cloudinaryPreset)
+    return uploadPhoto(dataUrl,700); /* Cloudinary hole URL chhoto */
+  var steps=[[760,0.72],[680,0.66],[600,0.60],[520,0.54],[450,0.48],[390,0.42],[330,0.36]];
+  var i=0;
+  function next(){
+    if(i>=steps.length)return Promise.resolve("");
+    var st=steps[i++];
+    return compressDataURL(dataUrl,st[0],st[1]).then(function(out){
+      if(!out)return ""; /* decode hoy nai */
+      if(out.length<=budgetChars||i>=steps.length)return out;
+      return next();
+    });
+  }
+  return next();
+}
+function postPhotosWithinBudget(photos){
+  var n=photos.length;
+  var per=n?Math.floor(760000/n):760000;
+  return Promise.all(photos.map(function(u){return fitPhotoToBudget(u,per);}))
+  .then(function(urls){
+    if(urls.some(function(u){return !u;})){
+      var e=new Error("photo-decode");e.code="photo-decode";throw e;
+    }
+    var total=urls.reduce(function(a,u){return a+u.length;},0);
+    if(total>820000){ /* sesh safety: sobcheye boro ta aro chhoto */
+      var idx=urls.indexOf(urls.slice().sort(function(a,b){return b.length-a.length;})[0]);
+      return fitPhotoToBudget(urls[idx],Math.max(60000,per-60000)).then(function(smaller){
+        if(smaller)urls[idx]=smaller;
+        return urls;
+      });
+    }
+    return urls;
   });
 }
 
@@ -1279,28 +1327,58 @@ window.renderFeed=function(){
 })();
 
 /* ---------- publish / like / comment ---------- */
+var postingNow=false;
 window.publishPost=function(){
-  if(!isLive())return O.publishPost();
-  var caption=$id("postCaption").value.trim();
-  var photos=(typeof postPhotos!=="undefined")?postPhotos.slice():[];
+  if(postingNow){toast(L3("Posting… please wait","পোস্ট হচ্ছে… একটু অপেক্ষা করুন","Post ho raha hai… ruko"));return;}
+  if(demoMode){
+    O.publishPost();
+    toast(L3("⚠️ Demo post only — NOT saved live. Log in to post for everyone.",
+      "⚠️ এটা শুধু ডেমো পোস্ট — লাইভে সেভ হয়নি। সবার জন্য পোস্ট করতে লগইন করুন।",
+      "⚠️ Demo post hai — live save nahi hua. Login karke post karo."));
+    return;
+  }
+  if(!isLive()){
+    /* Age ekhane demo publishPost cholto: "Posted" dekhaito kintu
+       Firestore e kichu save hoto na — tai admin/feed e post asto na. */
+    var why=firebaseFailed
+      ?L3("Live connect failed — post NOT saved. Reload the page and log in again.",
+          "লাইভ কানেক্ট হয়নি — পোস্ট সেভ হয়নি। পেজ রিলোড করে আবার লগইন করুন।",
+          "Live connect nahi — post save nahi hua. Reload karke login karo.")
+      :(!liveUser
+        ?L3("Please log in first — post NOT saved.","আগে লগইন করুন — পোস্ট সেভ হয়নি।","Pehle login karo — post save nahi hua.")
+        :L3("Finish your profile setup first — post NOT saved yet.",
+            "আগে প্রোফাইল সেটআপ শেষ করুন — পোস্ট এখনো সেভ হয়নি।",
+            "Profile setup pura karo — post abhi save nahi hua."));
+    toast("⚠️ "+why);
+    if(liveUser&&profile&&(!profile.setupDone||!profile.age||profile.age<18))showSetupLive();
+    return;
+  }
+  var caption=$id("postCaption").value.trim().slice(0,2000);
+  var photos=(typeof postPhotos!=="undefined")?postPhotos.slice(0,5):[];
   if(!caption&&!photos.length){
     toast(L3("Write something or add up to 5 gallery photos",
       "কিছু লিখুন বা গ্যালারি থেকে ৫টি পর্যন্ত ছবি দিন","Kuch likho ya 5 photo tak add karo"));
     return;
   }
+  postingNow=true;
+  var postBtn=document.querySelector("#view-feed .composerBtns .btn");
+  if(postBtn){postBtn.disabled=true;postBtn.textContent="⏳";}
   toast(L3("Posting…","পোস্ট হচ্ছে…","Post ho raha hai…"));
   var savedUrls=[];
-  Promise.all(photos.map(function(u){return uploadPhoto(u,700);}))
-  .then(function(urls){
-    savedUrls=urls;
+  var authorPhotoP=(profile.photo&&String(profile.photo).indexOf("data:image")===0&&profile.photo.length>60000)
+    ?fitPhotoToBudget(profile.photo,45000)
+    :Promise.resolve(profile.photo||"");
+  Promise.all([postPhotosWithinBudget(photos),authorPhotoP])
+  .then(function(parts){
+    savedUrls=parts[0];
     return db.collection("bondhu_posts").add({
-      author:liveUser.uid,authorName:profile.name,authorPhoto:profile.photo||"",
-      official:false,photos:urls,caption:caption,
+      author:liveUser.uid,authorName:String(profile.name||"User").slice(0,80),
+      authorPhoto:parts[1]||"",
+      official:false,photos:savedUrls,caption:caption,
       likes:[],comments:[],approved:!settings.postApproval,pinned:false,hidden:false,shareCount:0,
       createdAt:firebase.firestore.FieldValue.serverTimestamp()
     });
   }).then(function(ref){
-    /* share preview age thekei ready rakha (data-URL photo hole) */
     if(ref&&savedUrls.length)
       window.bmEnsureShareDoc("post",ref.id,liveUser.uid,
         profile.name+" shared a post on Fantasy BD 💘",
@@ -1312,7 +1390,27 @@ window.publishPost=function(){
     window.bmReelComposer(false);toast(settings.postApproval
       ?L3("Post sent ✓ Waiting for admin approval","পোস্ট পাঠানো হয়েছে ✓ অ্যাডমিন অনুমোদনের অপেক্ষায়","Post bheja ✓ Approval ka wait")
       :L3("Posted 🎉 People can swipe your photos","পোস্ট হয়েছে 🎉 ছবি সোয়াইপ করে দেখা যাবে","Post ho gaya 🎉"));
-  }).catch(function(e){toast("⚠️ "+friendlyErr(e));});
+  }).catch(function(e){
+    /* caption/photo muche na — user abar Post chaplei retry hobe.
+       Error sheet e boro kore dekhano hoy, chhoto toast miss hoto. */
+    var msg=(e&&e.code==="photo-decode")
+      ?L3("One photo could not be read (HEIC/corrupt). Remove it and use JPG/PNG photo.",
+          "একটা ছবি পড়া যায়নি (HEIC/খারাপ ফাইল)। ওটা সরিয়ে JPG/PNG ছবি দিন।",
+          "Ek photo padha nahi gaya. JPG/PNG photo do.")
+      :friendlyErr(e);
+    if(typeof openSheet==="function"){
+      openSheet('<div style="text-align:center"><div style="font-size:44px">⚠️</div>'
+        +'<h3>'+L3("Post not saved","পোস্ট সেভ হয়নি","Post save nahi hua")+'</h3>'
+        +'<p class="sub">'+escHtml(msg)+'</p>'
+        +'<p class="sub">'+L3("Your caption and photos are still here — fix and tap Post again.",
+            "আপনার লেখা আর ছবি এখানেই আছে — ঠিক করে আবার Post চাপুন।",
+            "Caption aur photo yahin hai — phir Post dabao.")+'</p>'
+        +'<button class="btn" onclick="closeSheet()">'+L3("OK, try again","ঠিক আছে, আবার চেষ্টা করি","OK, phir try")+'</button></div>');
+    }else toast("⚠️ "+msg);
+  }).then(function(){
+    postingNow=false;
+    if(postBtn){postBtn.disabled=false;postBtn.textContent=L3("Post","পোস্ট","Post");}
+  });
 };
 window.likePost=function(id){
   var p=posts.filter(function(x){return String(x.id)===String(id);})[0];
@@ -2877,7 +2975,11 @@ window.bmSendVanish=function(){
   if(!currentChat||!_vanishData)return;
   var other=currentChat,sec=_vanishSec;
   if(typeof closeSheet==="function")closeSheet();
-  uploadPhoto(_vanishData,700).then(function(url){
+  uploadPhoto(_vanishData,700).catch(function(e){
+    toast("⚠️ "+L3("Photo could not be read — use JPG/PNG.","ছবি পড়া যায়নি — JPG/PNG ছবি দিন।","Photo padha nahi gaya — JPG/PNG do."));
+    return "";
+  }).then(function(url){
+    if(!url)return;
     if(!isLive()){
       matches[other].msgs.push({from:"me",kind:"photo",photo:url,timerSec:sec,text:"📷 Photo",ts:Date.now()});
       renderChat();toast(L3("Timer photo sent 📷","টাইমার ছবি পাঠানো হয়েছে 📷","Timer photo bheji 📷"));return;
