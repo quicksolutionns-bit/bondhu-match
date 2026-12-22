@@ -117,3 +117,12 @@ username in Settings; bot token must stay on a server bot, never in website),
 couple/group plans, weekly leaderboard. New collections: bondhu_anon_posts,
 bondhu_private_replies, bondhu_prompt_answers, bondhu_plans. Publish updated
 firestore.rules before live use.
+
+## Post share (big picture preview)
+Feed/Discover/profile post e ↗ Share: WhatsApp/Facebook/Telegram/copy/native share.
+Share link `https://bondhu-match.vercel.app/share?post=ID&t=...&d=...&img=...`
+(`api/share.js` + `vercel.json` rewrite): crawler ke per-post Open Graph big
+image dey, manush click korle `/?post=ID` te giye post highlight hoy.
+Post photo public https URL (Cloudinary) hole sei chobitai boro preview;
+data-URL photo hole `og-image.png` banner preview (Firestore post signed-in
+only, crawler direct porte pare na — tai title/photo share link ei jay).

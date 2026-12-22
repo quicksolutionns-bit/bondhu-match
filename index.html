@@ -5,7 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:,">
-<title>BondhuMatch — 18+ Dating & Social Demo</title>
+<title>BondhuMatch — 18+ Dating & Social</title>
+<meta name="description" content="Milo, match karo, chat karo 💘 BondhuMatch — 18+ dating & social. Post, match, message.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="BondhuMatch">
+<meta property="og:title" content="BondhuMatch — 18+ Dating & Social 💘">
+<meta property="og:description" content="Milo, match karo, chat karo. Post dekho, match koro, message koro. 18+ only.">
+<meta property="og:url" content="https://bondhu-match.vercel.app/">
+<meta property="og:image" content="https://bondhu-match.vercel.app/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="BondhuMatch — 18+ Dating & Social 💘">
+<meta name="twitter:description" content="Milo, match karo, chat karo. 18+ only.">
+<meta name="twitter:image" content="https://bondhu-match.vercel.app/og-image.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -901,7 +914,7 @@ function renderFeed(){
       var ca = c.by==="me" ? {name:me.name,photo:me.photo,grad:0} : (person(c.by)||{name:"User",grad:0});
       return '<div class="comment">'+avaHTML(ca,"avaSm")+'<div><b>'+esc(ca.name)+'</b>'+esc(c.text)+'</div></div>';
     }).join("");
-    return '<article class="card">'
+    return '<article class="card" data-post-id="'+p.id+'">'
       + '<div class="postHead"><button class="profileLink" onclick="openUserProfile(\''+p.author+'\')">'+avaHTML(a,"avaSm")
       + '<span><b>'+esc(a.name)+(a.official?'<span class="official">ADMIN</span>':"")+'</b>'
       + '<small>'+esc(p.time)+(a.city?" · "+esc(a.city):"")+'</small></span></button>'
@@ -913,7 +926,7 @@ function renderFeed(){
       + '<div class="postActions">'
       + '<button class="'+(p.liked?"liked":"")+'" onclick="likePost('+p.id+')">'+(p.liked?"♥":"♡")+" "+p.likes+"</button>"
       + '<button onclick="toggleComments('+p.id+')">💬 '+p.comments.length+"</button>"
-      + '<button onclick="sharePost()">↗ '+(lang==="bn"?"শেয়ার":"Share")+"</button>"
+      + '<button onclick="sharePost('+p.id+')">↗ '+(lang==="bn"?"শেয়ার":"Share")+"</button>"
       + '</div>'
       + '<div class="comments hidden" id="comments-'+p.id+'">'+comments
       + '<div class="addComment"><input id="commentInput-'+p.id+'" placeholder="'+t("commentPh")+'" '
@@ -974,6 +987,7 @@ function renderDeck(){
     + '<p>'+esc(p.bio)+'</p>'
     + '<div class="tagRow">'+p.tags.map(function(x){return '<span class="tag">'+esc(x)+'</span>';}).join("")+'</div>'
     + '<button class="viewProfileBtn" onpointerdown="event.stopPropagation()" onclick="event.stopPropagation();openUserProfile(\''+p.id+'\')">👁 '+L("View profile","প্রোফাইল দেখুন","Profile dekho")+'</button>'
+    + '<button class="viewProfileBtn" onpointerdown="event.stopPropagation()" onclick="event.stopPropagation();shareProfile(\''+p.id+'\')">↗ '+L("Share","শেয়ার","Share")+'</button>'
     + '</div></div>';
   attachDrag($("topCard"));
 }
@@ -1149,7 +1163,8 @@ function renderProfile(){
   var tiles = "";
   if(me.photo) tiles += '<div class="g"><img src="'+me.photo+'" alt="Profile photo"></div>';
   myPosts.forEach(function(p){
-    if(p.img) tiles += '<div class="g"><img src="'+p.img+'" alt="My post photo"></div>';
+    var _ph=p.img||(p.photos&&p.photos[0])||(p.slides&&p.slides[0]&&p.slides[0].img);
+    if(_ph) tiles += '<div class="g" style="position:relative"><img src="'+_ph+'" alt="My post photo"><button class="ppShare" onclick="sharePost(\''+p.id+'\')" aria-label="Share post">↗</button></div>';
   });
   var fillers = [["🌸",2],["☕",4],["🌅",6]];
   var fi = 0;
@@ -1226,7 +1241,7 @@ function openUserProfile(id){
   var mine=posts.filter(function(x){return x.author===id&&x.status==="approved";});
   var tiles=mine.map(function(x){
     var ph=(x.photos&&x.photos[0])||x.img||(x.slides&&x.slides[0]&&x.slides[0].img);
-    return ph?'<img src="'+esc(ph)+'" alt="Post photo">'
+    return ph?'<span class="ppTile"><img src="'+esc(ph)+'" alt="Post photo"><button class="ppShare" onclick="sharePost(\''+x.id+'\')" aria-label="Share post">↗</button></span>'
       :'<div class="ppArt" style="background:'+GRADS[x.grad||0]+'">'+esc(x.art||"💘")+'</div>';
   }).join("");
   openSheet(
@@ -1244,6 +1259,7 @@ function openUserProfile(id){
       :(matches[id]?'<button class="btn" onclick="closeSheet();openChat(\''+id+'\')">💬 '+L("Send a message","মেসেজ পাঠান","Message bhejo")+'</button>'
                     :'<button class="btn" onclick="closeSheet();go(\'discover\')">💘 '+L("Like in Discover to match","ম্যাচ করতে ডিসকভারে লাইক করুন","Match ke liye Discover mein like karo")+'</button>')
        +'<button class="btn ghost" onclick="openReport(\''+id+'\',\'profile\')">⚠️ '+L("Report / Block","রিপোর্ট / ব্লক","Report / Block")+'</button>')
+    +'<button class="btn ghost" onclick="shareProfile(\''+id+'\')">↗ '+L("Share profile","প্রোফাইল শেয়ার","Profile share")+'</button>'
     +'<button class="btn ghost" onclick="closeSheet()">'+L("Close","বন্ধ করুন","Band karo")+'</button></div>');
 }
 
@@ -1392,14 +1408,14 @@ renderFeed=function(){
   var comments=p.comments.map(function(c){var ca=c.by==="me"?{name:me.name,photo:me.photo,grad:0}:(person(c.by)||{name:"User",grad:0});
    return '<div class="comment">'+avaHTML(ca,"avaSm")+'<div><b>'+esc(ca.name)+'</b>'+esc(c.text)+'</div></div>';}).join("");
   var vb=(p.author==="me"&&BM.verified)?' <span class="verified">✔</span>':"";
-  return '<article class="card"><div class="postHead"><button class="profileLink" onclick="openUserProfile(\''+p.author+'\')">'+avaHTML(a,"avaSm")
+  return '<article class="card" data-post-id="'+p.id+'"><div class="postHead"><button class="profileLink" onclick="openUserProfile(\''+p.author+'\')">'+avaHTML(a,"avaSm")
    +'<span><b>'+esc(a.name)+vb+(a.official?'<span class="official">ADMIN</span>':"")+'</b><small>'+esc(p.time)+(a.city?" · "+esc(a.city):"")+'</small></span></button>'
    +(p.author!=="me"&&p.author!=="admin"?'<button class="menuBtn" onclick="openReport(\''+p.author+'\',\'post\')" aria-label="Report or block">•••</button>':"")
    +'</div>'+(p.text?'<p class="postText">'+esc(p.text)+'</p>':"")+media
    +'<div class="postActions"><button class="'+(p.liked?"liked":"")+'" onclick="likePost('+p.id+')">'+(p.liked?"♥":"♡")+" "+p.likes+'</button>'
    +'<button onclick="toggleComments('+p.id+')">💬 '+p.comments.length+'</button>'
    +'<button onclick="sendGift()">🎁 '+L("Gift","গিফট","Gift")+'</button>'
-   +'<button onclick="sharePost()">↗ '+L("Share","শেয়ার","Share")+'</button></div>'
+   +'<button onclick="sharePost('+p.id+')">↗ '+L("Share","শেয়ার","Share")+'</button></div>'
    +'<div class="comments hidden" id="comments-'+p.id+'">'+comments
    +'<div class="addComment"><input id="commentInput-'+p.id+'" placeholder="'+t("commentPh")+'" onkeydown="if(event.key===\'Enter\')addComment('+p.id+')">'
    +'<button onclick="addComment('+p.id+')">'+L("Send","পাঠান","Bhejo")+'</button></div></div></article>';
@@ -2044,6 +2060,102 @@ function renderBM5(){
 var _renderAll5=renderAll;renderAll=function(){_renderAll5();renderBM5();};
 var _setLang5=setLang;setLang=function(l){_setLang5(l);renderBM5();};
 renderBM5();
+</script>
+
+<style>
+.ppTile{position:relative;display:block}.ppTile img{width:100%;height:100%;object-fit:cover;display:block}
+.ppShare{position:absolute;top:6px;right:6px;width:34px;height:34px;border-radius:50%;background:rgba(20,5,14,.65);color:#fff;font-size:17px;font-weight:900;display:grid;place-items:center;z-index:2}
+.sharePreview{border:1px solid var(--line);border-radius:18px;overflow:hidden;text-align:left;margin-bottom:14px;background:var(--card)}
+.sharePreview img{width:100%;aspect-ratio:1200/630;object-fit:cover;display:block}
+.sharePreview .spBody{padding:12px 14px}.sharePreview b{display:block;font-size:16px}
+.sharePreview small{color:var(--muted);line-height:1.45;display:block;margin-top:3px}
+.shareGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.shareGrid button{border-radius:16px;padding:14px 10px;font-weight:800;color:#fff;font-size:15px}
+.shareGrid .wa{background:#25d366}.shareGrid .fb{background:#1877f2}.shareGrid .tg{background:#229ed9}
+.shareGrid .cp{background:var(--soft);color:var(--rose)}
+.postHighlight{outline:3px solid var(--rose);outline-offset:2px;transition:outline .3s}
+</style>
+<script>
+/* ================= post / profile share ================= */
+var BM_SITE="https://bondhu-match.vercel.app";
+function bmHttpsImg(u){return (typeof u==="string"&&/^https:\/\/[^\s"'<>]+$/i.test(u))?u:"";}
+function bmPostPhoto(p){if(!p)return "";
+  var ph=(p.photos&&p.photos[0])||p.img||(p.slides&&p.slides[0]&&p.slides[0].img)||"";
+  return bmHttpsImg(ph);}
+function bmShareURL(kind,id,title,desc,img){
+  var q=new URLSearchParams(); q.set(kind,String(id));
+  if(title)q.set("t",title.slice(0,90)); if(desc)q.set("d",desc.slice(0,180));
+  if(img)q.set("img",img);
+  return BM_SITE+"/share?"+q.toString();}
+function sharePost(id){
+  var p=(typeof posts!=="undefined"?posts:[]).filter(function(x){return String(x.id)===String(id);})[0];
+  var a=p&&typeof authorOf==="function"?authorOf(p):{name:"BondhuMatch"};
+  var caption=p?(p.text||p.caption||""):"";
+  var title=(a.name||"BondhuMatch")+" "+L("shared a post on BondhuMatch 💘","BondhuMatch এ পোস্ট করেছে 💘","ne BondhuMatch par post kiya 💘");
+  var desc=caption||L("Tap to see the photo, match and message. 18+ only.","ছবি দেখতে, ম্যাচ ও মেসেজ করতে ক্লিক করুন। শুধু ১৮+।","Photo dekhne, match aur message ke liye tap karo. 18+ only.");
+  var img=bmPostPhoto(p);
+  openShareSheet({title:title,desc:desc,img:img,url:bmShareURL("post",id,title,desc,img)});}
+function shareProfile(id){
+  var u=null;
+  if(id==="me"||(typeof me!=="undefined"&&id===me.id))u={name:me.name,age:me.age,city:me.city,bio:me.bio,photo:me.photo,tags:me.tags};
+  else if(typeof person==="function")u=person(id);
+  if(!u&&typeof posts!=="undefined"){var p=posts.filter(function(x){return String(x.author)===String(id);})[0];
+    if(p&&typeof authorOf==="function")u=authorOf(p);}
+  u=u||{name:"BondhuMatch"};
+  var title=(u.name||"BondhuMatch")+(u.age?", "+u.age:"")+(u.city?" · "+u.city:"")+" — BondhuMatch 💘";
+  var desc=u.bio||((u.tags&&u.tags.length)?u.tags.join(", "):L("BondhuMatch e profile dekho, match koro, message koro. 18+ only.","BondhuMatch এ প্রোফাইল দেখো, ম্যাচ করো, মেসেজ করো। শুধু ১৮+।","BondhuMatch par profile dekho, match karo. 18+ only."));
+  var img=bmHttpsImg(u.photo||"");
+  openShareSheet({title:title,desc:desc,img:img,url:bmShareURL("profile",id,title,desc,img)});}
+function openShareSheet(d){
+  window._bmShare=d;
+  var preview=d.img||(BM_SITE+"/og-image.png");
+  openSheet('<h3>↗ '+L("Share","শেয়ার করুন","Share karo")+'</h3>'
+   +'<div class="sharePreview"><img src="'+esc(preview)+'" alt="Share preview"><div class="spBody"><b>'+esc(d.title)+'</b><small>'+esc(d.desc)+'</small><small>bondhu-match.vercel.app</small></div></div>'
+   +'<p style="font-size:13px">'+L("Wherever you share, this big picture will show. Tap opens BondhuMatch.","যেখানে শেয়ার করবে, এই বড় ছবিটাই দেখাবে। ক্লিক করলে BondhuMatch খুলবে।","Jahan share karoge, yahi badi photo dikhegi. Tap karne par BondhuMatch khulega.")+'</p>'
+   +'<div class="shareGrid">'
+   +'<button class="wa" onclick="shareTo(\'wa\')">💬 WhatsApp</button>'
+   +'<button class="fb" onclick="shareTo(\'fb\')">f Facebook</button>'
+   +'<button class="tg" onclick="shareTo(\'tg\')">✈️ Telegram</button>'
+   +'<button class="cp" onclick="shareTo(\'copy\')">📋 '+L("Copy link","লিংক কপি","Link copy")+'</button>'
+   +'</div>'
+   +(navigator.share?'<button class="btn" style="margin-top:10px" onclick="shareTo(\'native\')">📤 '+L("More apps…","আরো অ্যাপ…","Aur apps…")+'</button>':"")
+   +'<button class="btn ghost" style="margin-top:10px" onclick="closeSheet()">'+L("Close","বন্ধ করুন","Band karo")+'</button>');}
+function shareTo(app){
+  var d=window._bmShare; if(!d)return;
+  var text=d.title+"\n"+d.desc, u=encodeURIComponent(d.url), t=encodeURIComponent(text);
+  if(app==="wa")window.open("https://wa.me/?text="+encodeURIComponent(text+"\n"+d.url),"_blank");
+  else if(app==="fb")window.open("https://www.facebook.com/sharer/sharer.php?u="+u,"_blank");
+  else if(app==="tg")window.open("https://t.me/share/url?url="+u+"&text="+t,"_blank");
+  else if(app==="native"&&navigator.share){navigator.share({title:d.title,text:d.desc,url:d.url}).catch(function(){});}
+  else if(app==="copy"){
+    var done=function(){toast(L("Link copied 📋 Paste it anywhere — big picture will show.","লিংক কপি হয়েছে 📋 যেখানে পেস্ট করবে বড় ছবি দেখাবে।","Link copy ho gaya 📋 Jahan paste karoge badi photo dikhegi."));};
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(d.url).then(done).catch(function(){bmCopyFallback(d.url);done();});
+    else{bmCopyFallback(d.url);done();}}}
+function bmCopyFallback(text){var ta=document.createElement("textarea");ta.value=text;ta.style.position="fixed";ta.style.opacity="0";
+  document.body.appendChild(ta);ta.select();try{document.execCommand("copy");}catch(e){}ta.remove();}
+/* deep link: /?post=ID or /?profile=ID (from shared link) */
+(function(){
+  var q; try{q=new URLSearchParams(location.search);}catch(e){return;}
+  var postId=q.get("post"), profId=q.get("profile");
+  if(!postId&&!profId)return;
+  var tries=0;
+  var iv=setInterval(function(){
+    tries++;
+    var app=document.getElementById("appWrap");
+    if(!app||app.classList.contains("hidden")){if(tries>120)clearInterval(iv);return;}
+    if(postId){
+      var el=document.querySelector('[data-post-id="'+postId.replace(/"/g,"")+'"]');
+      if(el){clearInterval(iv);if(typeof go==="function")go("feed");
+        el=document.querySelector('[data-post-id="'+postId.replace(/"/g,"")+'"]')||el;
+        el.scrollIntoView({behavior:"smooth",block:"center"});
+        el.classList.add("postHighlight");
+        setTimeout(function(){el.classList.remove("postHighlight");},3500);return;}
+    }
+    if(profId&&typeof openUserProfile==="function"&&typeof me!=="undefined"&&me.name){
+      clearInterval(iv);openUserProfile(profId);return;}
+    if(tries>120)clearInterval(iv);
+  },500);
+})();
 </script>
 <link rel="stylesheet" href="live.css">
 <script src="config.js"></script>

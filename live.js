@@ -715,7 +715,7 @@ window.renderFeed=function(){
     var pend=(p.status==="pending")?'<span class="pendingBadge">'
       +L3("PENDING APPROVAL","অনুমোদনের অপেক্ষায়","PENDING")+"</span>":"";
     var off=a.official?'<span class="officialBadge">ADMIN</span>':"";
-    return '<article class="card"><div class="postHead"><button class="profileLink" onclick="openUserProfile(\''+p.author+'\')">'+avaHTML(a,"avaSm")
+    return '<article class="card" data-post-id="'+p.id+'"><div class="postHead"><button class="profileLink" onclick="openUserProfile(\''+p.author+'\')">'+avaHTML(a,"avaSm")
       +'<span class="grow"><b>'+escHtml(a.name)+vb+off+pend+"</b><small>"+escHtml(p.time||"")
       +(a.city?" · "+escHtml(a.city):"") +(a.online?' · <span style="color:#12b76a;font-weight:900">● '+L3("Online","অনলাইন","Online")+"</span>":"")+"</small></span></button>"
       +(!mine&&!a.official?followBtnHTML(p.author)+favBtnHTML(p.author):"")
@@ -727,7 +727,7 @@ window.renderFeed=function(){
       +(liked?"♥":"♡")+" "+likeCount+"</button>"
       +'<button onclick="toggleComments(\''+p.id+'\')">💬 '+(p.comments||[]).length+"</button>"
       +'<button onclick="sendGift()">🎁 '+L3("Gift","গিফট","Gift")+"</button>"
-      +'<button onclick="sharePost()">↗ '+L3("Share","শেয়ার","Share")+"</button></div>"
+      +'<button onclick="sharePost(\''+p.id+'\')">↗ '+L3("Share","শেয়ার","Share")+"</button></div>"
       +'<div class="comments hidden" id="comments-'+p.id+'">'+comments
       +'<div class="addComment"><input id="commentInput-'+p.id+'" placeholder="'+t("commentPh")+'" '
       +'onkeydown="if(event.key===\'Enter\')addComment(\''+p.id+'\')">'
@@ -1158,7 +1158,7 @@ window.renderProfile=function(){
     if(me.photo)tiles+='<div class="g"><img src="'+escHtml(me.photo)+'" alt="Profile photo"></div>';
     myPosts.forEach(function(p){
       (p.photos||[]).forEach(function(u){
-        tiles+='<div class="g"><img src="'+escHtml(u)+'" alt="My post photo"></div>';
+        tiles+='<div class="g" style="position:relative"><img src="'+escHtml(u)+'" alt="My post photo"><button class="ppShare" onclick="sharePost(\''+p.id+'\')" aria-label="Share post">↗</button></div>';
       });
     });
     tiles+='<label class="g" for="postPhoto" style="background:var(--soft);color:var(--rose);cursor:pointer" '
@@ -1194,7 +1194,8 @@ window.renderDeck=function(){
   if(deck&&p&&!$id("deckSocial")){
     var d=document.createElement("div");d.id="deckSocial";d.className="deckSocial";
     d.innerHTML='<button class="followBtn" onclick="openUserProfile(\''+p.id+'\')">👁 '
-      +L3("Profile","প্রোফাইল","Profile")+"</button>"+followBtnHTML(p.id)+favBtnHTML(p.id);deck.appendChild(d);
+      +L3("Profile","প্রোফাইল","Profile")+"</button>"+followBtnHTML(p.id)+favBtnHTML(p.id)
+      +'<button class="followBtn" onclick="shareProfile(\''+p.id+'\')">↗ '+L3("Share","শেয়ার","Share")+"</button>";deck.appendChild(d);
   }
 };
 var _renderStoriesLive=window.renderStories;
@@ -1482,7 +1483,7 @@ var _openUserProfileDemo=window.openUserProfile;
 function profileSheetHTML(u,id,userPosts){
   var tiles=(userPosts||[]).map(function(x){
     var ph=(x.photos&&x.photos[0])||x.img||(x.slides&&x.slides[0]&&x.slides[0].img);
-    return ph?'<img src="'+escHtml(ph)+'" alt="Post photo">'
+    return ph?'<span class="ppTile"><img src="'+escHtml(ph)+'" alt="Post photo"><button class="ppShare" onclick="sharePost(\''+x.id+'\')" aria-label="Share post">↗</button></span>'
       :'<div class="ppArt" style="background:'+GRADS[(x.grad||0)%GRADS.length]+'">'+escHtml(x.art||"💘")+"</div>";
   }).join("");
   var isMe=liveUser&&id===liveUser.uid;
@@ -1517,6 +1518,7 @@ function profileSheetHTML(u,id,userPosts){
        +'<span onclick="setTimeout(function(){openUserProfile(\''+id+'\')},80)">'+favBtnHTML(id)+"</span></div>"
        +'<button class="btn ghost" onclick="openReport(\''+id+'\',\'profile\')">⚠️ '
        +L3("Report / Block","রিপোর্ট / ব্লক","Report / Block")+"</button>")
+    +'<button class="btn ghost" onclick="shareProfile(\''+id+'\')">↗ '+L3("Share profile","প্রোফাইল শেয়ার","Profile share")+"</button>"
     +'<button class="btn ghost" onclick="closeSheet()">'+L3("Close","বন্ধ করুন","Band karo")+"</button></div>";
 }
 window.openUserProfile=function(id){
