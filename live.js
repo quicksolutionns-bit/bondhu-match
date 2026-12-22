@@ -22,7 +22,8 @@ var settings={msgFree:50,msgRefer:100,referUnlimited:6,referPopupHours:6,announc
   adLink:"https://uplcm.com/4/12546147",adLink2:"https://asiaso.org/4/22083a58cf979b576ea12000ab19574f",adReward:5,adDailyCap:10,adWaitSec:15,
   socialBarOn:true,socialBarDelaySec:10,socialBarCap24h:4,popunderOn:true,popunderCap24h:1,pwaInstallOn:true,browserNotifOn:true,
   scrollAdOn:true,scrollAdFirstAt:5,scrollAdSecondAt:20,scrollAdReward:20,scrollAdWaitSec:40,scrollAdDailyCap:4,
-  maintenanceOn:false,maintenanceMsg:"",dailyPrompt:"",reportFlagThreshold:3};
+  maintenanceOn:false,maintenanceMsg:"",dailyPrompt:"",reportFlagThreshold:3,
+  newPostNotifOn:true,newPostNotifDailyCap:15,newPostNotifCooldownMin:10};
 var unsubs=[], listenersUid=null, livePostIds={}, incomingLikes={}, outgoingSwipes={};
 /* feed pagination: latest page realtime, scroll korle limit bare (sob post) */
 var feedDeepPost="";
@@ -35,6 +36,8 @@ var FEED_PAGE=60, feedLimit=FEED_PAGE, feedRawCount=0, feedEnded=false,
 var PEOPLE_PAGE=60, peopleLimit=PEOPLE_PAGE, peopleRawCount=0, peopleEnded=false,
     peopleLoadingMore=false, peopleUnsub=null, peopleSearch="", peopleLoadAll=false,
     peopleLoadFailed=false, pendingPeopleAction=null;
+var personalNotifs=[], postAlerts=[], postAlertFirst=true, postAlertRead={};
+try{postAlertRead=JSON.parse(localStorage.getItem("bmPostAlertRead")||"{}");}catch(e){postAlertRead={};}
 var matchIdByOther={}, lastRead={}, follows={}, followerCount=0, followerIds=[], msgReqIn={}, msgReqOut={}, stories=[], storySeen={}, prevOnline={}, presenceTimer=null, spotIdx=0, spotTimer=null;
 try{lastRead=JSON.parse(localStorage.getItem("bmLastRead")||"{}");}catch(e){lastRead={};}
 try{storySeen=JSON.parse(localStorage.getItem("bmStorySeen")||"{}");}catch(e){storySeen={};}
@@ -215,6 +218,11 @@ function listenSettings(){
       settings.maintenanceMsg=(typeof d.maintenanceMsg==="string")?d.maintenanceMsg.slice(0,300):"";
       settings.dailyPrompt=(typeof d.dailyPrompt==="string")?d.dailyPrompt.slice(0,280):"";
       settings.reportFlagThreshold=(typeof d.reportFlagThreshold==="number"&&d.reportFlagThreshold>=1)?Math.floor(d.reportFlagThreshold):3;
+      settings.newPostNotifOn=d.newPostNotifOn!==false;
+      settings.newPostNotifDailyCap=(typeof d.newPostNotifDailyCap==="number")
+        ?Math.min(15,Math.max(10,Math.floor(d.newPostNotifDailyCap))):15;
+      settings.newPostNotifCooldownMin=(typeof d.newPostNotifCooldownMin==="number"&&d.newPostNotifCooldownMin>=0)
+        ?Math.min(180,Math.floor(d.newPostNotifCooldownMin)):10;
     }
     applySettings();
   },function(){/* defaults stay */});
@@ -235,10 +243,13 @@ function applySettings(){
     if(typeof window.bmSocialBarSettingsChanged==="function")window.bmSocialBarSettingsChanged();
     if(typeof window.bmPopunderSettingsChanged==="function")window.bmPopunderSettingsChanged();
     BM.maintenanceOn=settings.maintenanceOn;BM.maintenanceMsg=settings.maintenanceMsg;
+    BM.newPostNotifOn=settings.newPostNotifOn;BM.newPostNotifDailyCap=settings.newPostNotifDailyCap;
+    BM.newPostNotifCooldownMin=settings.newPostNotifCooldownMin;
     window.BM_DAILY_PROMPT=settings.dailyPrompt||"";
     if(typeof renderBM5==="function")renderBM5();
   }
   syncMsgCounter();applyMaintenance();
+  if(isLive()&&typeof mergeNotifs==="function")mergeNotifs();
   if(isLive()&&typeof renderFeed==="function")renderFeed();
   if(isLive()&&typeof renderHub==="function")renderHub();
 }
@@ -396,6 +407,15 @@ function loadProfile(user){
   function finish(data){
     if(stale())return;
     profile=Object.assign({referCount:0,msgUsed:0,blocked:[],interests:[]},data);
+    /* Message restriction nai: purono matches/nobody thakleo sobai
+       message korte parbe — nijer doc everyone e migrate hoye jay.
+       Block/ban safety rules ei thake. */
+    if(profile.msgPrivacy!=="everyone"){
+      profile.msgPrivacy="everyone";
+      try{localStorage.setItem("bmMsgPrivacy","everyone");}catch(e){}
+      db.collection("bondhu_users").doc(uid)
+        .update({msgPrivacy:"everyone"}).catch(function(){});
+    }
     if(profile.banned||profile.status==="banned"){
       toast(L3("⛔ This account is banned. Contact admin.","⛔ এই অ্যাকাউন্ট ব্যান করা হয়েছে। অ্যাডমিনের সাথে যোগাযোগ করুন।","⛔ Account banned hai."));
       profileLoadUid=null;liveUser=null;profile=null;stopListeners();
@@ -833,6 +853,111 @@ function notifyUser(toUid,icon,text,type){
 function browserNotify(title,body,url,tag){
   if(typeof window.bmPwaNotify==="function")window.bmPwaNotify(title,body,url,tag);
 }
+/* ---------- new-post broadcast notification (sob user) ----------
+   Ekta post = bondhu_post_alerts/{postId} ekta doc (fan-out na, tai
+   user barleo write barbe na). Sob signed-in user listener diye pay;
+   nijer post baad, dine admin cap (10-15) + per-author 3/day +
+   browser cooldown. In-app list ei doc thekei merge hoy. */
+function dhakaDay(ms){
+  try{return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Dhaka",
+    year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(ms||Date.now()));}
+  catch(e){return new Date(ms||Date.now()).toISOString().slice(0,10);}
+}
+function newPostPref(){
+  if(profile&&typeof profile.notifyNewPost==="boolean")return profile.notifyNewPost;
+  if(profile&&typeof profile.notifyFollowPost==="boolean")return profile.notifyFollowPost;
+  return true;
+}
+function postAlertEligible(a){
+  if(!settings.newPostNotifOn||!newPostPref())return false;
+  if(!a||!a.postId||!a.author)return false;
+  if(liveUser&&(a.author===liveUser.uid
+     ||(profile&&profile.mergedFromUid&&a.author===profile.mergedFromUid)))return false;
+  if(blocked[a.author])return false;
+  return true;
+}
+/* dine cap: chronological prothom N ta (per-author max 3) — pore
+   asha spam post alert list eo dhukbe na */
+function cappedPostAlerts(){
+  var cap=settings.newPostNotifDailyCap||15, byDay={}, out=[];
+  postAlerts.filter(postAlertEligible)
+    .slice().sort(function(x,y){return (x._ms||0)-(y._ms||0);})
+    .forEach(function(a){
+      var day=dhakaDay(a._ms||Date.now());
+      byDay[day]=byDay[day]||{total:0,authors:{}};
+      var st=byDay[day];
+      if(st.total>=cap)return;
+      if((st.authors[a.author]||0)>=3)return;
+      st.total++;st.authors[a.author]=(st.authors[a.author]||0)+1;
+      out.push(a);
+    });
+  return out;
+}
+function mergeNotifs(){
+  var alerts=cappedPostAlerts().map(function(a){
+    return {id:"postalert_"+a.postId,icon:"📸",
+      text:"<b>"+escHtml(a.authorName||"Someone")+"</b> "
+        +L3("shared a new post 📸 Tap to see it.",
+            "নতুন পোস্ট করেছে 📸 দেখতে চাপুন।",
+            "ne naya post kiya 📸 Dekhne ke liye tap karo.")
+        +(a.caption?' <span style="opacity:.75">'+escHtml(String(a.caption).slice(0,80))+"</span>":""),
+      time:relTime(a._ms)||L3("Just now","এখনই","abhi"),
+      read:!!postAlertRead[a.postId],_type:"new_post",_ms:a._ms||0,
+      _postAlert:true,postId:a.postId};
+  });
+  notifs=personalNotifs.concat(alerts)
+    .sort(function(x,y){return (y._ms||0)-(x._ms||0);});
+  if(typeof renderNotifs==="function")renderNotifs();
+  if(typeof renderBadges==="function")renderBadges();
+}
+function savePostAlertRead(){
+  try{localStorage.setItem("bmPostAlertRead",JSON.stringify(postAlertRead));}catch(e){}
+}
+/* browser notification delivery state: dine cap + cooldown + author cap */
+function maybeBrowserPostAlert(a){
+  if(!postAlertEligible(a))return;
+  if(!a._ms||Date.now()-a._ms>10*60*1000)return; /* purono post e popup na */
+  var day=dhakaDay(), st={day:day,count:0,lastAt:0,authors:{},ids:{}};
+  try{var raw=JSON.parse(localStorage.getItem("bmNewPostNotifState")||"null");
+      if(raw&&raw.day===day)st=raw;}catch(e){}
+  if(st.ids&&st.ids[a.postId])return;
+  if((st.count||0)>=(settings.newPostNotifDailyCap||15))return;
+  if(((st.authors||{})[a.author]||0)>=3)return;
+  var cool=(settings.newPostNotifCooldownMin||0)*60*1000;
+  if(cool&&st.lastAt&&Date.now()-st.lastAt<cool)return;
+  browserNotify("Fantasy BD 📸",
+    (a.authorName||"Someone")+L3(" shared a new post"," নতুন পোস্ট করেছে"," ne naya post kiya")
+      +(a.caption?" — "+String(a.caption).slice(0,70):""),
+    "/?source=pwa&post="+a.postId,"post-"+a.postId);
+  st.count=(st.count||0)+1;st.lastAt=Date.now();
+  st.authors=st.authors||{};st.authors[a.author]=(st.authors[a.author]||0)+1;
+  st.ids=st.ids||{};st.ids[a.postId]=1;
+  try{localStorage.setItem("bmNewPostNotifState",JSON.stringify(st));}catch(e){}
+}
+function createPostAlert(postId,caption){
+  if(!isLive()||!postId||!settings.newPostNotifOn)return;
+  db.collection("bondhu_post_alerts").doc(postId).set({
+    postId:postId,author:liveUser.uid,
+    authorName:String(profile.name||"User").slice(0,80),
+    official:false,caption:String(caption||"").slice(0,120),
+    ts:firebase.firestore.FieldValue.serverTimestamp()
+  }).catch(function(){});
+}
+window.bmOpenPost=function(postId){
+  postId=safeId(postId);if(!postId)return;
+  if(typeof go==="function")go("feed");
+  var tries=0;
+  var iv=setInterval(function(){
+    tries++;
+    var el=document.querySelector('[data-post-id="'+postId+'"]');
+    if(el){
+      clearInterval(iv);
+      el.scrollIntoView({behavior:"smooth",block:"center"});
+      el.classList.add("postHighlight");
+      setTimeout(function(){el.classList.remove("postHighlight");},3500);
+    }else if(tries>40)clearInterval(iv);
+  },400);
+};
 function safePhoto(u){return (typeof u==="string"&&(/^(data:image\/(jpeg|png|webp);base64,|https:\/\/)/.test(u)))?u:null;}
 function safeId(x){return (typeof x==="string"&&/^[A-Za-z0-9_-]+$/.test(x))?x:"";}
 function userToPerson(uid,d){
@@ -847,7 +972,7 @@ function userToPerson(uid,d){
     country:d.country||"Bangladesh",language:d.language||"Bangla",
     premium:!!d.premium,verified:!!d.verified,wishlist:Array.isArray(d.wishlist)?d.wishlist:[],wishlistPublic:d.wishlistPublic!==false,points:Number(d.points)||0,streak:Number(d.streak)||0,
     createdMs:d.createdAt&&d.createdAt.toMillis?d.createdAt.toMillis():0,
-    msgPrivacy:(d.msgPrivacy==="matches"||d.msgPrivacy==="nobody")?d.msgPrivacy:"everyone"
+    msgPrivacy:"everyone",msgBlocked:!!(d.banned||d.status==="banned")
   };
 }
 function postToLocal(id,d){
@@ -897,21 +1022,8 @@ function subscribeFeed(uid,onErr){
      Limit page page kore nijei bare jotokkhon sob post na ashe. */
   feedUnsub=db.collection("bondhu_posts")
     .limit(feedLimit).onSnapshot(function(snap){
-      if(!feedFirst){
-        snap.docChanges().forEach(function(ch){
-          if(ch.type!=="added")return;
-          var d=ch.doc.data()||{};
-          if(d.author===uid||d.approved===false||d.hidden||blocked[d.author])return;
-          /* load-more e purono post "added" hoy — shudhu sotti notun post e notify */
-          var ms=d.createdAt&&d.createdAt.toMillis?d.createdAt.toMillis():0;
-          if(!ms||Date.now()-ms>2*60*1000)return;
-          if(d.official||follows[d.author]){
-            browserNotify("Fantasy BD \uD83D\uDC98",
-              (d.authorName||"Someone")+L3(" shared a new post"," \u09a8\u09a4\u09c1\u09a8 \u09aa\u09cb\u09b8\u09cd\u099f \u0995\u09b0\u09c7\u099b\u09c7"," ne naya post kiya"),
-              "/?source=pwa&post="+ch.doc.id,"post-"+ch.doc.id);
-          }
-        });
-      }
+      /* new-post notification ekhn bondhu_post_alerts listener theke
+         ashe (sob user, cap/cooldown shoho) — ekhane dile duplicate hoto */
       feedFirst=false;
       feedRawCount=snap.size;
       feedEnded=snap.size<feedLimit;
@@ -1032,6 +1144,7 @@ function startListeners(){
       toast(L3("⛔ This account is banned.","⛔ এই অ্যাকাউন্ট ব্যান করা হয়েছে।","⛔ Account banned."));
       window.logout();return;
     }
+    d.msgPrivacy="everyone"; /* legacy matches/nobody ignore */
     profile=Object.assign({},profile,d);
     blocked={};(profile.blocked||[]).forEach(function(x){blocked[x]=true;});
     syncMsgCounter();
@@ -1195,7 +1308,7 @@ function startListeners(){
           expiresMs:exp,viewedBy:d.viewedBy||[],hidden:!!d.hidden});});
       if(typeof renderStories==="function")renderStories();
     },onErr));
-  /* notifications */
+  /* notifications (personal) */
   var notifFirst=true;
   unsubs.push(db.collection("bondhu_notifications").where("to","==",uid)
     .limit(60).onSnapshot(function(snap){
@@ -1204,7 +1317,7 @@ function startListeners(){
           if(ch.type!=="added")return;
           var d=ch.doc.data()||{};
           if(d.read)return;
-          if(d.type==="new_post"&&profile&&profile.notifyFollowPost===false)return;
+          if(d.type==="new_post")return; /* broadcast alert handle kore, duplicate na */
           browserNotify("Fantasy BD "+(d.icon||"🔔"),String(d.text||"").slice(0,110),
             "/?source=pwa&view=alerts","notif-"+ch.doc.id);
         });
@@ -1213,21 +1326,41 @@ function startListeners(){
       var list=[];
       snap.forEach(function(doc){
         var d=doc.data()||{};
+        if(d.type==="new_post")return; /* purono follower-only alert, ekhn broadcast */
         list.push({id:doc.id,icon:d.icon||"🔔",
           text:escHtml(d.text||""),
           time:relTime(d.ts)||L3("Just now","এখনই","abhi"),
           read:!!d.read,_type:d.type||'',
           _ms:d.ts&&d.ts.toMillis?d.ts.toMillis():0});
       });
-      list=list.filter(function(n){
-        if(!profile)return true;
-        if(n._type==="new_post"&&profile.notifyFollowPost===false)return false;
-        return true;
+      personalNotifs=list;
+      mergeNotifs();
+    },onErr));
+  /* new-post broadcast alerts: sob user, dine cap/cooldown */
+  postAlertFirst=true;
+  unsubs.push(db.collection("bondhu_post_alerts")
+    .orderBy("ts","desc").limit(80).onSnapshot(function(snap){
+      var added=[];
+      snap.forEach(function(doc){
+        var d=doc.data()||{};
+        added.push({postId:safeId(d.postId||doc.id),author:safeId(d.author),
+          authorName:d.authorName||"Someone",official:!!d.official,
+          caption:d.caption||"",
+          _ms:d.ts&&d.ts.toMillis?d.ts.toMillis():0});
       });
-      list.sort(function(a,b){return b._ms-a._ms;});
-      notifs=list;
-      if(typeof renderNotifs==="function")renderNotifs();
-      if(typeof renderBadges==="function")renderBadges();
+      postAlerts=added;
+      if(!postAlertFirst){
+        snap.docChanges().forEach(function(ch){
+          if(ch.type!=="added")return;
+          var d=ch.doc.data()||{};
+          maybeBrowserPostAlert({postId:safeId(d.postId||ch.doc.id),
+            author:safeId(d.author),authorName:d.authorName||"Someone",
+            caption:d.caption||"",
+            _ms:d.ts&&d.ts.toMillis?d.ts.toMillis():Date.now()});
+        });
+      }
+      postAlertFirst=false;
+      mergeNotifs();
     },onErr));
 }
 function rebuildDeck(){
@@ -1526,7 +1659,7 @@ window.publishPost=function(){
         profile.name+" shared a post on Fantasy BD 💘",
         caption||"Tap to see the photo, match and message. 18+ only.",
         savedUrls[0]);
-    notifyFollowersNewPost();
+    if(ref&&!settings.postApproval)createPostAlert(ref.id,caption);
     $id("postCaption").value="";
     if(typeof clearPostPhoto==="function")clearPostPhoto();
     window.bmReelComposer(false);toast(settings.postApproval
@@ -1726,16 +1859,15 @@ function likePerson(id){
 }
 window.bmLikeFromMsg=function(id){likePerson(id);};
 function msgPrivacyOf(p){
-  return (p&&(p.msgPrivacy==="matches"||p.msgPrivacy==="nobody"))?p.msgPrivacy:"everyone";
+  return "everyone"; /* restriction nai — legacy matches/nobody ignore */
 }
-/* Direct message: accept lagbe na. Privacy: everyone (default) /
-   matches (sudhu mutual match) / nobody (keu na). Block sobsomoy kaj kore. */
+/* Direct message: sobai sobaire, match/accept/privacy restriction nai.
+   Shudhu block/ban safety: ami block korechi, se amake block koreche
+   (msgBlocked, fresh check e boshe), ba account banned hole bondho. */
 function canMessagePerson(p){
   if(!p||blocked[p.id])return false;
-  var priv=msgPrivacyOf(p);
-  if(priv==="everyone")return true;
-  if(priv==="matches")return !!(matches[p.id]&&matches[p.id].matched);
-  return false; /* nobody */
+  if(p.msgBlocked||p.status==="banned")return false;
+  return true;
 }
 function ensureDirectChat(p){
   if(matches[p.id])return Promise.resolve(true);
@@ -1782,25 +1914,19 @@ function openDirectChat(p){
     return true;
   }).catch(function(e){
     delete matches[p.id];delete matchIdByOther[p.id];
-    toast("🔒 "+L3("This person is not accepting messages right now.",
-      "এই ব্যক্তি এখন মেসেজ নিচ্ছেন না।","Ye abhi message nahi le raha."));
+    toast("⚠️ "+L3("Chat could not be opened — this account may be blocked or banned. Try again.",
+      "চ্যাট খোলা যায়নি — অ্যাকাউন্ট ব্লক/ব্যান থাকতে পারে। আবার চেষ্টা করুন।","Chat nahi khula — account blocked/banned ho sakta hai. Phir try karo."));
     return false;
   });
 }
 function msgPrivacySheet(p){
-  var priv=msgPrivacyOf(p);
+  /* Ekhn shudhu block/ban holei ashe — privacy restriction nai. */
   var head='<div style="text-align:center">'+avaHTML(p,"avaLg")+"<h3>"+escHtml(p.name)
     +(p.age?", "+p.age:"")+'</h3><p class="sub">📍 '+escHtml(p.city||"")+"</p></div>";
-  openSheet(head+"<p>🔒 <b>"+escHtml(p.name)+"</b> "
-    +(priv==="nobody"
-      ?L3("has turned messages off for everyone.",
-          "সবার জন্য মেসেজ বন্ধ করে রেখেছেন।","ne sabke liye message band rakha hai.")
-      :L3("only accepts messages from people they matched with. Like them — if they like you back, chat opens instantly.",
-          "শুধু ম্যাচ করা মানুষের মেসেজ নেন। লাইক করুন — সে লাইক ফেরত দিলেই চ্যাট খুলবে।",
-          "sirf match walo ka message leta hai. Like karo — like back aate hi chat khulega."))
+  openSheet(head+"<p>🚫 <b>"+escHtml(p.name)+"</b> "
+    +L3("— messaging is unavailable because this account is blocked or banned.",
+        "— এই অ্যাকাউন্ট ব্লক/ব্যান থাকায় মেসেজ করা যাবে না।","— account blocked/banned hai, message nahi ho sakta.")
     +'</p><div class="stack">'
-    +(priv==="nobody"?"":'<button class="btn" onclick="bmLikeFromMsg(\''+p.id+'\')">♥ '
-      +L3("Like to match","ম্যাচ করতে লাইক করুন","Match ke liye like karo")+"</button>")
     +'<button class="btn ghost" onclick="openUserProfile(\''+p.id+'\')">👁 '
     +L3("View profile","প্রোফাইল দেখুন","Profile dekho")+"</button>"
     +'<button class="btn ghost" onclick="openReport(\''+p.id+'\',\'profile\')">⚠️ '
@@ -1820,18 +1946,18 @@ window.bmMessage=function(id){
   if(blocked[id]){toast(L3("This user is blocked 🚫","এই ইউজার ব্লক করা 🚫","User blocked hai 🚫"));return Promise.resolve(false);}
   var p=ensurePerson(id);
   function go(){
-    if(matches[id]){if(typeof closeSheet==="function")closeSheet();seedLegacyRequest(id);openChat(id);return Promise.resolve(true);} /* purono chat history/report dekha jabe, send privacy diye block hobe */
+    if(matches[id]){if(typeof closeSheet==="function")closeSheet();seedLegacyRequest(id);openChat(id);return Promise.resolve(true);} /* purono chat khulbe, send e block/ban check hobe */
     if(!canMessagePerson(p)){msgPrivacySheet(p);return Promise.resolve(false);}
     return openDirectChat(p); /* accept charai direct chat */
   }
   if(isLive()&&!matches[id]){
-    /* fresh privacy + recipient block check (people list purono hote pare) */
+    /* fresh recipient block/ban check (people list purono hote pare) */
     return db.collection("bondhu_users").doc(id).get().then(function(doc){
       if(doc.exists){
         var d=doc.data()||{};
-        p.msgPrivacy=(d.msgPrivacy==="matches"||d.msgPrivacy==="nobody")?d.msgPrivacy:"everyone";
-        if(Array.isArray(d.blocked)&&d.blocked.indexOf(liveUser.uid)>-1)p.msgPrivacy="nobody";
-        if(d.banned||d.status==="banned")p.msgPrivacy="nobody";
+        p.msgPrivacy="everyone"; /* legacy matches/nobody ignore */
+        p.msgBlocked=(Array.isArray(d.blocked)&&d.blocked.indexOf(liveUser.uid)>-1)
+          ||!!d.banned||d.status==="banned";
       }
       return go();
     }).catch(function(){return go();});
@@ -2115,8 +2241,8 @@ window.renderMatches=function(){
         &&!(isLive()&&p.id===liveUser.uid);}).slice(0,6);
     html+='<div class="empty"><div class="big">💬</div><h3>'
       +L3("No chats yet — message anyone","এখনো চ্যাট নেই — কাউকে মেসেজ করুন","Abhi chat nahi — kisi ko message karo")
-      +"</h3><p>"+L3("Tap Message on any profile and chat directly — no match or accept needed. Their privacy setting may limit who can message.",
-        "যেকোনো প্রোফাইলে Message চাপলেই সরাসরি চ্যাট — ম্যাচ বা গ্রহণ লাগবে না। তার প্রাইভেসি সেটিং অনুযায়ী সীমা থাকতে পারে।",
+      +"</h3><p>"+L3("Tap Message on any profile and chat directly — everyone can message everyone, no match or accept needed.",
+        "যেকোনো প্রোফাইলে Message চাপলেই সরাসরি চ্যাট — সবাই সবাইকে মেসেজ করতে পারবে, ম্যাচ বা গ্রহণ লাগবে না।",
         "Kisi profile par Message dabate hi direct chat — match ya accept nahi chahiye.")
       +'</p><button class="btn small" onclick="go(\'discover\')">💘 '+t("navDiscover")+"</button></div>";
     if(sug.length){
@@ -2161,8 +2287,8 @@ window.sendChat=function(){
   }
   if(blocked[other]){toast(L3("This user is blocked 🚫","এই ইউজার ব্লক করা 🚫","User blocked hai 🚫"));return;}
   if(!canMessagePerson(ensurePerson(other))){
-    toast("🔒 "+L3("This person is not accepting messages right now.",
-      "এই ব্যক্তি এখন মেসেজ নিচ্ছেন না।","Ye abhi message nahi le raha."));return;}
+    toast("🚫 "+L3("Message blocked — this account is blocked or banned.",
+      "মেসেজ ব্লক — এই অ্যাকাউন্ট ব্লক/ব্যান করা।","Message blocked — account blocked/banned hai."));return;}
   var premium=unlimitedNow();
   var left=(typeof msgLeft==="function")?msgLeft():99;
   if(!premium&&left<=0){window.openMsgLimit();return;}
@@ -2188,8 +2314,8 @@ window.sendChat=function(){
     profile.msgUsed=Math.max(0,(profile.msgUsed||1)-1);syncMsgCounter();
     matches[other].msgs=matches[other].msgs.filter(function(m){return m._temp!==clientMsgId;});
     if(currentChat===other&&typeof renderChat==="function")renderChat();
-    toast("🔒 "+L3("Message could not be sent — they may have changed privacy or blocked you.",
-      "মেসেজ যায়নি — সে প্রাইভেসি বদলেছে বা ব্লক করেছে হতে পারে।","Message nahi gaya — privacy/block ho sakta hai."));
+    toast("⚠️ "+L3("Message could not be sent — they may have blocked you, or the account is banned.",
+      "মেসেজ যায়নি — সে ব্লক করেছে বা অ্যাকাউন্ট ব্যান হতে পারে।","Message nahi gaya — block/ban ho sakta hai."));
   });
   if(!premium){
     var leftNow=(typeof msgLeft==="function")?msgLeft():99;
@@ -2204,6 +2330,12 @@ window.sendChat=function(){
 window.readNotif=function(i){
   var n=notifs[i];if(!n)return;
   n.read=true;
+  if(n._postAlert&&n.postId){
+    postAlertRead[n.postId]=1;savePostAlertRead();
+    mergeNotifs();
+    window.bmOpenPost(n.postId); /* click e post khulbe */
+    return;
+  }
   if(isLive()&&n.id){
     db.collection("bondhu_notifications").doc(n.id)
       .update({read:true}).catch(function(){});
@@ -2215,12 +2347,14 @@ window.markAllRead=function(){
   if(!isLive())return O.markAllRead();
   var batch=db.batch(),count=0;
   notifs.forEach(function(n){
+    if(n._postAlert&&n.postId){postAlertRead[n.postId]=1;n.read=true;return;}
     if(!n.read&&n.id){
       batch.update(db.collection("bondhu_notifications").doc(n.id),{read:true});
       n.read=true;count++;
     }
   });
   if(count)batch.commit().catch(function(){});
+  savePostAlertRead();
   if(typeof renderNotifs==="function")renderNotifs();
   if(typeof renderBadges==="function")renderBadges();
   toast(L3("All marked as read ✓","সব পড়া হয়েছে ✓","Sab read ✓"));
@@ -2711,17 +2845,6 @@ window.bmFavorite=function(id){
   toast(on?L3("⭐ Favorite added — online alert on","⭐ প্রিয়তে যোগ হয়েছে — অনলাইন অ্যালার্ট চালু","⭐ Favorite add — online alert on")
     :L3("Removed from favorites","প্রিয় থেকে বাদ","Favorite se hataya"));
 };
-function notifyFollowersNewPost(){
-  if(!isLive())return;
-  db.collection("bondhu_follows").where("following","==",liveUser.uid).limit(300).get()
-  .then(function(snap){
-    snap.forEach(function(doc){
-      notifyUser(doc.data().follower,"📸",
-        profile.name+L3(" shared a new post 📸 Tap Alerts to see it.",
-          " নতুন পোস্ট করেছে 📸 অ্যালার্টে দেখুন।"," ne naya post kiya 📸"),"new_post");
-    });
-  }).catch(function(){});
-}
 function startPresence(){
   if(presenceTimer)clearInterval(presenceTimer);
   function beat(){
@@ -2735,7 +2858,7 @@ function startPresence(){
 }
 window.bmTogglePref=function(key){
   var def=(key==="showOnline")?false:true;
-  var val=!pref(key,def);
+  var val=(key==="notifyNewPost")?!newPostPref():!pref(key,def);
   if(profile)profile[key]=val;
   try{localStorage.setItem("bmPref_"+key,val?"1":"0");}catch(e){}
   if(isLive()){
@@ -2746,6 +2869,7 @@ window.bmTogglePref=function(key){
       .catch(function(e){toast("⚠️ "+friendlyErr(e));});
   }
   renderPrivacyBox();
+  if(key==="notifyNewPost")mergeNotifs();
   toast(key==="showOnline"
     ?(val?L3("🟢 Online show ON — matches/followers can see you online",
       "🟢 অনলাইন দেখানো চালু — ম্যাচ/ফলোয়াররা দেখবে","🟢 Online show ON")
@@ -2760,47 +2884,32 @@ function toggleRow(key,icon,title,sub,def){
     +'" aria-label="'+title+'" onclick="bmTogglePref(\''+key+'\')"></button></div>';
 }
 window.bmSetMsgPrivacy=function(val){
-  if(val!=="everyone"&&val!=="matches"&&val!=="nobody")return;
+  /* Restriction nai — purono cached button chapleo everyone-i thakbe. */
+  val="everyone";
   if(profile)profile.msgPrivacy=val;
   if(typeof BM!=="undefined")BM.msgPrivacy=val;
   try{localStorage.setItem("bmMsgPrivacy",val);}catch(e){}
   if(isLive())db.collection("bondhu_users").doc(liveUser.uid).update({msgPrivacy:val})
     .catch(function(e){toast("⚠️ "+friendlyErr(e));});
   renderPrivacyBox();
-  toast(val==="everyone"?L3("💬 Everyone can message you directly","💬 সবাই সরাসরি মেসেজ করতে পারবে","💬 Sab direct message kar sakenge")
-    :val==="matches"?L3("💘 Only matched people can message you","💘 শুধু ম্যাচ করা মানুষ মেসেজ করতে পারবে","💘 Sirf match wale message kar sakenge")
-    :L3("🔒 Messages off — nobody can message you","🔒 মেসেজ বন্ধ — কেউ মেসেজ করতে পারবে না","🔒 Message band — koi message nahi kar sakega"));
+  toast(L3("💬 Everyone can message you directly","💬 সবাই সরাসরি মেসেজ করতে পারবে","💬 Sab direct message kar sakenge"));
 };
-function myMsgPrivacy(){
-  if(profile&&(profile.msgPrivacy==="matches"||profile.msgPrivacy==="nobody"))return profile.msgPrivacy;
-  if(typeof BM!=="undefined"&&(BM.msgPrivacy==="matches"||BM.msgPrivacy==="nobody"))return BM.msgPrivacy;
-  try{var v=localStorage.getItem("bmMsgPrivacy");if(v==="matches"||v==="nobody")return v;}catch(e){}
-  return "everyone";
-}
+function myMsgPrivacy(){return "everyone";}
 function msgPrivacyRow(){
-  var cur=myMsgPrivacy();
-  function opt(val,icon,label){
-    return '<button class="chip'+(cur===val?" on":"")+'" style="flex:1" onclick="bmSetMsgPrivacy(\''+val+'\')">'
-      +icon+" "+label+"</button>";
-  }
-  return '<div style="margin:12px 0"><b>💬 '+L3("Who can message me?","কে আমাকে মেসেজ করতে পারবে?","Mujhe kaun message kar sakta hai?")
+  return '<div style="margin:12px 0"><b>💬 '+L3("Everyone can message you","সবাই আপনাকে মেসেজ করতে পারবে","Sab aapko message kar sakte hain")
     +'</b><small style="display:block;color:var(--muted);margin:4px 0 8px">'
-    +L3("Default: everyone, directly — no accept needed. Block/report always available in chat.",
-        "ডিফল্ট: সবাই, সরাসরি — গ্রহণ লাগবে না। চ্যাটে ব্লক/রিপোর্ট সবসময় আছে।",
-        "Default: sab, direct — accept nahi chahiye. Chat mein block/report hamesha hai.")
-    +'</small><div style="display:flex;gap:8px">'
-    +opt("everyone","🌍",L3("Everyone","সবাই","Sab"))
-    +opt("matches","💘",L3("Matches only","শুধু ম্যাচ","Sirf match"))
-    +opt("nobody","🔒",L3("Nobody","কেউ না","Koi nahi"))
-    +"</div></div>";
+    +L3("Direct message for everyone — no match or accept needed. Block/report always available in chat.",
+        "সবার জন্য সরাসরি মেসেজ — ম্যাচ/গ্রহণ লাগবে না। চ্যাটে ব্লক/রিপোর্ট সবসময় আছে।",
+        "Sabke liye direct message — match/accept nahi chahiye. Chat mein block/report hamesha hai.")
+    +"</small></div>";
 }
 function renderPrivacyBox(){
   var el=$id("privacyBox");if(!el)return;
   el.innerHTML='<div class="privacyCard"><h3>🔒 '
     +L3("Message, online & notification privacy","মেসেজ, অনলাইন ও নোটিফিকেশন প্রাইভেসি","Message, online aur notification privacy")
-    +'</h3><p>'+L3("You control it. Online is hidden unless you turn it on. Followers get a notification when you share a new post.",
-      "নিয়ন্ত্রণ আপনার হাতে। চালু না করলে অনলাইন দেখা যাবে না। নতুন পোস্ট করলে ফলোয়াররা নোটিফিকেশন পাবে।",
-      "Control aapke haath mein. On na karo to online nahi dikhega. Naya post par followers ko notification milega.")
+    +'</h3><p>'+L3("You control it. Online is hidden unless you turn it on. Everyone gets a new-post notification (daily limit applies).",
+      "নিয়ন্ত্রণ আপনার হাতে। চালু না করলে অনলাইন দেখা যাবে না। নতুন পোস্টে সবাই নোটিফিকেশন পাবে (দৈনিক সীমা আছে)।",
+      "Control aapke haath mein. On na karo to online nahi dikhega. Naye post par sabko notification milega (daily limit).")
     +'</p>'
     +msgPrivacyRow()
     +toggleRow("showOnline","🟢",L3("Show me online","আমাকে অনলাইন দেখাও","Mujhe online dikhao"),
@@ -2812,9 +2921,10 @@ function renderPrivacyBox(){
     +toggleRow("notifyFavoriteOnline","⭐",L3("Favorite online alert","প্রিয় প্রোফাইল অনলাইন অ্যালার্ট","Favorite online alert"),
       L3("Tell me when a ⭐ favorite comes online.",
         "⭐ প্রিয় কেউ অনলাইন হলে জানাও।","⭐ Favorite online ho to batao."),true)
-    +toggleRow("notifyFollowPost","📸",L3("New post from people I follow","ফলো করা মানুষের নতুন পোস্ট","Follow kiye logo ka naya post"),
-      L3("Notification when someone you follow posts.",
-        "ফলো করা কেউ পোস্ট করলে নোটিফিকেশন।","Follow wala post kare to notification."),true)
+    +toggleRow("notifyNewPost","📸",L3("New post notifications","নতুন পোস্টের নোটিফিকেশন","Naye post ka notification"),
+      L3("When anyone posts — max "+(settings.newPostNotifDailyCap||15)+" per day. Your own post never alerts you.",
+        "কেউ পোস্ট করলেই — দিনে সর্বোচ্চ "+(settings.newPostNotifDailyCap||15)+"টা। নিজের পোস্টে নিজে পাবেন না।",
+        "Koi bhi post kare — din mein max "+(settings.newPostNotifDailyCap||15)+". Apne post par nahi milega."),newPostPref())
     +'</div>';
 }
 window.renderFollowStats=function(){
@@ -3033,10 +3143,8 @@ function profileSheetHTML(u,id,userPosts){
         +L3("My profile","আমার প্রোফাইল","Mera profile")+"</button>"
       :'<button class="btn" onclick="bmMessage(\''+id+'\')">💬 '
           +L3("Message","মেসেজ","Message")+"</button>"
-       +(canMessagePerson(u)?"":'<p class="sub">🔒 '
-          +(msgPrivacyOf(u)==="nobody"
-            ?L3("Messages off","মেসেজ বন্ধ","Message band")
-            :L3("Matches only","শুধু ম্যাচ","Sirf match"))+"</p>")
+       +(canMessagePerson(u)?"":'<p class="sub">🚫 '
+          +L3("Blocked / banned","ব্লক / ব্যান","Blocked / banned")+"</p>")
        +(matches[id]?"":'<button class="btn ghost" onclick="bmLikeFromMsg(\''+id+'\')">♥ '
           +L3("Like to match","ম্যাচ করতে লাইক করুন","Match ke liye like karo")+"</button>")
        +'<div style="display:flex;gap:8px;justify-content:center">'
@@ -3155,8 +3263,8 @@ window.bmSendVanish=function(){
     }
     var mid=matchIdByOther[other]; if(!mid)return;
     if(blocked[other]||!canMessagePerson(ensurePerson(other))){
-      toast("🔒 "+L3("This person is not accepting messages right now.",
-        "এই ব্যক্তি এখন মেসেজ নিচ্ছেন না।","Ye abhi message nahi le raha."));return;}
+      toast("🚫 "+L3("Message blocked — this account is blocked or banned.",
+        "মেসেজ ব্লক — এই অ্যাকাউন্ট ব্লক/ব্যান করা।","Message blocked — account blocked/banned hai."));return;}
     var premium=unlimitedNow();
     var left=(typeof msgLeft==="function")?msgLeft():99;
     if(!premium&&left<=0){window.openMsgLimit();return;}

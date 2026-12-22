@@ -125,7 +125,7 @@ if(typeof firebase==="undefined"){document.getElementById("loginErr").textConten
 firebase.initializeApp(window.FIREBASE_CONFIG);
 var auth=firebase.auth(),db=firebase.firestore();
 var me=null,tabName="control",users=[],posts=[],reports=[],stories=[],anonPosts=[],matchCount=0,msgCount=0,reportFilter="all";
-var settings={msgFree:50,msgRefer:100,referUnlimited:6,referPopupHours:6,announcement:"",cloudinaryCloud:"",cloudinaryPreset:"",premiumPrice:"",postApproval:false,telegramBot:"",adLink:"https://uplcm.com/4/12546147",adLink2:"https://asiaso.org/4/22083a58cf979b576ea12000ab19574f",adReward:5,adDailyCap:10,adWaitSec:15,socialBarOn:true,socialBarDelaySec:10,socialBarCap24h:4,popunderOn:true,popunderCap24h:1,pwaInstallOn:true,browserNotifOn:true,scrollAdOn:true,scrollAdFirstAt:5,scrollAdSecondAt:20,scrollAdReward:20,scrollAdWaitSec:40,scrollAdDailyCap:4,maintenanceOn:false,maintenanceMsg:"",dailyPrompt:"",reportFlagThreshold:3};
+var settings={msgFree:50,msgRefer:100,referUnlimited:6,referPopupHours:6,announcement:"",cloudinaryCloud:"",cloudinaryPreset:"",premiumPrice:"",postApproval:false,telegramBot:"",adLink:"https://uplcm.com/4/12546147",adLink2:"https://asiaso.org/4/22083a58cf979b576ea12000ab19574f",adReward:5,adDailyCap:10,adWaitSec:15,socialBarOn:true,socialBarDelaySec:10,socialBarCap24h:4,popunderOn:true,popunderCap24h:1,pwaInstallOn:true,browserNotifOn:true,scrollAdOn:true,scrollAdFirstAt:5,scrollAdSecondAt:20,scrollAdReward:20,scrollAdWaitSec:40,scrollAdDailyCap:4,maintenanceOn:false,maintenanceMsg:"",dailyPrompt:"",reportFlagThreshold:3,newPostNotifOn:true,newPostNotifDailyCap:15,newPostNotifCooldownMin:10};
 var adminPhotos=[],unsubs=[],userQuery="";
 if(localStorage.getItem("bondhuAdminSimple")==="1")document.body.classList.add("simple");
 function $(id){return document.getElementById(id);}
@@ -473,6 +473,10 @@ function renderSettings(b){
     +'<h3>📲 PWA Install + Notification</h3><p class="muted">Install popup: browser e khulle phone e app install er popup jabe (iOS e Add to Home Screen guide). Notification: user permission dile app open/background e thakle new post/message/follow alert asbe. App puropuri bondho thakle push er jonno FCM server lagbe (ekhono nai).</p>'
     +'<label class="check"><input id="sPwaOn" type="checkbox" '+(settings.pwaInstallOn===false?"":"checked")+'> Install popup on</label>'
     +'<label class="check"><input id="sNotifOn" type="checkbox" '+(settings.browserNotifOn===false?"":"checked")+'> Browser notification on</label>'
+    +'<h3>📸 New post notification — sob user</h3><p class="muted">Notun post hole sob user in-app alert pabe, browser permission thakle phone notification o. Nijer post e nije pabe na. Dine max cap (10–15) + cooldown + ek author theke dine max 3 alert — spam hobe na. App puropuri bondho thakle push FCM chara hobe na; khulle alert list e dekhabe.</p>'
+    +'<label class="check"><input id="sNewPostNotifOn" type="checkbox" '+(settings.newPostNotifOn===false?"":"checked")+'> New post notification on (sob user)</label>'
+    +'<div class="grid2"><div><label>Daily cap per user (10–15)</label><input id="sNewPostCap" type="number" min="10" max="15" value="'+Math.min(15,Math.max(10,settings.newPostNotifDailyCap==null?15:settings.newPostNotifDailyCap))+'"></div>'
+    +'<div><label>Browser alert cooldown (minutes)</label><input id="sNewPostCool" type="number" min="0" max="180" value="'+(settings.newPostNotifCooldownMin==null?10:settings.newPostNotifCooldownMin)+'"></div></div>'
     +'<label>Premium price text (e.g. ৳99 / month)</label><input id="sPremium" value="'+esc(settings.premiumPrice||"")+'" placeholder="৳99 / month">'
     +'<label class="check"><input id="sApproval" type="checkbox" '+(settings.postApproval?"checked":"")+'> New user posts need admin approval first</label>'
     +'<h3>☁️ Cloudinary photo hosting</h3><p class="muted">Free cloud name + <b>unsigned</b> preset. Empty = compressed photo Firestore e thakbe.</p><div class="grid2">'
@@ -555,11 +559,18 @@ function deleteUser(id){
   db.collection("bondhu_users").doc(id).update({banned:true,status:"banned"})
     .then(function(){toast("User permanently banned 🚫 (doc rakha ache, re-register e ban thakbe)");}).catch(err);
 }
-function approvePost(id){db.collection("bondhu_posts").doc(id).update({approved:true}).then(function(){toast("Post approved ✓ Live in feed");}).catch(err);}
+function postAlertDoc(p){return {postId:p.id,author:p.author,authorName:String(p.authorName||"User").slice(0,80),official:!!p.official,caption:String(p.caption||"").slice(0,120),ts:firebase.firestore.FieldValue.serverTimestamp()};}
+function approvePost(id){var p=posts.filter(function(x){return x.id===id;})[0];
+  db.collection("bondhu_posts").doc(id).update({approved:true}).then(function(){
+    if(p&&settings.newPostNotifOn!==false)
+      db.collection("bondhu_post_alerts").doc(id).set(postAlertDoc(p)).catch(function(){});
+    toast("Post approved ✓ Live in feed + sob user notification");}).catch(err);}
 function unapprovePost(id){db.collection("bondhu_posts").doc(id).update({approved:false}).then(function(){toast("Post hidden");}).catch(err);}
-function deletePost(id){if(!confirm("Delete this post?"))return;db.collection("bondhu_posts").doc(id).delete().then(function(){toast("Post deleted 🗑");}).catch(err);}
+function deletePost(id){if(!confirm("Delete this post?"))return;db.collection("bondhu_posts").doc(id).delete().then(function(){db.collection("bondhu_post_alerts").doc(id).delete().catch(function(){});toast("Post deleted 🗑");}).catch(err);}
 function pinPost(id,on){db.collection("bondhu_posts").doc(id).update({pinned:on}).then(function(){toast(on?"Post pinned 📌 Feed er age thakbe":"Post unpinned");}).catch(err);}
-function hidePost(id,on){db.collection("bondhu_posts").doc(id).update({hidden:on}).then(function(){toast(on?"Post hidden 🙈 User ra dekhbe na":"Post unhidden 👁");}).catch(err);}
+function hidePost(id,on){db.collection("bondhu_posts").doc(id).update({hidden:on}).then(function(){
+  if(on)db.collection("bondhu_post_alerts").doc(id).delete().catch(function(){});
+  toast(on?"Post hidden 🙈 User ra dekhbe na":"Post unhidden 👁");}).catch(err);}
 function hideStory(id,on){db.collection("bondhu_stories").doc(id).update({hidden:on}).then(function(){toast(on?"Story hidden 🙈":"Story unhidden 👁");}).catch(err);}
 function deleteStory(id){if(!confirm("Delete this story?"))return;db.collection("bondhu_stories").doc(id).delete().then(function(){toast("Story deleted 🗑");}).catch(err);}
 function pinAnon(id,on){db.collection("bondhu_anon_posts").doc(id).update({pinned:on}).then(function(){toast(on?"Anonymous post pinned 📌":"Anonymous post unpinned");}).catch(err);}
@@ -575,13 +586,15 @@ function saveSettings(){
   var adReward=parseInt($("sAdReward").value,10),adCap=parseInt($("sAdCap").value,10),adWait=parseInt($("sAdWait").value,10);
   var socialDelay=parseInt($("sSocialDelay").value,10),socialCap=parseInt($("sSocialCap").value,10),popCap=parseInt($("sPopCap").value,10);
   var scrollFirst=parseInt($("sScrollFirst").value,10),scrollSecond=parseInt($("sScrollSecond").value,10),scrollReward=parseInt($("sScrollReward").value,10),scrollWait=parseInt($("sScrollWait").value,10),scrollCap=parseInt($("sScrollCap").value,10);
+  var newPostCap=Math.min(15,Math.max(10,parseInt($("sNewPostCap").value,10)||15));
+  var newPostCool=Math.min(180,Math.max(0,parseInt($("sNewPostCool").value,10)||0));
   var adLink=$("sAdLink").value.trim(),adLink2=$("sAdLink2").value.trim();
   if(isNaN(free)||free<0||isNaN(refer)||refer<1||isNaN(referUnlimited)||referUnlimited<1||isNaN(referPopup)||referPopup<0){toast("⚠️ Free 0+ / per-refer 1+ / unlimited refer 1+");return;}
   adReward=Math.min(100,adReward);adCap=Math.min(100,adCap);
   scrollReward=Math.min(200,scrollReward);scrollCap=Math.min(100,scrollCap);
   if(scrollFirst>0&&scrollSecond>0&&scrollSecond<=scrollFirst){toast("⚠️ Second scroll popup first er cheye beshi hote hobe");return;}
   if(!/^https:\/\/[^\s]+$/.test(adLink)||!/^https:\/\/[^\s]+$/.test(adLink2)||isNaN(adReward)||adReward<1||isNaN(adCap)||adCap<0||isNaN(adWait)||adWait<0||isNaN(socialDelay)||socialDelay<0||isNaN(socialCap)||socialCap<0||isNaN(popCap)||popCap<0||isNaN(scrollFirst)||scrollFirst<0||isNaN(scrollSecond)||scrollSecond<0||isNaN(scrollReward)||scrollReward<1||isNaN(scrollWait)||scrollWait<0||isNaN(scrollCap)||scrollCap<0){toast("⚠️ Ad link https:// + reward 1+ / cap,wait,social delay/cap 0+");return;}
-  db.collection("bondhu_settings").doc("config").set({msgFree:free,msgRefer:refer,referUnlimited:referUnlimited,referPopupHours:referPopup,premiumPrice:$("sPremium").value.trim(),postApproval:$("sApproval").checked,cloudinaryCloud:$("sCloud").value.trim(),cloudinaryPreset:$("sPreset").value.trim(),announcement:$("sAnn").value.trim(),adLink:adLink,adLink2:adLink2,adReward:adReward,adDailyCap:adCap,adWaitSec:adWait,socialBarOn:$("sSocialOn").checked,socialBarDelaySec:socialDelay,socialBarCap24h:socialCap,popunderOn:$("sPopOn").checked,popunderCap24h:popCap,scrollAdOn:$("sScrollOn").checked,scrollAdFirstAt:scrollFirst,scrollAdSecondAt:scrollSecond,scrollAdReward:scrollReward,scrollAdWaitSec:scrollWait,scrollAdDailyCap:scrollCap,pwaInstallOn:$("sPwaOn").checked,browserNotifOn:$("sNotifOn").checked,telegramBot:$("sTelegram").value.trim().replace(/^@/,""),dailyPrompt:$("sDailyPrompt").value.trim().slice(0,280),reportFlagThreshold:Math.max(1,parseInt($("sReportFlag").value,10)||3),maintenanceOn:$("sMaintenanceOn").checked,maintenanceMsg:$("sMaintenanceMsg").value.trim().slice(0,300),updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true})
+  db.collection("bondhu_settings").doc("config").set({msgFree:free,msgRefer:refer,referUnlimited:referUnlimited,referPopupHours:referPopup,premiumPrice:$("sPremium").value.trim(),postApproval:$("sApproval").checked,cloudinaryCloud:$("sCloud").value.trim(),cloudinaryPreset:$("sPreset").value.trim(),announcement:$("sAnn").value.trim(),adLink:adLink,adLink2:adLink2,adReward:adReward,adDailyCap:adCap,adWaitSec:adWait,socialBarOn:$("sSocialOn").checked,socialBarDelaySec:socialDelay,socialBarCap24h:socialCap,popunderOn:$("sPopOn").checked,popunderCap24h:popCap,scrollAdOn:$("sScrollOn").checked,scrollAdFirstAt:scrollFirst,scrollAdSecondAt:scrollSecond,scrollAdReward:scrollReward,scrollAdWaitSec:scrollWait,scrollAdDailyCap:scrollCap,pwaInstallOn:$("sPwaOn").checked,browserNotifOn:$("sNotifOn").checked,newPostNotifOn:$("sNewPostNotifOn").checked,newPostNotifDailyCap:newPostCap,newPostNotifCooldownMin:newPostCool,telegramBot:$("sTelegram").value.trim().replace(/^@/,""),dailyPrompt:$("sDailyPrompt").value.trim().slice(0,280),reportFlagThreshold:Math.max(1,parseInt($("sReportFlag").value,10)||3),maintenanceOn:$("sMaintenanceOn").checked,maintenanceMsg:$("sMaintenanceMsg").value.trim().slice(0,300),updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true})
     .then(function(){toast("Settings saved ✓ Free "+free+" · refer +"+refer+" · 1 ad +"+adReward);}).catch(err);
 }
 function saveAnnouncement(){
@@ -613,13 +626,15 @@ function restoreSettings(input){
     try{
       var j=JSON.parse(r.result),s=j.settings||j;
       var data={};
-      ["msgFree","msgRefer","referUnlimited","referPopupHours","adReward","adDailyCap","adWaitSec","socialBarDelaySec","socialBarCap24h","popunderCap24h","scrollAdFirstAt","scrollAdSecondAt","scrollAdReward","scrollAdWaitSec","scrollAdDailyCap","reportFlagThreshold"]
+      ["msgFree","msgRefer","referUnlimited","referPopupHours","adReward","adDailyCap","adWaitSec","socialBarDelaySec","socialBarCap24h","popunderCap24h","scrollAdFirstAt","scrollAdSecondAt","scrollAdReward","scrollAdWaitSec","scrollAdDailyCap","reportFlagThreshold","newPostNotifDailyCap","newPostNotifCooldownMin"]
         .forEach(function(k){var v=Number(s[k]);if(s[k]!==undefined&&isFinite(v))data[k]=Math.max(0,Math.floor(v));});
       if(data.adReward!==undefined)data.adReward=Math.min(100,Math.max(1,data.adReward));
       if(data.scrollAdReward!==undefined)data.scrollAdReward=Math.min(200,Math.max(1,data.scrollAdReward));
       if(data.adDailyCap!==undefined)data.adDailyCap=Math.min(100,data.adDailyCap);
       if(data.scrollAdDailyCap!==undefined)data.scrollAdDailyCap=Math.min(100,data.scrollAdDailyCap);
-      ["postApproval","socialBarOn","popunderOn","pwaInstallOn","browserNotifOn","scrollAdOn","maintenanceOn"]
+      if(data.newPostNotifDailyCap!==undefined)data.newPostNotifDailyCap=Math.min(15,Math.max(10,data.newPostNotifDailyCap));
+      if(data.newPostNotifCooldownMin!==undefined)data.newPostNotifCooldownMin=Math.min(180,data.newPostNotifCooldownMin);
+      ["postApproval","socialBarOn","popunderOn","pwaInstallOn","browserNotifOn","scrollAdOn","maintenanceOn","newPostNotifOn"]
         .forEach(function(k){if(s[k]!==undefined)data[k]=s[k]===true;});
       ["premiumPrice","cloudinaryCloud","cloudinaryPreset","announcement","telegramBot","dailyPrompt","maintenanceMsg"]
         .forEach(function(k){if(typeof s[k]==="string")data[k]=s[k].slice(0,300);});
@@ -677,7 +692,10 @@ function publishAdminPost(){
   .then(function(urls){
     if(urls.some(function(u){return !u;}))throw new Error("Ekta photo pora jay nai — JPG/PNG din");
     return db.collection("bondhu_posts").add({author:me.uid,authorName:"Fantasy BD",authorPhoto:"",official:true,photos:urls,caption:caption,likes:[],comments:[],approved:true,pinned:false,hidden:false,shareCount:0,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
-  }).then(function(){adminPhotos=[];$("cap").value="";render();toast("Admin post is live 🎉 Check the feed");})
+  }).then(function(ref){
+    if(ref&&settings.newPostNotifOn!==false)
+      db.collection("bondhu_post_alerts").doc(ref.id).set({postId:ref.id,author:me.uid,authorName:"Fantasy BD",official:true,caption:caption.slice(0,120),ts:firebase.firestore.FieldValue.serverTimestamp()}).catch(function(){});
+    adminPhotos=[];$("cap").value="";render();toast("Admin post is live 🎉 Sob user notification geche");})
   .catch(function(e){toast("⚠️ Post save hoy nai: "+((e&&e.message)||e)+" — caption/photo ache, abar try koro");})
   .then(function(){adminPosting=false;});
 }

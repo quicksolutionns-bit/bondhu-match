@@ -191,7 +191,8 @@ time. Note: cap is per device/browser — clearing site data resets it.
 
 ## PWA install + notifications
 - `manifest.json` + icons (192/512/maskable/apple-touch) + `sw.js` (app-shell cache, offline fallback) + `pwa.js`.
-- Install popup: `beforeinstallprompt` (Android/Chrome) login/feed er por, dismiss korle 7 din ar na; iOS e Share → Add to Home Screen guide. Profile e "App & notifications" card thekeo install kora jay.
+- Install popup: `beforeinstallprompt` (Android/Chrome) login/feed kholar ~2.5s por; iOS e Share → Add to Home Screen guide (guide e "ইনস্টল করেছি" button o ache). Dismiss/Later korle 7 din snooze, tarpor abar ashte pare.
+- **Install korle popup permanent off:** `appinstalled` event, install prompt accept, home-screen/standalone theke khula, ba `getInstalledRelatedApps` e paoa — jekono ekta holei `bmInstalled=1` (localStorage) boshe, pore browser tab e khulleo install popup ar asbe na, Profile card eo "App installed" dekhabe. Shudhu site data clear korle flag jabe (tokhn popup abar ashte pare). Notification ask alada — oita dismiss korle install snooze boshe na.
 - Browser notification: user permission dile, app open/background e thakle new message, follow/match/like notification, follow kora/official new post — service worker diye alert asbe. App shamne khola thakle duplicate na.
 - ⚠️ Honest limit: app puropuri bondho (tab/app closed) thakle push asbe na — setar jonno FCM server + VAPID key lagbe. `sw.js` te push handler ready ache, server bosalei kaj korbe.
 - Admin Settings: Install popup on/off + Browser notification on/off (`pwaInstallOn` / `browserNotifOn`).
@@ -215,7 +216,7 @@ before sending and viewing. Counts as 1 message.
 ## Message everywhere + story + refer unlimited (2026-12-22)
 - **Message button sob jaygay:** reel feed, Discover card, profile sheet, match/chat list, interest-match row, Following/Followers list, story viewer.
 - **Direct message (accept nai):** Message button chaplei direct chat khule — match/accept lagbe na. Chat doc `bondhu_matches` ei thake (`direct:true`, mutual match e `matched:true`), message `bondhu_messages` e. Message limit ager tai (50 free, 1 refer = +100, 6 refer/premium = unlimited, ad reward).
-- **Privacy — Profile → Who can message me?** (`msgPrivacy`): `everyone` (default, sobai direct) / `matches` (sudhu mutual match) / `nobody` (keu na). Firestore rules eo enforce: recipient privacy + recipient blocked list + banned check kore chat/message create; `matches` mode e mutual like (`bondhu_likes` duidikei) verify kore, fake `matched` flag e kaj hobe na. Chat header e Report/Block (⚠️) sobsomoy ache; block korle rules diyeo message bondho.
+- **Message restriction nai (2026-12-22 night):** sobai sobaire direct message korte pare — match/accept lagbe na, "not available for message" dekhabe na. Purono `msgPrivacy` `matches`/`nobody` value client + Firestore rules duijaygay ignore hoy, login e nijer doc `everyone` e migrate hoy. Shudhu block/ban safety thake: recipient er blocked list ba banned account hole chat/message rules diye bondho. Chat header e Report/Block (⚠️) sobsomoy ache.
 - Purono `bondhu_msg_requests` legacy: notun request create rules e bondho, pending request chat list e direct chat row hishebe dekhabe, khulle request text chat e seed hobe.
 - **Story:** Your story / New story theke photo ba text story, gradient color, **24 ghonta por expire** (listener filter + `expiresAt`), viewer e progress bar, prev/next tap, seen ring, reply box — reply direct message hishebe chat e jay. Nijer story delete kora jay. Collection `bondhu_stories`.
 - **Refer:** total **6 refer = unlimited message** (default). Admin Settings e `referUnlimited` threshold editable, `referPopupHours` diye majhe majhe progress popup (default 6 ghonta, 0 = off; login er 45s por first check, chat/sheet khola thakle popup asbe na). 1 refer = +100 message ager tai.
@@ -378,3 +379,31 @@ share/PWA/rules full audit kore fix:
   history limit 400/60 (orderBy+index chara purono age aste pare).
   Closed-app push FCM chara hobe na, Telegram notification server
   bot chara hobe na.
+
+## New post notification — sob user + install popup repeat (2026-12-22 night)
+- Notun post hole **sob user** notification pabe: ekta post =
+  `bondhu_post_alerts/{postId}` ekta broadcast doc (fan-out na).
+  In-app Alerts list e merge hoy, click korle feed e oi post khule
+  (scroll + highlight). Browser permission thakle phone notification
+  o asbe, click e post khulbe.
+- **Dine max 15** (admin Settings e 10–15 editable, on/off +
+  browser cooldown minutes o ache, default cooldown 10 min).
+  Ek author theke dine max 3 alert — spam post e flood hobe na.
+  Nijer post e nije notification pabe na, blocked author er tao na.
+  User Profile privacy theke off korte parbe.
+- Post approval ON thakle pending post e alert jabe na — admin
+  approve korle tokhn sob user pabe. Admin official post eo jabe.
+  Post delete/hide korle alert doc o delete hoy.
+- Age follower-only alert chilo, ekhn broadcast diye replace
+  (duplicate nai).
+- **Install popup:** install na kora porjonto **proti visit e**
+  asbe (Later chaple shudhu oi visit e hide, 7-din snooze nai).
+  Install hole permanent off (age tai chilo).
+- Deploy: index.html, live.js, admin.html, pwa.js, sw.js (v9),
+  firestore.rules (**publish korte hobe** — notun
+  `bondhu_post_alerts` block), README.md.
+- Honest limit: app puropuri bondho thakle closed-app push FCM
+  server + VAPID chara hobe na — app khulle Alerts e dekhabe,
+  app open/background e thakle browser notification asbe.
+  Android e native install prompt kokhn asbe Chrome er rule er
+  upor; prompt na ele Profile card theke install guide ache.

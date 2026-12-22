@@ -4,17 +4,49 @@
    push needs FCM server + VAPID key (sw.js push handler is ready). */
 (function(){
 "use strict";
-var deferredPrompt=null, swReg=null, shown=false;
+var deferredPrompt=null, swReg=null, shown=false, waiting=false, dismissedThisVisit=false;
 function L3(en,bn,hi){return (typeof L==="function")?L(en,bn,hi):en;}
 function cfg(){var b=(typeof BM!=="undefined")?BM:{};
   return {install:b.pwaInstallOn!==false,notif:b.browserNotifOn!==false};}
 function isStandalone(){
-  return window.matchMedia("(display-mode: standalone)").matches||window.navigator.standalone===true;
+  try{
+    return window.matchMedia("(display-mode: standalone)").matches
+      ||window.matchMedia("(display-mode: fullscreen)").matches
+      ||window.matchMedia("(display-mode: minimal-ui)").matches
+      ||window.matchMedia("(display-mode: window-controls-overlay)").matches
+      ||window.navigator.standalone===true;
+  }catch(e){return window.navigator.standalone===true;}
+}
+/* Install hole popup PERMANENT off: appinstalled / accepted / standalone
+   (home-screen theke khula) — jekono ekta holei bmInstalled=1 boshe jay,
+   pore browser tab e khulleo popup ar asbe na. Shudhu site data clear
+   korle flag jabe. */
+function markInstalled(){
+  try{localStorage.setItem("bmInstalled","1");
+      localStorage.removeItem("bmInstallDismiss");}catch(e){}
+  deferredPrompt=null;hidePopup();renderPwaCard();
+}
+function installed(){
+  if(isStandalone()){markInstalledFlagOnly();return true;}
+  try{return localStorage.getItem("bmInstalled")==="1";}catch(e){return false;}
+}
+function markInstalledFlagOnly(){
+  try{if(localStorage.getItem("bmInstalled")!=="1")
+    localStorage.setItem("bmInstalled","1");}catch(e){}
+}
+/* Chrome: age thekei install kora thakle dhora (related apps API) */
+function checkRelatedApps(){
+  if(!navigator.getInstalledRelatedApps)return;
+  navigator.getInstalledRelatedApps().then(function(apps){
+    if(apps&&apps.length)markInstalled();
+  }).catch(function(){});
 }
 function isIOS(){return /iphone|ipad|ipod/i.test(navigator.userAgent);}
 function dismissed(){
-  try{var t=+localStorage.getItem("bmInstallDismiss")||0;
-    return Date.now()-t<7*24*60*60*1000;}catch(e){return false;}
+  /* Install na kora porjonto PROTI visit e popup asbe — Later chaple
+     shudhu ei visit er jonno hide, porer visit e abar. Install hole
+     bmInstalled diye permanent off (installed() check). */
+  return dismissedThisVisit;
 }
 function appOpen(){
   var app=document.getElementById("appWrap");
@@ -31,9 +63,10 @@ if("serviceWorker" in navigator){
     if(d.type==="NOTIF_CLICK"&&d.url){
       try{
         var u=new URL(d.url,location.origin),v=u.searchParams.get("view");
-        if(v&&typeof go==="function")go(v);
         var post=u.searchParams.get("post");
-        if(post&&typeof go==="function")go("feed");
+        if(post&&typeof window.bmOpenPost==="function")window.bmOpenPost(post);
+        else if(v&&typeof go==="function")go(v);
+        else if(post&&typeof go==="function")go("feed");
       }catch(err){}
     }
   });
@@ -44,8 +77,7 @@ window.addEventListener("beforeinstallprompt",function(e){
   e.preventDefault();deferredPrompt=e;maybeShow();
 });
 window.addEventListener("appinstalled",function(){
-  deferredPrompt=null;hidePopup();
-  try{localStorage.setItem("bmInstalled","1");}catch(e){}
+  markInstalled();
   if(typeof toast==="function")toast(L3("Fantasy BD installed 🎉","Fantasy BD ইনস্টল হয়েছে 🎉","Fantasy BD install ho gaya 🎉"));
   maybeNotifAsk();
 });
@@ -61,14 +93,18 @@ function popupEl(){
 function hidePopup(){var el=document.getElementById("pwaPopup");if(el)el.style.display="none";}
 window.bmPwaDismiss=function(){
   hidePopup();
-  try{localStorage.setItem("bmInstallDismiss",String(Date.now()));}catch(e){}
+  dismissedThisVisit=true; /* ei visit e ar na, porer visit e abar asbe */
+  try{localStorage.removeItem("bmInstallDismiss");}catch(e){}
 };
+window.bmPwaInstalled=function(){markInstalled();};
+window.bmPwaHide=function(){hidePopup();};
 window.bmPwaInstall=function(){
+  if(installed()){hidePopup();return;}
   if(deferredPrompt){
     deferredPrompt.prompt();
     deferredPrompt.userChoice.then(function(c){
       deferredPrompt=null;
-      if(c&&c.outcome==="accepted")hidePopup();else window.bmPwaDismiss();
+      if(c&&c.outcome==="accepted")markInstalled();else window.bmPwaDismiss();
     }).catch(function(){});
   }else if(isIOS()){
     showPopup(true);
@@ -93,7 +129,13 @@ function showPopup(iosHelp){
           "Phone mein app jaisa rakho — naye post/message notification pao."))
     +'</div></div>'
     +'<button onclick="bmPwaDismiss()" aria-label="Close" style="font-size:18px;opacity:.6">✕</button></div>'
-    +(iosHelp?"":'<div style="display:flex;gap:8px;margin-top:12px">'
+    +(iosHelp?'<div style="display:flex;gap:8px;margin-top:12px">'
+      +'<button onclick="bmPwaInstalled()" style="flex:1;background:linear-gradient(135deg,#e8365d,#a4134c);color:#fff;'
+      +'font-weight:800;border-radius:14px;padding:12px">✅ '
+      +L3("I installed it","ইনস্টল করেছি","Install kar liya")+'</button>'
+      +'<button onclick="bmPwaDismiss()" style="flex:1;background:var(--soft,#fdeef3);font-weight:700;border-radius:14px;padding:12px">'
+      +L3("Later","পরে","Baad mein")+'</button></div>'
+      :'<div style="display:flex;gap:8px;margin-top:12px">'
       +'<button onclick="bmPwaInstall()" style="flex:1;background:linear-gradient(135deg,#e8365d,#a4134c);color:#fff;'
       +'font-weight:800;border-radius:14px;padding:12px">📲 '
       +L3("Install now","এখনই ইনস্টল","Abhi install")+'</button>'
@@ -102,15 +144,28 @@ function showPopup(iosHelp){
   el.style.display="block";
 }
 function maybeShow(){
-  if(!cfg().install||isStandalone()||dismissed())return;
+  if(shown||waiting)return;
+  if(!cfg().install||installed()||dismissed())return;
   if(!deferredPrompt&&!isIOS())return;
-  /* login/feed kholar por dekhao, auth page e na */
+  /* login/feed kholar por dekhao, auth page e na; show er muhurte
+     abar check — er moddhe install/dismiss/settings-off hole na */
+  waiting=true;
   var iv=setInterval(function(){
-    if(appOpen()){clearInterval(iv);setTimeout(function(){showPopup(false);},2500);}
+    if(installed()||dismissed()||!cfg().install){
+      clearInterval(iv);waiting=false;return;}
+    if(appOpen()){
+      clearInterval(iv);
+      setTimeout(function(){
+        waiting=false;
+        if(cfg().install&&!installed()&&!dismissed()&&appOpen()
+           &&(deferredPrompt||isIOS()))showPopup(isIOS()&&!deferredPrompt);
+      },2500);
+    }
   },700);
-  setTimeout(function(){clearInterval(iv);},10*60*1000);
+  setTimeout(function(){clearInterval(iv);waiting=false;},10*60*1000);
 }
-if(isIOS())maybeShow();
+checkRelatedApps();
+if(installed())hidePopup();else if(isIOS())maybeShow();
 
 /* ---------- notifications ---------- */
 function notifSupported(){return "Notification" in window;}
@@ -153,18 +208,20 @@ function maybeNotifAsk(){
   if(!cfg().notif||!notifSupported()||Notification.permission!=="default")return;
   setTimeout(function(){
     if(!appOpen())return;
+    var cur=document.getElementById("pwaPopup");
+    if(cur&&cur.style.display!=="none")return; /* install popup thakle clash na */
     var el=popupEl();
     el.innerHTML='<div style="display:flex;gap:12px;align-items:center">'
       +'<div style="font-size:34px">🔔</div><div style="flex:1">'
       +'<b>'+L3("Turn on notifications?","নোটিফিকেশন চালু করবেন?","Notification on karo?")+'</b>'
       +'<div style="font-size:13px;opacity:.75">'
-      +L3("New message, match and followed post alert.",
-          "নতুন মেসেজ, ম্যাচ ও ফলো করা পোস্টের অ্যালার্ট।",
-          "Naya message, match aur follow post alert.")+'</div></div></div>'
+      +L3("New post (max 15/day), message and match alert.",
+          "নতুন পোস্ট (দিনে সর্বোচ্চ ১৫টা), মেসেজ ও ম্যাচের অ্যালার্ট।",
+          "Naya post (din mein max 15), message aur match alert.")+'</div></div></div>'
       +'<div style="display:flex;gap:8px;margin-top:12px">'
-      +'<button onclick="bmEnableNotifications();bmPwaDismiss()" style="flex:1;background:linear-gradient(135deg,#e8365d,#a4134c);color:#fff;font-weight:800;border-radius:14px;padding:12px">🔔 '
+      +'<button onclick="bmEnableNotifications();bmPwaHide()" style="flex:1;background:linear-gradient(135deg,#e8365d,#a4134c);color:#fff;font-weight:800;border-radius:14px;padding:12px">🔔 '
       +L3("Turn on","চালু করুন","On karo")+'</button>'
-      +'<button onclick="bmPwaDismiss()" style="flex:1;background:var(--soft,#fdeef3);font-weight:700;border-radius:14px;padding:12px">'
+      +'<button onclick="bmPwaHide()" style="flex:1;background:var(--soft,#fdeef3);font-weight:700;border-radius:14px;padding:12px">'
       +L3("Later","পরে","Baad mein")+'</button></div>';
     el.style.display="block";
   },1500);
@@ -189,7 +246,7 @@ function renderPwaCard(){
   if(!card){card=document.createElement("div");card.id="pwaCard";
     host.parentNode.insertBefore(card,host.nextSibling);}
   var perm=window.bmNotifPermission();
-  var _key=perm+"|"+(isStandalone()?"1":"0")+"|"+(typeof lang!=="undefined"?lang:"");
+  var _key=perm+"|"+(installed()?"1":"0")+"|"+(typeof lang!=="undefined"?lang:"");
   if(card&&card._bmKey===_key)return;
   var notifBtn=perm==="granted"
     ?'<span style="color:#12b76a;font-weight:800">🔔 '+L3("Notifications ON","নোটিফিকেশন চালু","Notification ON")+'</span>'
@@ -198,7 +255,7 @@ function renderPwaCard(){
           "নোটিফিকেশন বন্ধ — ব্রাউজার সেটিংস থেকে allow করুন","Notification blocked — browser settings se allow karo")+'</span>'
       :'<button class="btn ghost" onclick="bmEnableNotifications()">🔔 '
         +L3("Turn on notifications","নোটিফিকেশন চালু করুন","Notification on karo")+'</button>');
-  var installBtn=isStandalone()
+  var installBtn=installed()
     ?'<span style="color:#12b76a;font-weight:800">📲 '+L3("App installed","অ্যাপ ইনস্টল করা","App installed")+'</span>'
     :'<button class="btn ghost" onclick="bmPwaInstall()">📲 '
       +L3("Install Fantasy BD app","Fantasy BD অ্যাপ ইনস্টল","Fantasy BD app install")+'</button>';
@@ -212,7 +269,7 @@ function renderPwaCard(){
   card._bmKey=_key;
 }
 window.bmPwaSettingsChanged=function(){
-  if(!cfg().install)hidePopup();else maybeShow();
+  if(!cfg().install||installed())hidePopup();else maybeShow();
   renderPwaCard();
 };
 setInterval(renderPwaCard,2500);

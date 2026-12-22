@@ -1,7 +1,7 @@
 /* Fantasy BD service worker: app shell cache + notifications.
    NOTE: real push when the app is fully closed needs FCM (server +
    VAPID key). The 'push' handler below is ready for that payload. */
-var CACHE="fantasy-bd-v6";
+var CACHE="fantasy-bd-v9";
 var SHELL=["/","/index.html","/manifest.json","/icon-192.png","/icon-512.png","/icon-maskable-512.png","/apple-touch-icon.png","/og-image.png"];
 self.addEventListener("install",function(e){
   e.waitUntil(caches.open(CACHE).then(function(c){return c.addAll(SHELL);}).then(function(){return self.skipWaiting();}));
