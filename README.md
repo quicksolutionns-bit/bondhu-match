@@ -132,3 +132,17 @@ suffix doc e), ar `api/share-img.js` (`/share-img?doc=...`) Firestore REST
 diye shei card theke asol post chobita og:image hishebe serve kore.
 **Deploy te firestore.rules publish na korle share card toiri hobe na,
 preview abar banner e fallback korbe.**
+
+## Ad reward: 1 ad = +5 messages (Monetag + Adsterra rotation)
+Message-limit popup + profile/feed hub "📺 Watch ad" button. Voluntary tap
+opens the direct link in a NEW TAB; after the wait timer (default 15s) the
+user returns and taps Claim for +5 messages (admin-editable reward).
+Rotation is automatic by total claims: 1st ad Monetag
+(https://uplcm.com/4/12546147), next Adsterra
+(https://auctionr.org/4/46daf4dbdc3229cc7c466fb2a24b7738), then Monetag…
+Admin Settings edits both links + reward + daily cap (default 10/day) +
+wait seconds. Honest limit: direct links give no callback, so watching
+cannot be verified — anti-abuse is timer + daily cap + 60s cooldown,
+enforced in app AND firestore.rules (`isAdClaim`: exactly +adReward,
+count+1/day-reset, cap, cooldown). **Publish updated firestore.rules
+or live claim will be rejected.**

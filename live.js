@@ -18,7 +18,8 @@ function L3(en,bn,hi){return (typeof L==="function")?L(en,bn,hi):en;}
 var fb=null, auth=null, db=null, liveUser=null, profile=null;
 var firebaseReady=false, firebaseFailed=false, demoMode=false;
 var settings={msgFree:50,msgRefer:100,announcement:"",cloudinaryCloud:"",
-  cloudinaryPreset:"",premiumPrice:"",postApproval:false};
+  cloudinaryPreset:"",premiumPrice:"",postApproval:false,
+  adLink:"https://uplcm.com/4/12546147",adLink2:"https://auctionr.org/4/46daf4dbdc3229cc7c466fb2a24b7738",adReward:5,adDailyCap:10,adWaitSec:15};
 var unsubs=[], listenersUid=null, livePostIds={}, incomingLikes={}, outgoingSwipes={};
 var matchIdByOther={}, lastRead={}, follows={}, followerCount=0, prevOnline={}, presenceTimer=null, spotIdx=0, spotTimer=null;
 try{lastRead=JSON.parse(localStorage.getItem("bmLastRead")||"{}");}catch(e){lastRead={};}
@@ -158,6 +159,11 @@ function listenSettings(){
       settings.cloudinaryPreset=d.cloudinaryPreset||"";
       settings.premiumPrice=d.premiumPrice||"";
       settings.postApproval=!!d.postApproval;
+      settings.adLink=(typeof d.adLink==="string"&&/^https:\/\//.test(d.adLink))?d.adLink:"https://uplcm.com/4/12546147";
+      settings.adLink2=(typeof d.adLink2==="string"&&/^https:\/\//.test(d.adLink2))?d.adLink2:"https://auctionr.org/4/46daf4dbdc3229cc7c466fb2a24b7738";
+      settings.adReward=(typeof d.adReward==="number"&&d.adReward>=1)?Math.floor(d.adReward):5;
+      settings.adDailyCap=(typeof d.adDailyCap==="number"&&d.adDailyCap>=0)?Math.floor(d.adDailyCap):10;
+      settings.adWaitSec=(typeof d.adWaitSec==="number"&&d.adWaitSec>=0)?Math.floor(d.adWaitSec):15;
     }
     applySettings();
   },function(){/* defaults stay */});
@@ -167,6 +173,8 @@ function applySettings(){
     BM.msgFree=settings.msgFree;BM.msgPerRefer=settings.msgRefer;
     BM.notice=settings.announcement||"";
     BM.cloud={name:settings.cloudinaryCloud,preset:settings.cloudinaryPreset};
+    BM.adLink=settings.adLink;BM.adLink2=settings.adLink2;BM.adReward=settings.adReward;
+    BM.adDailyCap=settings.adDailyCap;BM.adWaitSec=settings.adWaitSec;
   }
   syncMsgCounter();
   if(isLive()&&typeof renderHub==="function")renderHub();
@@ -184,6 +192,8 @@ function syncMsgCounter(){
     BM.refers=profile.referCount||0;
     BM.premium=!!profile.premium||BM.refers>=5;      /* tier: 5 refers = premium */
     BM.verified=!!profile.verified||BM.refers>=10;   /* tier: 10 refers = verified */
+    BM.adDay=profile.adDay||"";BM.adCountToday=profile.adCountToday||0;BM.adTotal=profile.adTotal||0;
+    BM.adLastClaim=(profile.adLastAt&&profile.adLastAt.toMillis)?profile.adLastAt.toMillis():(profile.adLastClaim||0);
   }
   if(typeof renderMsgCounter==="function")renderMsgCounter();
 }
@@ -1115,6 +1125,8 @@ window.openMsgLimit=function(){
     +'<button class="btn" onclick="shareRefer()">📤 '+L3("Share refer link","রেফার লিংক শেয়ার করুন","Refer link share karo")+"</button>"
     +'<button class="btn ghost" style="margin-top:10px" onclick="copyRefer()">📋 '
     +L3("Copy link","লিংক কপি","Link copy")+"</button>"
+    +'<button class="btn" style="margin-top:10px;background:linear-gradient(135deg,#f59e0b,#ef4444)" onclick="openAdReward()">📺 '
+    +L3("Watch 1 ad = +"+settings.adReward+" messages","১টা অ্যাড দেখলেই +"+settings.adReward+" মেসেজ","1 ad dekho = +"+settings.adReward+" message")+"</button>"
     +'<button class="btn ghost" style="margin-top:10px" onclick="openPremium()">👑 '
     +L3("Premium = unlimited messages","প্রিমিয়াম = আনলিমিটেড মেসেজ","Premium = unlimited message")
     +"</button>");
@@ -1125,6 +1137,54 @@ window.simulateRefer=function(){
     "আসল রেফারেই হবে — লিংক শেয়ার করুন, প্রতি বন্ধুতে +"+settings.msgRefer+" মেসেজ 👫",
     "Real refer hi chalega — link share karo 👫"));
   window.openRefer();
+};
+
+
+/* ---------- Monetag ad reward claim (live, Firestore) ----------
+   Direct link has no callback: timer+return+claim in index.html,
+   daily cap + 60s cooldown enforced here AND in firestore.rules. */
+var _demoClaimAd=window.claimAdReward;
+window.claimAdReward=function(){
+  if(!isLive())return _demoClaimAd&&_demoClaimAd();
+  if(typeof _adOpened!=="undefined"&&!_adOpened)return;
+  if(typeof _adReadyAt!=="undefined"&&Date.now()<_adReadyAt)return;
+  var btn=$id("adClaimBtn");if(btn){btn.disabled=true;btn.style.opacity=.55;}
+  var today=(typeof bmAdDay==="function")?bmAdDay():new Date().toISOString().slice(0,10);
+  var ref=db.collection("bondhu_users").doc(liveUser.uid);
+  db.runTransaction(function(tx){
+    return tx.get(ref).then(function(doc){
+      var d=doc.data()||{};
+      var count=(d.adDay===today)?(d.adCountToday||0):0;
+      if(count>=settings.adDailyCap)throw new Error("AD_CAP");
+      var last=(d.adLastAt&&d.adLastAt.toMillis)?d.adLastAt.toMillis():0;
+      if(last&&Date.now()-last<60000)throw new Error("AD_COOL");
+      var computed=settings.msgFree+(d.referCount||0)*settings.msgRefer;
+      var base=Math.max(computed,d.msgAllowance||0);
+      tx.update(ref,{msgAllowance:base+settings.adReward,adDay:today,
+        adCountToday:count+1,adTotal:(d.adTotal||0)+1,
+        adLastAt:firebase.firestore.FieldValue.serverTimestamp(),
+        updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+      return {count:count+1,allowance:base+settings.adReward};
+    });
+  }).then(function(r){
+    if(typeof _adOpened!=="undefined")_adOpened=false;
+    profile.msgAllowance=r.allowance;profile.adDay=today;
+    profile.adCountToday=r.count;profile.adTotal=(profile.adTotal||0)+1;BM.adTotal=profile.adTotal;
+    profile.adLastClaim=Date.now();
+    syncMsgCounter();if(typeof renderHub==="function")renderHub();
+    toast(L3("🎉 +"+settings.adReward+" messages added!",
+      "🎉 +"+settings.adReward+" মেসেজ যোগ হয়েছে!",
+      "🎉 +"+settings.adReward+" message mil gaya!"));
+    if(typeof openAdReward==="function")openAdReward();
+  }).catch(function(e){
+    if(e&&e.message==="AD_CAP"){toast(L3("⏳ Today's ad limit finished — come back tomorrow",
+      "⏳ আজকের অ্যাড লিমিট শেষ — কাল আবার আসুন","⏳ Aaj ka ad limit khatam — kal aao"));
+      if(typeof openAdReward==="function")openAdReward();return;}
+    if(e&&e.message==="AD_COOL"){toast(L3("⏳ Wait a little before the next ad",
+      "⏳ পরের অ্যাডের আগে একটু অপেক্ষা করুন","⏳ Agle ad se pehle thoda ruko"));return;}
+    toast("⚠️ "+friendlyErr(e));
+    if(btn){btn.disabled=false;btn.style.opacity=1;}
+  });
 };
 
 /* ---------- premium / misc live honesty ---------- */

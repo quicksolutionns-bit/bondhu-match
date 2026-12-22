@@ -1440,6 +1440,7 @@ function hubHTML(){
  +hubBtn("📸",L("Photo Contest","ফটো কনটেস্ট","Photo Contest"),L("This week: Best Smile 😊","এই সপ্তাহ: সেরা হাসি 😊","Is hafte: Best Smile 😊"),"openContest()")
  +hubBtn("✅",L("Verified Badge","ভেরিফাইড ব্যাজ","Verified Badge"),BM.verified?L("Verified ✔","ভেরিফাইড ✔","Verified ✔"):L("Selfie verify (demo)","সেলফি ভেরিফাই (ডেমো)","Selfie verify (demo)"),"verifyMe()")
  +hubBtn("👑",L("Premium & Coins","প্রিমিয়াম ও কয়েন","Premium aur Coin"),L("Gifts, super like, who liked you","গিফট, সুপার লাইক, কে লাইক করলো","Gift, super like, kisne like kiya"),"openPremium()")
+ +hubBtn("📺",L("Watch ad = +"+(BM.adReward||5)+" messages","অ্যাড দেখলেই +"+(BM.adReward||5)+" মেসেজ","Ad dekho = +"+(BM.adReward||5)+" message"),L("Today "+(BM.adCountToday||0)+"/"+(BM.adDailyCap||10)+" claimed"+(typeof msgText==="function"?" · "+msgText():""),"আজ "+(BM.adCountToday||0)+"/"+(BM.adDailyCap||10)+" নেওয়া"+(typeof msgText==="function"?" · "+msgText():""),"Aaj "+(BM.adCountToday||0)+"/"+(BM.adDailyCap||10)+" liya"+(typeof msgText==="function"?" · "+msgText():"")),"openAdReward()")
  +'</div>';
 }
 function hubBtn(ic,title,sub,fn){return '<button class="hubCard" onclick="'+fn+'"><span class="ic">'+ic+'</span><b>'+title+'</b><small>'+sub+'</small></button>';}
@@ -1865,6 +1866,7 @@ function openMsgLimit(){
  +'<button class="btn" onclick="shareRefer()">📤 '+L("Share refer link","রেফার লিংক শেয়ার করুন","Refer link share karo")+'</button>'
  +'<button class="btn ghost" style="margin-top:10px" onclick="copyRefer()">📋 '+L("Copy link","লিংক কপি","Link copy")+'</button>'
  +'<button class="btn ghost" style="margin-top:10px" onclick="simulateRefer()">▶ '+L("Demo: a friend joined (+1 refer, +"+BM.msgPerRefer+" messages)","ডেমো: বন্ধু যোগ দিলো (+১ রেফার, +"+BM.msgPerRefer+" মেসেজ)","Demo: dost join hua (+1 refer, +"+BM.msgPerRefer+" message)")+'</button>'
+ +'<button class="btn" style="margin-top:10px;background:linear-gradient(135deg,#f59e0b,#ef4444)" onclick="openAdReward()">📺 '+L("Watch 1 ad = +"+(BM.adReward||5)+" messages","১টা অ্যাড দেখলেই +"+(BM.adReward||5)+" মেসেজ","1 ad dekho = +"+(BM.adReward||5)+" message")+'</button>'
  +'<button class="btn ghost" style="margin-top:10px" onclick="buyPremium();renderMsgCounter()">👑 '+L("Premium = unlimited messages","প্রিমিয়াম = আনলিমিটেড মেসেজ","Premium = unlimited message")+'</button>');
 }
 function shareRefer(){
@@ -1907,6 +1909,89 @@ function saveMsgSettings(){}
 function resetMsgCounter(){}
 renderAdmin=function(){};
 renderMsgCounter();
+
+/* ================= Monetag ad reward: 1 ad = +5 messages =================
+   Honest flow: direct link opens in a NEW TAB (voluntary tap only).
+   No fake verification — Monetag direct link gives no callback, so
+   reward is timer + return + Claim, with daily cap + cooldown. */
+BM.adLink="https://uplcm.com/4/12546147"; BM.adLink2="https://auctionr.org/4/46daf4dbdc3229cc7c466fb2a24b7738"; BM.adReward=5; BM.adDailyCap=10; BM.adTotal=0;
+BM.adWaitSec=15; BM.adCountToday=0; BM.adDay=""; BM.adLastClaim=0;
+var _adReadyAt=0,_adTimer=null,_adOpened=false;
+function bmAdDay(){try{return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Dhaka",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());}catch(e){return new Date().toISOString().slice(0,10);}}
+function bmAdSyncDay(){var d=bmAdDay();if(BM.adDay!==d){BM.adDay=d;BM.adCountToday=0;}}
+function bmAdLeftToday(){bmAdSyncDay();return Math.max(0,(BM.adDailyCap||10)-(BM.adCountToday||0));}
+/* Rotation: 1st ad Monetag, next Adsterra, then Monetag... (by total claims) */
+function bmNextAd(){
+ var mon=BM.adLink||"",ads=BM.adLink2||"";
+ if(mon&&ads)return ((BM.adTotal||0)%2===0)?{name:"Monetag",link:mon}:{name:"Adsterra",link:ads};
+ if(ads)return{name:"Adsterra",link:ads};
+ return{name:"Monetag",link:mon};
+}
+function openAdReward(){
+ bmAdSyncDay();
+ var left=bmAdLeftToday(), reward=BM.adReward||5;
+ openSheet('<div class="limitHero"><div class="big">📺💬</div><h3>'
+  +L("Watch 1 ad = +"+reward+" messages","১টা অ্যাড দেখলেই +"+reward+" মেসেজ","1 ad dekho = +"+reward+" message")+'</h3>'
+  +'<p class="sub">'+msgText()+'<br>'
+  +L("Today: "+(BM.adCountToday||0)+"/"+(BM.adDailyCap||10)+" ad rewards claimed.",
+     "আজ: "+(BM.adCountToday||0)+"/"+(BM.adDailyCap||10)+" বার অ্যাড রিওয়ার্ড নেওয়া হয়েছে।",
+     "Aaj: "+(BM.adCountToday||0)+"/"+(BM.adDailyCap||10)+" ad reward liya.")+'</p></div>'
+  +(left>0?'<p class="sub">📺 '+L("Next ad: ","পরের অ্যাড: ","Agla ad: ")+'<b>'+bmNextAd().name+'</b> · '+L("then the other network","তারপর অন্য নেটওয়ার্ক","phir dusra network")+'</p>':"")
+  +(left<=0
+    ?'<p class="sub">⏳ '+L("Today's ad limit finished. Come back tomorrow, or refer 1 friend = +"+BM.msgPerRefer+" messages.",
+       "আজকের অ্যাড লিমিট শেষ। কাল আবার আসুন, অথবা ১ জন রেফার = +"+BM.msgPerRefer+" মেসেজ।",
+       "Aaj ka ad limit khatam. Kal aao, ya 1 refer = +"+BM.msgPerRefer+" message.")+'</p>'
+    :'<p class="sub">'+L("Tap below — the ad page opens in a new tab. Stay there a little, then come back here and claim +"+reward+" messages.",
+       "নিচে চাপ দিন — নতুন ট্যাবে অ্যাড পেজ খুলবে। একটু থেকে এখানে ফিরে এসে +"+reward+" মেসেজ নিন।",
+       "Neeche tap karo — naye tab mein ad khulega. Thodi der ruk kar wapas aao, +"+reward+" message lo.")+'</p>'
+     +'<button class="btn" id="adWatchBtn" style="background:linear-gradient(135deg,#f59e0b,#ef4444)" onclick="watchAdNow()">📺 '
+     +L("Watch ad now","এখন অ্যাড দেখুন","Abhi ad dekho")+'</button>'
+     +'<button class="btn ghost" id="adClaimBtn" style="margin-top:10px" disabled onclick="claimAdReward()">🎁 '
+     +L("Claim +"+reward+" messages","+"+reward+" মেসেজ নিন","+"+reward+" message lo")+'</button>'
+     +'<p class="sub" id="adWaitText" style="text-align:center;margin-top:8px"></p>')
+  +'<button class="btn ghost" style="margin-top:10px" onclick="openRefer()">👫 '
+  +L("Refer 1 friend = +"+BM.msgPerRefer+" messages","১ জন রেফার = +"+BM.msgPerRefer+" মেসেজ","1 refer = +"+BM.msgPerRefer+" message")+'</button>'
+  +'<button class="btn ghost" style="margin-top:10px" onclick="closeSheet()">'+L("Close","বন্ধ করুন","Band karo")+'</button>');
+ bmAdTick();
+}
+function watchAdNow(){
+ bmAdSyncDay();
+ if(bmAdLeftToday()<=0){openAdReward();return;}
+ var cool=60000-(Date.now()-(BM.adLastClaim||0));
+ if(BM.adLastClaim&&cool>0){toast(L("⏳ Wait "+Math.ceil(cool/1000)+"s before the next ad","⏳ পরের অ্যাডের আগে "+Math.ceil(cool/1000)+" সেকেন্ড অপেক্ষা করুন","⏳ Agle ad se pehle "+Math.ceil(cool/1000)+"s ruko"));return;}
+ var ad=bmNextAd(),link=ad.link;
+ if(!link){toast(L("Ad link not set by admin yet","অ্যাডমিন এখনো অ্যাড লিংক সেট করেনি","Admin ne ad link set nahi kiya"));return;}
+ var w=window.open(link,"_blank","noopener");
+ _adOpened=true;_adReadyAt=Date.now()+(BM.adWaitSec||15)*1000;
+ if(!w)toast(L("Popup blocked — allow popups, then tap Watch again","পপআপ বন্ধ — পপআপ চালু করে আবার Watch চাপুন","Popup blocked — allow karke phir Watch dabao"));
+ bmAdTick();
+}
+function bmAdTick(){
+ if(_adTimer)clearInterval(_adTimer);
+ var upd=function(){
+  var btn=document.getElementById("adClaimBtn"),txt=document.getElementById("adWaitText");
+  if(!btn){clearInterval(_adTimer);return;}
+  if(!_adOpened){btn.disabled=true;if(txt)txt.textContent="";return;}
+  var s=Math.ceil((_adReadyAt-Date.now())/1000);
+  if(s>0){btn.disabled=true;btn.style.opacity=.55;
+   if(txt)txt.textContent=L("⏳ Come back and claim in "+s+"s…","⏳ ফিরে এসে "+s+" সেকেন্ডে নিন…","⏳ Wapas aakar "+s+"s mein lo…");}
+  else{btn.disabled=false;btn.style.opacity=1;clearInterval(_adTimer);
+   if(txt)txt.textContent=L("✅ Ready — tap Claim","✅ তৈরি — Claim চাপুন","✅ Ready — Claim dabao");}
+ };
+ upd();_adTimer=setInterval(upd,500);
+}
+function claimAdReward(){ /* demo/offline; live.js overrides with Firestore */
+ bmAdSyncDay();
+ if(!_adOpened||Date.now()<_adReadyAt)return;
+ if(bmAdLeftToday()<=0){openAdReward();return;}
+ _adOpened=false;BM.adCountToday=(BM.adCountToday||0)+1;BM.adTotal=(BM.adTotal||0)+1;BM.adLastClaim=Date.now();
+ BM.msgAllowance=(BM.msgAllowance||0)+(BM.adReward||5);
+ renderMsgCounter();if(typeof renderHub==="function")renderHub();
+ toast(L("🎉 +"+(BM.adReward||5)+" messages added! Now "+msgLeft()+" left",
+   "🎉 +"+(BM.adReward||5)+" মেসেজ যোগ হয়েছে! এখন "+msgLeft()+" বাকি",
+   "🎉 +"+(BM.adReward||5)+" message mil gaya! Ab "+msgLeft()+" baki"));
+ openAdReward();
+}
 </script>
 <style>
 .bm5Card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:16px;margin:14px 0;box-shadow:0 8px 24px rgba(74,16,48,.07)}

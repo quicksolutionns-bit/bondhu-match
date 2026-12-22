@@ -299,6 +299,42 @@ service cloud.firestore {
         ? get(/databases/$(database)/documents/bondhu_settings/config).data.get('msgRefer', 100)
         : 100;
     }
+    function bondhuSetting(key, def) {
+      return exists(/databases/$(database)/documents/bondhu_settings/config)
+        ? get(/databases/$(database)/documents/bondhu_settings/config).data.get(key, def)
+        : def;
+    }
+    // Monetag ad reward claim (own doc): exactly +adReward allowance,
+    // adCountToday +1 (reset on new day), daily cap, 60s cooldown.
+    // Direct link has no callback, so this caps abuse; it cannot
+    // prove the ad was watched.
+    function isAdClaim(uid) {
+      let old = resource.data;
+      let new = request.resource.data;
+      let reward = bondhuSetting('adReward', 5);
+      let cap = bondhuSetting('adDailyCap', 10);
+      let computed = bondhuSetting('msgFree', 50)
+        + old.get('referCount', 0) * bondhuSetting('msgRefer', 100);
+      let base = old.get('msgAllowance', 0) > computed
+        ? old.get('msgAllowance', 0) : computed;
+      let sameDay = new.adDay == old.get('adDay', '');
+      return isSignedIn() && request.auth.uid == uid
+        && reward is number && reward >= 1 && reward <= 100
+        && cap is number && cap >= 0 && cap <= 100
+        && new.diff(old).affectedKeys().hasOnly(
+             ['msgAllowance','adDay','adCountToday','adTotal','adLastAt','updatedAt'])
+        && new.msgAllowance == base + reward
+        && new.adDay is string
+        && new.adDay.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && new.adCountToday is int
+        && ((sameDay && new.adCountToday == old.get('adCountToday', 0) + 1)
+            || (!sameDay && new.adCountToday == 1))
+        && new.adCountToday <= cap
+        && new.adTotal == old.get('adTotal', 0) + 1
+        && new.adLastAt == request.time
+        && (!('adLastAt' in old)
+            || request.time > old.adLastAt + duration.value(60, 's'));
+    }
     function isReferCredit() {
       let old = resource.data;
       let new = request.resource.data;
@@ -328,6 +364,7 @@ service cloud.firestore {
         && (request.resource.data.get('msgUsed', 0) == resource.data.get('msgUsed', 0)
             || request.resource.data.get('msgUsed', 0) == resource.data.get('msgUsed', 0) + 1);
       allow update: if isReferCredit();
+      allow update: if isAdClaim(uid);
       allow delete: if isBondhuAdmin();
     }
     match /bondhu_refer_codes/{code} {
