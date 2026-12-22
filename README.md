@@ -423,3 +423,15 @@ share/PWA/rules full audit kore fix:
 - admin.html er nijer manifest: `admin-manifest.json` (name Fantasy BD Admin, id/start_url /admin.html, scope /admin.html) — main Fantasy BD app theke alada install hobe, alada icon (shield+heart, admin-icon-*.png).
 - `admin-pwa.js`: floating "📲 Admin App Install" button + install popup; install hole (appinstalled/standalone) button/popup permanent off. iOS e Share → Add to Home Screen guide.
 - SW v13: admin shell cache, offline e admin.html-i asbe (index na).
+
+## Landing page (marketing link, 2026-12-22 night)
+
+`landing.html` — alada attractive marketing page: hero + phone mockup,
+features, 3-step join, Free Join (main site `/`) + App Install button
+(main manifest, tai install hole Fantasy BD app-i install hobe; iOS e
+Share guide, install hole button "App Installed"). OG/Twitter share
+preview (`og-image.png` 1200×630, url `/landing.html`) — Facebook/
+WhatsApp/Telegram e share korle boro picture dekhabe. `?ref=CODE`
+dile join link e ref pass hoy, refer credit hare na. Mobile e niche
+sticky Free Join + Install bar. Marketing link:
+https://bondhu-match.vercel.app/landing.html
