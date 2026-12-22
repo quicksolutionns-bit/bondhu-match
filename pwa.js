@@ -189,6 +189,8 @@ function renderPwaCard(){
   if(!card){card=document.createElement("div");card.id="pwaCard";
     host.parentNode.insertBefore(card,host.nextSibling);}
   var perm=window.bmNotifPermission();
+  var _key=perm+"|"+(isStandalone()?"1":"0")+"|"+(typeof lang!=="undefined"?lang:"");
+  if(card&&card._bmKey===_key)return;
   var notifBtn=perm==="granted"
     ?'<span style="color:#12b76a;font-weight:800">🔔 '+L3("Notifications ON","নোটিফিকেশন চালু","Notification ON")+'</span>'
     :(perm==="denied"
@@ -207,6 +209,7 @@ function renderPwaCard(){
         "ইনস্টল করলে ফোনের হোম স্ক্রিন থেকে খুলবে। অ্যাপ খোলা/ব্যাকগ্রাউন্ডে থাকলে নতুন মেসেজ/পোস্টের নোটিফিকেশন আসবে।",
         "Install karne par home screen se khulega. App open/background mein ho to naye message/post notification aayega.")
     +'</p><div style="display:grid;gap:8px">'+installBtn+notifBtn+'</div></div>';
+  card._bmKey=_key;
 }
 window.bmPwaSettingsChanged=function(){
   if(!cfg().install)hidePopup();else maybeShow();

@@ -45,6 +45,7 @@ try{
   else refParam=localStorage.getItem("bmRef")||"";
 }catch(e){}
 var pendingAuthAction=null, errToastShown=false;
+var authStateKnown=false, profileLoadUid=null, pendingLinkCred=null, pendingLinkEmail="";
 
 /* ---------- originals (demo behaviour) ---------- */
 var O={
@@ -147,8 +148,8 @@ loadScript(SDK+"firebase-app-compat.js")
 function firebaseFail(){
   if(firebaseReady||firebaseFailed)return;
   firebaseFailed=true;clearTimeout(loadTimeout);
-  livePill("off",L3("Offline — demo mode","অফলাইন — ডেমো মোড","Offline — demo mode"));
-  toast(L3("⚠️ Live connect failed — demo mode is on","⚠️ লাইভ কানেক্ট হয়নি — ডেমো মোড চালু","⚠️ Live connect nahi — demo mode on"));
+  livePill("off",L3("Live connect failed — tap Log in to retry","লাইভ কানেক্ট হয়নি — আবার লগইন চাপুন","Live connect nahi — phir login dabao"));
+  toast(L3("⚠️ Live connect failed. Your account/posts are safe — reload and log in again. Demo is separate.","⚠️ লাইভ কানেক্ট হয়নি। অ্যাকাউন্ট/পোস্ট ঠিক আছে — রিলোড করে আবার লগইন করুন। ডেমো আলাদা।","⚠️ Live connect nahi. Account/post safe hai — reload karke login karo."));
 }
 function initFirebase(){
   if(!window.FIREBASE_CONFIG){firebaseFail();return;}
@@ -160,10 +161,20 @@ function initFirebase(){
   livePill("on",L3("Live — real accounts","লাইভ — আসল অ্যাকাউন্ট","Live — real account"));
   setupAuthUI();
   listenSettings();
-  auth.onAuthStateChanged(function(user){
-    if(demoMode)return;
-    if(user){liveUser=user;loadProfile(user);}
-    else{liveUser=null;profile=null;stopListeners();}
+  /* Explicit LOCAL persistence: browser/PWA bondho kore khulleo same
+     account ei thakbe, prottekbar notun kore login/setup lagbe na. */
+  var persistP=(auth.setPersistence&&firebase.auth&&firebase.auth.Auth&&firebase.auth.Auth.Persistence)
+    ?auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(function(){})
+    :Promise.resolve();
+  persistP.then(function(){
+    auth.onAuthStateChanged(function(user){
+      authStateKnown=true;
+      if(demoMode)return;
+      if(user){
+        if(liveUser&&liveUser.uid===user.uid&&profile)return; /* duplicate callback e profile reset na */
+        liveUser=user;loadProfile(user);
+      }else{liveUser=null;profile=null;profileLoadUid=null;stopListeners();}
+    });
   });
   if(pendingAuthAction){var a=pendingAuthAction;pendingAuthAction=null;a();}
 }
@@ -240,6 +251,8 @@ function applyMaintenance(){
   if(!el){el=document.createElement("div");el.id="bmMaintenance";
     el.style.cssText="position:fixed;inset:0;z-index:10000;background:linear-gradient(160deg,#4a1030,#e8365d);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:28px";
     document.body.appendChild(el);}
+  var _mk=settings.maintenanceMsg+"|"+(typeof lang!=="undefined"?lang:"");
+  if(el._bmKey===_mk)return;el._bmKey=_mk;
   el.innerHTML='<div style="font-size:56px">🛠️</div><h2>'
     +L3("Fantasy BD is under maintenance","Fantasy BD এখন মেইনটেন্যান্সে আছে","Fantasy BD maintenance mein hai")+'</h2><p style="max-width:420px;line-height:1.6">'
     +escHtml(settings.maintenanceMsg||L3("We are improving the app. Please come back a little later.","আমরা অ্যাপটা ভালো করছি। একটু পরে আবার আসুন।","App behtar kar rahe hain. Thodi der baad aao."))
@@ -276,14 +289,15 @@ function ageOk(){
   return false;
 }
 window.submitAuth=function(){
-  if(demoMode||firebaseFailed){return O.submitAuth();}
+  if(demoMode){toast(L3("You are in DEMO — log out first, then log in live. Demo posts are not saved.","আপনি ডেমোতে আছেন — আগে লগআউট করে লাইভ লগইন করুন। ডেমো পোস্ট সেভ হয় না।","Demo mein ho — logout karke live login karo."));return;}
+  if(firebaseFailed){toast(L3("⚠️ Live connect failed — reload the page and log in again. (Not demo: your real account is safe.)","⚠️ লাইভ কানেক্ট হয়নি — পেজ রিলোড করে আবার লগইন করুন। (ডেমো নয়: আসল অ্যাকাউন্ট ঠিক আছে।)","⚠️ Live connect nahi — reload karke login karo."));return;}
   if(!firebaseReady){
     pendingAuthAction=function(){window.submitAuth();};
     toast(L3("Connecting to live… one moment","লাইভে কানেক্ট হচ্ছে… একটু অপেক্ষা","Live connect ho raha hai…"));
     return;
   }
   if(!ageOk())return;
-  var email=($id("authId").value||"").trim(), pass=$id("authPass").value||"";
+  var email=($id("authId").value||"").trim().toLowerCase(), pass=$id("authPass").value||"";
   var mode=(typeof authMode!=="undefined")?authMode:"login";
   if(mode==="register"&&!($id("regName").value||"").trim()){
     $id("authErr").textContent=L3("Please write your name.","আপনার নাম লিখুন","Naam likho.");return;
@@ -298,6 +312,12 @@ window.submitAuth=function(){
     ?auth.createUserWithEmailAndPassword(email,pass)
     :auth.signInWithEmailAndPassword(email,pass);
   p.then(function(cred){
+    if(pendingLinkCred&&cred.user&&pendingLinkEmail===email){
+      var lc=pendingLinkCred;pendingLinkCred=null;pendingLinkEmail="";
+      cred.user.linkWithCredential(lc).then(function(){
+        toast(L3("Google linked to this account ✓ Same account, same posts.","Google এই অ্যাকাউন্টের সাথে যুক্ত হয়েছে ✓ একই অ্যাকাউন্ট, একই পোস্ট।","Google link ho gaya ✓ Wahi account, wahi post."));
+      }).catch(function(){});
+    }
     if(mode==="register"&&cred.user){
       var nm=($id("regName").value||"").trim();
       if(nm)cred.user.updateProfile({displayName:nm}).catch(function(){});
@@ -309,7 +329,8 @@ window.submitAuth=function(){
   }).finally(function(){if(btn)btn.classList.remove("busyBtn");});
 };
 window.oneClickLogin=function(provider){
-  if(demoMode||firebaseFailed){return O.oneClickLogin(provider);}
+  if(demoMode){toast(L3("You are in DEMO — log out first, then log in with Google.","আপনি ডেমোতে আছেন — আগে লগআউট করে Google লগইন করুন।","Demo mein ho — logout karke Google login karo."));return;}
+  if(firebaseFailed){toast(L3("⚠️ Live connect failed — reload and try Google again.","⚠️ লাইভ কানেক্ট হয়নি — রিলোড করে আবার Google চেষ্টা করুন।","⚠️ Live connect nahi — reload karke Google try karo."));return;}
   if(provider!=="Google")return;
   if(!ageOk())return;
   if(!firebaseReady){
@@ -318,20 +339,41 @@ window.oneClickLogin=function(provider){
     return;
   }
   var providerObj=new firebase.auth.GoogleAuthProvider();
+  providerObj.setCustomParameters({prompt:"select_account"});
   auth.signInWithPopup(providerObj).catch(function(e){
+    /* Same email e age password account thakle Google alada account
+       banabe na — password diye login korlei Google link hoye jabe,
+       tai purono profile/post ei thakbe. */
+    if(e&&e.code==="auth/account-exists-with-different-credential"){
+      pendingLinkCred=e.credential||null;
+      pendingLinkEmail=(e.email||"").toLowerCase();
+      if(pendingLinkEmail)$id("authId").value=pendingLinkEmail;
+      if(typeof authTab==="function")authTab("login");
+      $id("authErr").textContent=L3("This email already has a password account. Log in with that password once — Google will link to the SAME account and your old posts stay.",
+        "এই ইমেইলে আগের পাসওয়ার্ড অ্যাকাউন্ট আছে। একবার সেই পাসওয়ার্ড দিয়ে লগইন করুন — Google একই অ্যাকাউন্টে যুক্ত হবে, পুরনো পোস্ট থাকবে।",
+        "Is email par password account hai. Ek baar password se login karo — Google wahi account se link hoga, purane post rahenge.");
+      return;
+    }
     $id("authErr").textContent=friendlyErr(e);
   });
 };
 window.quickDemo=function(){
+  /* Demo alada: live session thakle sign out kore demo — na hole demo
+     post/profile live account er sathe mishe hariye geche mone hoy. */
+  if(auth&&auth.currentUser)auth.signOut().catch(function(){});
+  liveUser=null;profile=null;stopListeners();
+  if(typeof BM!=="undefined")BM.live=false;
   demoMode=true;
   livePill("off",L3("Demo mode (offline)","ডেমো মোড (অফলাইন)","Demo mode (offline)"));
   return O.quickDemo();
 };
 window.logout=function(){
-  var wasLive=isLive();
-  demoMode=false;stopListeners();liveUser=null;profile=null;
+  if(typeof BM!=="undefined")BM.live=false;
+  demoMode=false;stopListeners();liveUser=null;profile=null;profileLoadUid=null;
   matches={};matchIdByOther={};
-  if(wasLive&&auth)auth.signOut().catch(function(){});
+  /* profile setup baki thakleo / demo theke asleo session sign out —
+     na hole reload e purono account nijei dhuke jeto. */
+  if(auth&&auth.currentUser)auth.signOut().catch(function(){});
   livePill(firebaseReady?"on":"off",firebaseReady
     ?L3("Live — real accounts","লাইভ — আসল অ্যাকাউন্ট","Live — real account")
     :L3("Offline — demo mode","অফলাইন — ডেমো মোড","Offline — demo mode"));
@@ -340,33 +382,23 @@ window.logout=function(){
 
 /* ---------- profile load / create ---------- */
 function makeReferCode(uid){
-  return "BM-"+uid.slice(0,6).toUpperCase();
+  /* Random code: uid theke banano code onno kew age squat korte parto */
+  var chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",c="";
+  for(var i=0;i<8;i++)c+=chars[Math.floor(Math.random()*chars.length)];
+  return "BM-"+c;
 }
 function loadProfile(user){
-  db.collection("bondhu_users").doc(user.uid).get().then(function(doc){
-    if(!doc.exists){
-      var code=makeReferCode(user.uid);
-      profile={
-        name:user.displayName||($id("regName")?$id("regName").value.trim():"")||"",
-        email:user.email||"",age:0,city:"Dhaka",bio:"",
-        photo:user.photoURL||"",interests:["Music","Travel"],
-        referCode:code,referredBy:"",referCount:0,
-        msgUsed:0,msgAllowance:settings.msgFree,
-        premium:false,verified:false,banned:false,status:"approved",
-        blocked:[],coins:120,setupDone:false
-      };
-      var data=Object.assign({},profile,{
-        createdAt:firebase.firestore.FieldValue.serverTimestamp(),
-        lastActive:firebase.firestore.FieldValue.serverTimestamp()});
-      return db.collection("bondhu_users").doc(user.uid).set(data).then(function(){
-        return db.collection("bondhu_refer_codes").doc(code)
-          .set({uid:user.uid,createdAt:firebase.firestore.FieldValue.serverTimestamp()})
-          .catch(function(){});
-      }).then(function(){showSetupLive();});
-    }
-    profile=Object.assign({referCount:0,msgUsed:0,blocked:[],interests:[]},doc.data());
+  if(profileLoadUid===user.uid)return; /* ek uid er jonno ekbar-i load */
+  profileLoadUid=user.uid;
+  var uid=user.uid;
+  var email=(user.email||"").toLowerCase();
+  function stale(){return !liveUser||liveUser.uid!==uid||demoMode;}
+  function finish(data){
+    if(stale())return;
+    profile=Object.assign({referCount:0,msgUsed:0,blocked:[],interests:[]},data);
     if(profile.banned||profile.status==="banned"){
       toast(L3("⛔ This account is banned. Contact admin.","⛔ এই অ্যাকাউন্ট ব্যান করা হয়েছে। অ্যাডমিনের সাথে যোগাযোগ করুন।","⛔ Account banned hai."));
+      profileLoadUid=null;liveUser=null;profile=null;stopListeners();
       auth.signOut().catch(function(){});
       $id("authScreen").classList.remove("hidden");
       $id("appWrap").classList.add("hidden");
@@ -374,15 +406,89 @@ function loadProfile(user){
       return;
     }
     if(!profile.referCode){
-      profile.referCode=makeReferCode(user.uid);
-      db.collection("bondhu_users").doc(user.uid)
-        .update({referCode:profile.referCode}).catch(function(){});
+      profile.referCode=makeReferCode(uid);
+      var _code=profile.referCode;
+      db.collection("bondhu_users").doc(uid)
+        .update({referCode:_code}).then(function(){
+          return db.collection("bondhu_refer_codes").doc(_code).set({uid:uid});
+        }).catch(function(){});
+    }
+    if(profile.referCode){
       db.collection("bondhu_refer_codes").doc(profile.referCode)
-        .set({uid:user.uid}).catch(function(){});
+        .set({uid:uid}).catch(function(){});
+    }
+    /* email normalize kore rakha: Google/password duitai same manush
+       chinbe, alada notun profile hobe na */
+    if(email&&profile.email!==email){
+      profile.email=email;
+      db.collection("bondhu_users").doc(uid).update({email:email}).catch(function(){});
     }
     if(!profile.setupDone||!profile.age||profile.age<18){showSetupLive();return;}
     enterApp();
+  }
+  function createFresh(inherited,inheritedUid){
+    /* Transaction create-if-absent: age blind set() chilo — doc thaka
+       sotteo race hole setupDone/name/photo muche "notun account"
+       hoye jeto. Ekhon doc thakle shetai ferot ashe, overwrite na. */
+    var code=makeReferCode(uid);
+    var base={
+      name:user.displayName||($id("regName")?$id("regName").value.trim():"")||"",
+      email:email,age:0,city:"Dhaka",bio:"",
+      photo:user.photoURL||"",interests:["Music","Travel"],
+      referCode:code,referredBy:"",referCount:0,
+      msgUsed:0,msgAllowance:settings.msgFree,
+      premium:false,verified:false,banned:false,status:"approved",
+      blocked:[],coins:120,setupDone:false
+    };
+    if(inherited){
+      /* Same verified email er purono profile (Google vs password alada
+         UID hole): setup/name/photo/age niye asha hoy — abar setup na,
+         post gula feed ei thake (author purono uid holeo sob post show). */
+      ["name","age","city","bio","photo","interests","setupDone","coins",
+       "msgUsed","msgAllowance","referCount","referredBy","blocked"].forEach(function(k){
+        if(inherited[k]!==undefined)base[k]=inherited[k];
+      });
+      base.mergedFromEmail=email;base.mergedFromUid=inheritedUid||"";
+    }
+    var ref=db.collection("bondhu_users").doc(uid);
+    return db.runTransaction(function(tx){
+      return tx.get(ref).then(function(doc){
+        if(doc.exists)return doc.data();
+        var data=Object.assign({},base,{
+          createdAt:firebase.firestore.FieldValue.serverTimestamp(),
+          lastActive:firebase.firestore.FieldValue.serverTimestamp()});
+        tx.set(ref,data);
+        return data;
+      });
+    }).then(function(data){
+      db.collection("bondhu_refer_codes").doc(data.referCode||code)
+        .set({uid:uid},{merge:true}).catch(function(){});
+      finish(data);
+    });
+  }
+  db.collection("bondhu_users").doc(uid).get().then(function(doc){
+    if(stale())return;
+    if(doc.exists){finish(doc.data());return;}
+    /* Doc nai: same email er purono complete profile ache kina dekho
+       (shudhu verified email — Google verified thake; unverified
+       password diye onner profile neya jabe na). */
+    if(email&&user.emailVerified){
+      return db.collection("bondhu_users").where("email","==",email).limit(5).get()
+        .then(function(snap){
+          var best=null,bestUid="";
+          snap.forEach(function(d){
+            if(d.id===uid)return;
+            var v=d.data()||{};
+            if(v.banned||v.status==="banned")return;
+            if(!best||(v.setupDone&&!best.setupDone)){best=v;bestUid=d.id;}
+          });
+          return createFresh(best,bestUid);
+        }).catch(function(){return createFresh(null);});
+    }
+    return createFresh(null);
   }).catch(function(e){
+    if(profile&&liveUser&&liveUser.uid===uid)return; /* profile load hoise, render error e bhul toast na */
+    profileLoadUid=null; /* retry hobe, faka notun profile banano hobe na */
     toastErrOnce(L3("⚠️ Could not load your profile: ","⚠️ প্রোফাইল লোড হয়নি: ","⚠️ Profile load nahi: ")+friendlyErr(e));
   });
 }
@@ -527,14 +633,21 @@ function applyReferral(){
     var referrerUid=(doc.data()||{}).uid;
     if(!referrerUid||referrerUid===liveUser.uid)return;
     var inc=firebase.firestore.FieldValue.increment;
-    return db.collection("bondhu_users").doc(referrerUid).update({
+    /* Atomic batch: claim doc (ekbar-i) + referrer credit + own
+       referredBy. Rules claim chara credit dey na, tai self/repeat
+       refer farm hobe na. */
+    var batch=db.batch();
+    batch.set(db.collection("bondhu_refer_claims").doc(referrerUid+"_"+liveUser.uid),{
+      referrer:referrerUid,referred:liveUser.uid,code:refParam,
+      ts:firebase.firestore.FieldValue.serverTimestamp()});
+    batch.update(db.collection("bondhu_users").doc(referrerUid),{
       msgAllowance:inc(settings.msgRefer),referCount:inc(1),
-      updatedAt:firebase.firestore.FieldValue.serverTimestamp()
-    }).then(function(){
+      updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+    batch.update(db.collection("bondhu_users").doc(liveUser.uid),
+      {referredBy:referrerUid,referredCode:refParam});
+    return batch.commit().then(function(){
       profile.referredBy=referrerUid;
       try{localStorage.removeItem("bmRef");}catch(e){}
-      return db.collection("bondhu_users").doc(liveUser.uid)
-        .update({referredBy:referrerUid,referredCode:refParam});
     }).then(function(){
       notifyUser(referrerUid,"👫",L3("Your friend joined Fantasy BD! Total "+(settings.referUnlimited||6)+" refers = unlimited messages. +"+settings.msgRefer+" messages unlocked 🎉",
         "আপনার বন্ধু Fantasy BD-এ যোগ দিয়েছে! +"+settings.msgRefer+" মেসেজ আনলক 🎉",
@@ -543,6 +656,7 @@ function applyReferral(){
   });
 }
 function enterApp(){
+  if(typeof BM!=="undefined")BM.live=true;
   me.name=profile.name;me.age=profile.age;me.city=profile.city;
   me.bio=profile.bio;me.photo=profile.photo||null;
   me.tags=(profile.interests||[]).slice();
@@ -559,7 +673,10 @@ function enterApp(){
       lastLoginAt:firebase.firestore.FieldValue.serverTimestamp(),
       lastActive:firebase.firestore.FieldValue.serverTimestamp()}).catch(function(){});}
   startListeners();
-  if(typeof go==="function")go("feed");
+  var _view="feed";
+  try{var _v=new URLSearchParams(location.search).get("view");
+    if(["feed","discover","matches","alerts","profile"].indexOf(_v)>-1)_view=_v;}catch(e){}
+  if(typeof go==="function")go(_view);
   if(typeof renderAll==="function")renderAll();
 }
 
@@ -611,12 +728,18 @@ function uploadPhoto(dataUrl,maxPx){
 /* Firestore ekta doc max ~1MB. Age 5 photo 700px kore dile mot size
    1MB par hoye post silently fail korto (admin e post asto na).
    Ekhon prottek photo budget er moddhe na asa porjonto chhoto hoy. */
-function fitPhotoToBudget(dataUrl,budgetChars){
+function fitPhotoToBudget(dataUrl,budgetChars,_noCloud){
   if(!dataUrl||String(dataUrl).indexOf("data:image")!==0)
     return Promise.resolve(dataUrl||"");
-  if(settings.cloudinaryCloud&&settings.cloudinaryPreset)
-    return uploadPhoto(dataUrl,700); /* Cloudinary hole URL chhoto */
-  var steps=[[760,0.72],[680,0.66],[600,0.60],[520,0.54],[450,0.48],[390,0.42],[330,0.36]];
+  if(!_noCloud&&settings.cloudinaryCloud&&settings.cloudinaryPreset)
+    return uploadPhoto(dataUrl,700).then(function(u){
+      /* Cloudinary fail hole dataURL ferot ashe — budget er baire gele
+         abar chhoto koro, na hole 5 photo mile 1MB par hobe */
+      if(u&&String(u).indexOf("data:image")===0&&u.length>budgetChars)
+        return fitPhotoToBudget(u,budgetChars,true);
+      return u;
+    });
+  var steps=[[760,0.72],[680,0.66],[600,0.60],[520,0.54],[450,0.48],[390,0.42],[330,0.36],[260,0.32],[200,0.28]];
   var i=0;
   function next(){
     if(i>=steps.length)return Promise.resolve("");
@@ -637,15 +760,19 @@ function postPhotosWithinBudget(photos){
     if(urls.some(function(u){return !u;})){
       var e=new Error("photo-decode");e.code="photo-decode";throw e;
     }
-    var total=urls.reduce(function(a,u){return a+u.length;},0);
-    if(total>820000){ /* sesh safety: sobcheye boro ta aro chhoto */
-      var idx=urls.indexOf(urls.slice().sort(function(a,b){return b.length-a.length;})[0]);
-      return fitPhotoToBudget(urls[idx],Math.max(60000,per-60000)).then(function(smaller){
-        if(smaller)urls[idx]=smaller;
-        return urls;
-      });
+    function shrinkLoop(round){
+      var total=urls.reduce(function(a,u){return a+u.length;},0);
+      if(total<=820000||round>=6)return Promise.resolve(urls);
+      var idx=0;urls.forEach(function(u,i){if(u.length>urls[idx].length)idx=i;});
+      if(String(urls[idx]).indexOf("data:image")!==0)return Promise.resolve(urls);
+      return fitPhotoToBudget(urls[idx],Math.max(40000,Math.floor(urls[idx].length*0.7)),true)
+        .then(function(smaller){
+          if(smaller&&smaller.length<urls[idx].length)urls[idx]=smaller;
+          else return urls;
+          return shrinkLoop(round+1);
+        });
     }
-    return urls;
+    return shrinkLoop(0);
   });
 }
 
@@ -706,6 +833,8 @@ function notifyUser(toUid,icon,text,type){
 function browserNotify(title,body,url,tag){
   if(typeof window.bmPwaNotify==="function")window.bmPwaNotify(title,body,url,tag);
 }
+function safePhoto(u){return (typeof u==="string"&&(/^(data:image\/(jpeg|png|webp);base64,|https:\/\/)/.test(u)))?u:null;}
+function safeId(x){return (typeof x==="string"&&/^[A-Za-z0-9_-]+$/.test(x))?x:"";}
 function userToPerson(uid,d){
   var last=d.lastActive&&d.lastActive.toMillis?d.lastActive.toMillis():0;
   return {
@@ -714,22 +843,23 @@ function userToPerson(uid,d){
     likesYou:!!incomingLikes[uid],
     online:!!(d.showOnline===true&&last&&(Date.now()-last)<10*60*1000),showOnline:d.showOnline===true,
     status:d.banned?"banned":(d.status||"approved"),
-    bio:d.bio||"",tags:d.interests||[],photo:d.photo||null,
+    bio:d.bio||"",tags:Array.isArray(d.interests)?d.interests:[],photo:safePhoto(d.photo),
     country:d.country||"Bangladesh",language:d.language||"Bangla",
-    premium:!!d.premium,verified:!!d.verified,wishlist:d.wishlist||[],wishlistPublic:d.wishlistPublic!==false,points:d.points||0,streak:d.streak||0,
+    premium:!!d.premium,verified:!!d.verified,wishlist:Array.isArray(d.wishlist)?d.wishlist:[],wishlistPublic:d.wishlistPublic!==false,points:Number(d.points)||0,streak:Number(d.streak)||0,
     createdMs:d.createdAt&&d.createdAt.toMillis?d.createdAt.toMillis():0,
     msgPrivacy:(d.msgPrivacy==="matches"||d.msgPrivacy==="nobody")?d.msgPrivacy:"everyone"
   };
 }
 function postToLocal(id,d){
   d=d||{};
-  var photos=Array.isArray(d.photos)?d.photos.filter(function(x){return typeof x==="string"&&x;})
+  var photos=(Array.isArray(d.photos)?d.photos
     :(typeof d.photos==="string"&&d.photos?[d.photos]
-    :((d.photo||d.img||d.image)?[d.photo||d.img||d.image]:[]));
+    :((d.photo||d.img||d.image)?[d.photo||d.img||d.image]:[])))
+    .map(safePhoto).filter(function(x){return !!x;});
   var likesArr=Array.isArray(d.likes)?d.likes:[];
   return {
-    id:id,author:d.author||"",authorName:d.authorName||"",
-    authorPhoto:d.authorPhoto||"",official:!!d.official,
+    id:safeId(id),author:safeId(d.author),authorName:d.authorName||"",
+    authorPhoto:safePhoto(d.authorPhoto)||"",official:!!d.official,
     text:d.caption||d.text||"",photos:photos,
     img:photos.length?photos[0]:null,
     slides:photos.length>1?photos.map(function(u){return{img:u};}):null,
@@ -793,19 +923,22 @@ function subscribeFeed(uid,onErr){
         /* approval OFF thakle purono pending post-o sobai dekhbe (user:
            "website e jotto post ase aktar por akta asbe"). Approval ON
            korle pending shudhu author dekhbe, admin approve korle live. */
-        if(p.status!=="approved"&&p.author!==uid&&settings.postApproval)return;
-        if(p.hidden&&p.author!==uid)return; /* admin hidden */
-        if(blocked[p.author])return;
+        var ownAuthor=(p.author===uid||(profile&&profile.mergedFromUid&&p.author===profile.mergedFromUid));
+        if(!ownAuthor){ /* nijer post kokhonoi filter hobe na */
+          if(p.status!=="approved"&&settings.postApproval)return;
+          if(p.hidden)return; /* admin hidden (onno der) */
+          if(blocked[p.author])return;
+        }
         list.push(p);
       });
       list.sort(function(a,b){return ((b.pinned?1:0)-(a.pinned?1:0))||((b.createdMs||0)-(a.createdMs||0));});
-      posts=list;renderSpotlight();
-      if(typeof renderFeed==="function")renderFeed();
-      if(typeof renderProfile==="function")renderProfile();
-      /* Scroll sentinel er opekkha na kore nijei page page kore SOB post
-         ano — mobile e snap-scroll e sentinel miss holeo feed e aktar
-         por akta sob post thakbe. */
+      posts=list;
+      /* Auto-load age schedule: render e error holeo porer page asbe,
+         na hole prothom page ei feed atke "sob post nai" mone hoto. */
       if(!feedEnded)setTimeout(function(){window.bmLoadMoreFeed();},50);
+      try{renderSpotlight();}catch(e){}
+      try{if(typeof renderFeed==="function")renderFeed();}catch(e){}
+      try{if(typeof renderProfile==="function")renderProfile();}catch(e){}
     },onErr||function(e){
       feedLoadingMore=false;
       toastErrOnce(L3("\u26a0\uFE0F Live data problem: ","\u26a0\uFE0F \u09b2\u09be\u0987\u09ad \u09a1\u09c7\u099f\u09be \u09b8\u09ae\u09b8\u09cd\u09af\u09be: ","\u26a0\uFE0F Live data problem: ")+friendlyErr(e));
@@ -1014,7 +1147,11 @@ function startListeners(){
           var t=d.ts&&d.ts.toMillis?d.ts.toMillis():(d.clientTs||0);
           return d.sender!==uid&&t>readAt;
         }).length;
-        if(currentChat===other&&typeof renderChat==="function")renderChat();
+        if(currentChat===other){
+          lastRead[mid]=Date.now();
+          try{localStorage.setItem("bmLastRead",JSON.stringify(lastRead));}catch(e){}
+          if(typeof renderChat==="function")renderChat();
+        }
       });
       if(typeof renderMatches==="function")renderMatches();
       if(typeof renderBadges==="function")renderBadges();
@@ -1166,7 +1303,7 @@ function reelMediaHTML(p,photos){
     }
     var s0=p.slides[0];
     if(s0.img)return '<img class="reelBlur" loading="lazy" decoding="async" src="'+escHtml(s0.img)+'" alt=""><img class="reelImg" src="'+escHtml(s0.img)+'" alt="Post photo" loading="lazy" decoding="async">';
-    return '<div class="reelArt" style="background:'+GRADS[s0.grad||0]+'"><div class="big">'+(s0.art||"🖼️")+'</div>'
+    return '<div class="reelArt" style="background:'+GRADS[s0.grad||0]+'"><div class="big">'+escHtml(s0.art||"🖼️")+'</div>'
       +(s0.cap?'<div class="cap">'+escHtml(s0.cap)+'</div>':"")+'</div>';
   }
   if(p.art)return '<div class="reelArt" style="background:'+GRADS[p.grad||0]+'"><div class="big">'+p.art+'</div>'
@@ -1175,7 +1312,9 @@ function reelMediaHTML(p,photos){
 }
 window.renderFeed=function(){
   var list=posts.filter(function(p){
-    return (p.status==="approved"||!settings.postApproval||(isLive()&&p.author===liveUser.uid))&&!blocked[p.author];
+    var mine=isLive()&&(p.author===liveUser.uid
+      ||(profile&&profile.mergedFromUid&&p.author===profile.mergedFromUid));
+    return mine||((p.status==="approved"||!settings.postApproval)&&!blocked[p.author]);
   });
   var feedEl=$id("feedList");if(!feedEl)return;
   /* re-render e scroll jayga dhore rakha: age prottek snapshot/like e feed
@@ -1227,9 +1366,12 @@ window.renderFeed=function(){
     +'<button onclick="go(\'discover\')">🔍 '+L3("Search","খুঁজুন","Search")+'</button>'
     +'<button id="reelFitBtn" onclick="bmToggleReelFit()">🖼️ Fit</button>'
     +'<button onclick="bmReelDaily()">⭐ '+L3("Daily","আজকের","Daily")+'</button></div>';
-  var oldTools=$id("reelTools");if(oldTools)oldTools.remove();
-  var td=document.createElement("div");td.id="reelTools";td.innerHTML=tools;
-  var feedView=$id("view-feed");if(feedView)feedView.appendChild(td.firstChild);
+  var feedView=$id("view-feed");
+  if(feedView){
+    feedView.querySelectorAll(".reelTools").forEach(function(x){x.remove();});
+    var td=document.createElement("div");td.innerHTML=tools;
+    feedView.appendChild(td.firstChild);
+  }
   if(!list.length){
     if(isLive()&&!feedEnded){
       feedEl.innerHTML='<div class="reelEmpty"><div style="font-size:56px">⏳</div><h3>'
@@ -1255,7 +1397,7 @@ window.renderFeed=function(){
       return '<div class="comment">'+avaHTML(ca,"avaSm")+"<div><b>"
         +escHtml(ca.name)+"</b>"+escHtml(c.text)+"</div></div>";
     }).join("");
-    var mine=isLive()?(p.author===liveUser.uid):(p.author==="me");
+    var mine=isLive()?(p.author===liveUser.uid||(profile&&profile.mergedFromUid&&p.author===profile.mergedFromUid)):(p.author==="me");
     var vb=(mine&&typeof BM!=="undefined"&&BM.verified)?' <span class="verified">✔</span>':"";
     var pend=(p.status==="pending")?'<span class="pendingBadge">'
       +L3("PENDING","অনুমোদনের অপেক্ষায়","PENDING")+"</span>":"";
@@ -1286,7 +1428,7 @@ window.renderFeed=function(){
       +(!mine&&!a.official?'<button onclick="openReport(\''+p.author+'\',\'post\')" aria-label="Report or block">•••</button>':"")
       +'</div>'
       +'<div class="comments hidden" id="comments-'+p.id+'">'+comments
-      +'<div class="addComment"><input id="commentInput-'+p.id+'" placeholder="'+t("commentPh")+'" '
+      +'<div class="addComment"><input maxlength="500" id="commentInput-'+p.id+'" placeholder="'+t("commentPh")+'" '
       +'onkeydown="if(event.key===\'Enter\')addComment(\''+p.id+'\')">'
       +'<button onclick="addComment(\''+p.id+'\')">'+L3("Send","পাঠান","Bhejo")
       +'</button></div></div></article>';
@@ -1430,12 +1572,14 @@ window.likePost=function(id){
   }).then(function(){
     if(!wasLiked)notifyUser(p.author,"♥",
       profile.name+L3(" liked your post ♥"," আপনার পোস্টে লাইক করেছে ♥"," ne aapka post like kiya ♥"),"like");
-  }).catch(function(e){toast("⚠️ "+friendlyErr(e));});
+  }).catch(function(e){
+    p.liked=wasLiked;p.likeCount=(p.likeCount||0)+(wasLiked?1:-1);
+    window.renderFeed();toast("⚠️ "+friendlyErr(e));});
 };
 window.addComment=function(id){
   var inp=$id("commentInput-"+id);
   if(!inp||!inp.value.trim())return;
-  var text=inp.value.trim();
+  var text=inp.value.trim().slice(0,500);
   var p=posts.filter(function(x){return String(x.id)===String(id);})[0];
   if(!p)return;
   if(!isLive()||!livePostIds[id]){
@@ -1454,7 +1598,10 @@ window.addComment=function(id){
     setTimeout(function(){
       var b=$id("comments-"+id);if(b)b.classList.remove("hidden");
     },350);
-  }).catch(function(e){toast("⚠️ "+friendlyErr(e));});
+  }).catch(function(e){
+    var i2=$id("commentInput-"+id);if(i2)i2.value=text;
+    var b2=$id("comments-"+id);if(b2)b2.classList.remove("hidden");
+    toast("⚠️ "+friendlyErr(e));});
 };
 
 /* ---------- discover swipe / match ---------- */
@@ -1774,27 +1921,32 @@ window.bmStoryPhoto=function(input){
     if(p){p.style.background="url("+_storyPhoto+") center/cover";p.textContent="";}};
   r.readAsDataURL(f);
 };
+var _storyPosting=false;
 window.bmPublishStory=function(){
+  if(_storyPosting)return;
   var text=(($id("storyText")||{}).value||"").trim();
   if(!_storyPhoto&&!text){toast(L3("Add a photo or write text first","আগে ছবি দিন বা লেখা লিখুন","Pehle photo ya text do"));return;}
   var myId=isLive()?liveUser.uid:"me";
-  function done(photo){
-    var s={id:"story"+Date.now(),author:myId,authorName:(typeof me!=="undefined"&&me.name)||"Me",
+  function done(photo,realId){
+    var s={id:realId||("story"+Date.now()),author:myId,authorName:(typeof me!=="undefined"&&me.name)||"Me",
       photo:photo||"",text:text,grad:_storyGrad,createdMs:Date.now(),expiresMs:Date.now()+86400000,viewedBy:[]};
     stories.unshift(s);closeSheet();window.renderStories();
     toast(L3("📸 Story published — 24 hours","📸 স্টোরি প্রকাশ হয়েছে — ২৪ ঘণ্টা","📸 Story publish — 24 ghante"));
   }
   if(!isLive()){done(_storyPhoto);return;}
-  var photoP=_storyPhoto?uploadPhoto(_storyPhoto,900):Promise.resolve("");
+  _storyPosting=true;
+  var photoP=_storyPhoto?fitPhotoToBudget(_storyPhoto,700000):Promise.resolve("");
   photoP.then(function(photo){
+    if(_storyPhoto&&!photo)throw new Error("photo-decode");
     var FV=firebase.firestore.FieldValue;
     return db.collection("bondhu_stories").add({
       author:liveUser.uid,authorName:profile.name||"User",photo:photo||"",text:text.slice(0,280),
       grad:_storyGrad,viewedBy:[],hidden:false,clientTs:Date.now(),expiresMs:Date.now()+86400000,
       createdAt:FV.serverTimestamp(),
       expiresAt:firebase.firestore.Timestamp.fromMillis(Date.now()+86400000)
-    });
-  }).then(function(){done("");}).catch(function(e){toast("⚠️ "+friendlyErr(e));});
+    }).then(function(ref){ref._photo=photo;return ref;});
+  }).then(function(ref){_storyPosting=false;done(ref&&ref._photo||"",ref&&ref.id);})
+    .catch(function(e){_storyPosting=false;toast("⚠️ "+friendlyErr(e));});
 };
 window.openStory=function(authorId){
   var g=storyGroups(),list=g.by[authorId]||[];
@@ -1881,7 +2033,9 @@ window.bmDeleteStory=function(id){
 
 /* ---------- refer progress popup (majhe majhe) ---------- */
 window.bmReferProgress=function(force){
-  if(typeof BM==="undefined")return;
+  if(typeof BM==="undefined"||!isLive())return;
+  var _app=$id("appWrap");
+  if(!_app||_app.classList.contains("hidden"))return;
   var need=0;
   if(isLive())need=settings.referUnlimited||6;
   else need=BM.referUnlimited||6;
@@ -1942,7 +2096,8 @@ window.renderMatches=function(){
         var p=ensurePerson(id),m=matches[id];
         var real=(m.msgs||[]).filter(function(x){return x.from!=="sys";});
         var last=real[real.length-1];
-        var preview=last?((last.from==="me"?L3("You: ","আপনি: ","Aap: "):"")+last.text)
+        var preview=last?((last.from==="me"?L3("You: ","আপনি: ","Aap: "):"")
+          +(last.kind==="photo"?"📷 "+L3("Timer photo","টাইমার ছবি","Timer photo"):(last.text||"")))
           :L3("Say hello 👋","হ্যালো বলুন 👋","Hello bolo 👋");
         return '<div class="matchRow" onclick="openChat(\''+id+'\')" role="button">'
           +'<button class="profileLink" onclick="event.stopPropagation();openUserProfile(\''+id+'\')" aria-label="View profile"><span style="position:relative;display:inline-block">'+avaHTML(p,"avaSm")
@@ -1997,7 +2152,7 @@ window.openChat=function(id){
 };
 window.sendChat=function(){
   if(!isLive())return O.sendChat();
-  var inp=$id("chatText"),text=(inp.value||"").trim();
+  var inp=$id("chatText"),text=(inp.value||"").trim().slice(0,2000);
   if(!text||!currentChat)return;
   var other=currentChat,mid=matchIdByOther[other];
   if(!mid||!matches[other]){
@@ -2018,17 +2173,18 @@ window.sendChat=function(){
   profile.msgUsed=(profile.msgUsed||0)+1;
   syncMsgCounter();
   var FV=firebase.firestore.FieldValue;
-  db.collection("bondhu_messages").add({
+  /* Atomic: message + msgUsed count + lastText ek batch e — rules
+     count chara message ney na, limit bypass hobe na */
+  var _batch=db.batch();
+  _batch.set(db.collection("bondhu_messages").doc(),{
     matchId:mid,participants:[liveUser.uid,other].sort(),
     sender:liveUser.uid,text:text,clientMsgId:clientMsgId,
-    clientTs:Date.now(),ts:FV.serverTimestamp()
-  }).then(function(){
-    return db.collection("bondhu_users").doc(liveUser.uid)
-      .update({msgUsed:FV.increment(1)});
-  }).then(function(){
-    return db.collection("bondhu_matches").doc(mid).update({
-      lastText:text.slice(0,120),lastTs:FV.serverTimestamp()}).catch(function(){});
-  }).catch(function(e){
+    clientTs:Date.now(),ts:FV.serverTimestamp()});
+  _batch.update(db.collection("bondhu_users").doc(liveUser.uid),
+    {msgUsed:FV.increment(1)});
+  _batch.update(db.collection("bondhu_matches").doc(mid),
+    {lastText:text.slice(0,120),lastTs:FV.serverTimestamp()});
+  _batch.commit().catch(function(e){
     profile.msgUsed=Math.max(0,(profile.msgUsed||1)-1);syncMsgCounter();
     matches[other].msgs=matches[other].msgs.filter(function(m){return m._temp!==clientMsgId;});
     if(currentChat===other&&typeof renderChat==="function")renderChat();
@@ -2080,11 +2236,16 @@ window.openReport=function(id,where){
   }
   return O.openReport(id,where);
 };
+function reportDocId(against,kind){
+  var day=(typeof bmAdDay==="function")?bmAdDay():new Date().toISOString().slice(0,10);
+  return liveUser.uid+"_"+against+"_"+kind+"_"+day;
+}
 window.submitReport=function(id,reason){
   if(!isLive())return O.submitReport(id,reason);
-  db.collection("bondhu_reports").add({
+  var _kind=window._bmReportKind||"user";
+  db.collection("bondhu_reports").doc(reportDocId(id,_kind)).set({
     against:id,by:liveUser.uid,byName:profile.name,reason:String(reason||"").slice(0,200),
-    kind:window._bmReportKind||"user",status:"open",
+    kind:_kind,status:"open",
     ts:firebase.firestore.FieldValue.serverTimestamp()
   }).then(function(){
     toast(L3("Report sent ✓ An admin will review it",
@@ -2274,7 +2435,7 @@ window.buyPremium=function(){
       ?L3("Premium price: ","প্রিমিয়াম দাম: ","Premium price: ")+escHtml(settings.premiumPrice)+"<br>"
       :"")
     +L3("To activate Premium, contact the admin. Or refer "+(settings.referUnlimited||6)+" friends — unlimited messages unlock free!",
-      "প্রিমিয়াম চালু করতে অ্যাডমিনের সাথে যোগাযোগ করুন। অথবা ৫ জন বন্ধু রেফার করুন — প্রিমিয়াম ফ্রি আনলক!",
+      "প্রিমিয়াম চালু করতে অ্যাডমিনের সাথে যোগাযোগ করুন। অথবা "+(settings.referUnlimited||6)+" জন বন্ধু রেফার করুন — আনলিমিটেড মেসেজ ফ্রি আনলক!",
       "Premium ke liye admin se contact karo. Ya "+(settings.referUnlimited||6)+" dost refer karo — unlimited message free!")
     +'</p><div class="stack"><button class="btn" onclick="closeSheet();openRefer()">👫 '
     +L3("Refer friends","বন্ধু রেফার করুন","Dost refer karo")+"</button>"
@@ -2505,18 +2666,8 @@ window.renderDeck=function(){
       +'<button class="followBtn" onclick="shareProfile(\''+p.id+'\')">↗ '+L3("Share","শেয়ার","Share")+"</button>";deck.appendChild(d);
   }
 };
-var _renderStoriesLive=window.renderStories;
-window.renderStories=function(){
-  _renderStoriesLive();
-  if(!isLive())return;
-  var btns=document.querySelectorAll("#stories .story");
-  var list=people.filter(function(p){return p.status==="approved"&&!blocked[p.id];}).slice(0,7);
-  list.forEach(function(p,i){
-    var btn=btns[i+1];if(!btn||!p.photo)return;
-    var ava=btn.querySelector(".ava");
-    if(ava)ava.innerHTML='<img src="'+escHtml(p.photo)+'" alt="">';
-  });
-};
+/* renderStories (upore) nijei author photo bosay — ekhane alada patch
+   chilo jeta bhul manusher photo onno story te bosiye dito, tai bad. */
 
 /* ---------- follow / favorite / online privacy / spotlight ---------- */
 function pref(key,def){return profile&&typeof profile[key]==="boolean"?profile[key]:def;}
@@ -2741,7 +2892,7 @@ function renderSpotlight(){
   if(spotIdx>=slides.length)spotIdx=0;
   el.innerHTML='<div class="spotlight">'
     +slides.map(function(s,i){
-      return '<div class="spotSlide '+(i===spotIdx?"on":"")+'" '+(s.pid?'onclick="openUserProfile(\''+s.pid+'\')" style="cursor:pointer;':'style="')+(s.img?'background-image:url('+escHtml(s.img)+')':'background:'+(typeof GRADS!=="undefined"?GRADS[s.grad||0]:"linear-gradient(135deg,#ff6b8a,#a4134c)"))+'">'
+      return '<div class="spotSlide '+(i===spotIdx?"on":"")+'" '+(s.pid?'onclick="openUserProfile(\''+s.pid+'\')" style="cursor:pointer;':'style="')+(s.img?'background-image:url(&quot;'+escHtml(s.img)+'&quot;)':'background:'+(typeof GRADS!=="undefined"?GRADS[s.grad||0]:"linear-gradient(135deg,#ff6b8a,#a4134c)"))+'">'
         +(s.art?'<div style="font-size:64px;text-align:center;padding-top:34px;opacity:.9">'+s.art+'</div>':"")
         +'<div class="spotShade"></div><div class="spotInfo"><span class="spotBadge">'+s.badge+'</span>'
         +'<h3>'+escHtml(s.title)+'</h3><p>'+escHtml(s.sub)+'</p></div></div>';
@@ -2771,37 +2922,44 @@ applySettings=function(){_applySettings5();window.BM_TELEGRAM_BOT=settings.teleg
  if(typeof renderBM5==="function")renderBM5();};
 var _listenSettings5=listenSettings;
 /* settings doc fields are read in listenSettings; patch via extra listener below */
-var bm5Listening=false,bm5AnonAuthor={};
+var bm5Listening=false,bm5AnonAuthor={},bm5Uid=null,bm5Unsubs=[],bm5PrivFirst=true;
 function bm5Start(){
- if(bm5Listening||!isLive())return;bm5Listening=true;var uid=liveUser.uid;
- db.collection("bondhu_settings").doc("config").onSnapshot(function(doc){
+ if(!isLive()){
+   if(bm5Listening){bm5Unsubs.forEach(function(u){try{u();}catch(e){}});
+     bm5Unsubs=[];bm5Listening=false;bm5Uid=null;bm5AnonAuthor={};}
+   return;}
+ if(bm5Listening&&bm5Uid===liveUser.uid)return;
+ if(bm5Listening){bm5Unsubs.forEach(function(u){try{u();}catch(e){}});bm5Unsubs=[];}
+ bm5Listening=true;bm5Uid=liveUser.uid;bm5PrivFirst=true;var uid=liveUser.uid;
+ bm5Unsubs.push(db.collection("bondhu_settings").doc("config").onSnapshot(function(doc){
    if(doc.exists){settings.telegramBot=doc.data().telegramBot||"";window.BM_TELEGRAM_BOT=settings.telegramBot;
-     if(typeof renderBM5==="function")renderBM5();}},function(){});
+     if(typeof renderBM5==="function")renderBM5();}},function(){}));
  if(profile&&typeof BM5!=="undefined"){
    ["wishlist","wishlistPublic","anonMode","points","streak","lastDay","promptDay","telegram"].forEach(function(k){
      if(profile[k]!==undefined)BM5[k]=profile[k];});
    if(typeof renderBM5==="function")renderBM5();}
- db.collection("bondhu_anon_posts").orderBy("createdAt","desc").limit(60).onSnapshot(function(snap){
+ bm5Unsubs.push(db.collection("bondhu_anon_posts").orderBy("createdAt","desc").limit(60).onSnapshot(function(snap){
    var list=[];snap.forEach(function(doc){var d=doc.data();bm5AnonAuthor[doc.id]=d.author;
      if(d.status==="removed"||d.hidden)return;
      list.push({id:doc.id,text:d.text||"",cat:d.cat||"soft",city:d.city||"",pinned:!!d.pinned,
-       reactions:d.reactions||{like:0,love:0},
+       reactions:{like:Number(d.reactions&&d.reactions.like)||0,love:Number(d.reactions&&d.reactions.love)||0},
        mine:{like:!!(d.reactedBy&&d.reactedBy[uid+"_like"]),love:!!(d.reactedBy&&d.reactedBy[uid+"_love"])},
        time:relTime(d.createdAt)});});
    list.sort(function(a,b){return (b.pinned?1:0)-(a.pinned?1:0);});
-   if(list.length&&typeof BM5!=="undefined"){BM5.anonPosts=list;if(typeof renderBM5==="function")renderBM5();}
- },function(){});
- db.collection("bondhu_plans").where("owner","==",uid).limit(20).onSnapshot(function(snap){
+   if(typeof BM5!=="undefined"){BM5.anonPosts=list;if(typeof renderBM5==="function")renderBM5();}
+ },function(){}));
+ bm5Unsubs.push(db.collection("bondhu_plans").where("owner","==",uid).limit(20).onSnapshot(function(snap){
    var list=[];snap.forEach(function(doc){var d=doc.data();list.push({title:d.title,city:d.city,date:d.date,code:d.code});});
-   if(list.length&&typeof BM5!=="undefined"){BM5.plans=list;if(typeof renderBM5==="function")renderBM5();}
- },function(){});
- db.collection("bondhu_private_replies").where("to","==",uid).limit(30).onSnapshot(function(snap){
+   if(typeof BM5!=="undefined"){BM5.plans=list;if(typeof renderBM5==="function")renderBM5();}
+ },function(){}));
+ bm5Unsubs.push(db.collection("bondhu_private_replies").where("to","==",uid).limit(30).onSnapshot(function(snap){
+   if(bm5PrivFirst){bm5PrivFirst=false;return;}
    snap.docChanges().forEach(function(ch){if(ch.type!=="added")return;var d=ch.doc.data();
      if(typeof notifs!=="undefined")notifs.unshift({icon:"🔒",text:"<b>"+escHtml(d.fromName||"Someone")+"</b> · "
        +L3("private reply to your anonymous post","তোমার বেনামি পোস্টে গোপন উত্তর","tumhare anonymous post par private reply")
        +": "+escHtml(d.text||""),time:L3("Just now","এখনই","abhi"),read:false});});
    if(typeof renderNotifs==="function")renderNotifs();
- },function(){});
+ },function(){}));
 }
 setInterval(bm5Start,1500);
 window.bm5SyncProfile=function(fields){if(!isLive())return;
@@ -2817,14 +2975,21 @@ window.bm5ReactAnon=function(id,kind,on){if(!isLive()||String(id).indexOf("demo"
  db.collection("bondhu_anon_posts").doc(id).update(upd).catch(function(){});};
 window.bm5PrivateReplyLive=function(id,text){if(!isLive())return;
  var to=bm5AnonAuthor[id];if(!to){toast(L3("Demo post — private reply saved locally","ডেমো পোস্ট — উত্তর লোকালি রাখা হয়েছে","Demo post — reply local rakha"));return;}
- db.collection("bondhu_private_replies").add({from:liveUser.uid,to:to,postId:id,
-  fromName:(profile&&profile.name)||"User",text:text,
-  createdAt:firebase.firestore.FieldValue.serverTimestamp()})
-  .then(function(){notifyUser(to,"🔒",L3("Private reply to your anonymous post","তোমার বেনামি পোস্টে গোপন উত্তর","Anonymous post par private reply"),"private_reply");})
-  .catch(function(e){toastErrOnce(friendlyErr(e));});};
+ if(to===liveUser.uid){toast(L3("This is your own post","এটা আপনার নিজের পোস্ট","Ye aapka apna post hai"));return;}
+ if(!unlimitedNow()&&typeof msgLeft==="function"&&msgLeft()<=0){window.openMsgLimit();return;}
+ var FV=firebase.firestore.FieldValue,_pb=db.batch();
+ _pb.set(db.collection("bondhu_private_replies").doc(),{from:liveUser.uid,to:to,postId:id,
+  fromName:(profile&&profile.name)||"User",text:String(text).slice(0,500),
+  createdAt:FV.serverTimestamp()});
+ _pb.update(db.collection("bondhu_users").doc(liveUser.uid),{msgUsed:FV.increment(1)});
+ _pb.commit().then(function(){
+   profile.msgUsed=(profile.msgUsed||0)+1;syncMsgCounter();
+   notifyUser(to,"🔒",L3("Private reply to your anonymous post","তোমার বেনামি পোস্টে গোপন উত্তর","Anonymous post par private reply"),"private_reply");})
+  .catch(function(e){toast("⚠️ "+friendlyErr(e));});};
 window.bm5ReportAnonLive=function(id){if(!isLive())return;
- db.collection("bondhu_reports").add({by:liveUser.uid,byName:(profile&&profile.name)||"User",
-  against:bm5AnonAuthor[id]||"anon",kind:"anon_post",anonId:id,
+ var _against=bm5AnonAuthor[id]||"anon";
+ db.collection("bondhu_reports").doc(reportDocId(_against,"anon_post")).set({by:liveUser.uid,byName:(profile&&profile.name)||"User",
+  against:_against,kind:"anon_post",anonId:id,
   reason:"Anonymous post report",status:"open",
   ts:firebase.firestore.FieldValue.serverTimestamp()}).catch(function(){});};
 window.bm5DailyLive=function(text,prompt){if(!isLive())return;
@@ -2845,7 +3010,7 @@ function profileSheetHTML(u,id,userPosts){
       :'<div class="ppArt" style="background:'+GRADS[(x.grad||0)%GRADS.length]+'">'+escHtml(x.art||"💘")+"</div>";
   }).join("");
   var isMe=liveUser&&id===liveUser.uid;
-  return '<div class="profileHero" style="'+(u.photo?'background-image:url('+escHtml(u.photo)+')'
+  return '<div class="profileHero" style="'+(u.photo?'background-image:url(&quot;'+escHtml(u.photo)+'&quot;)'
       :'background:'+GRADS[(u.grad||0)%GRADS.length])+'">'
     +(u.photo?"":escHtml(initial(u.name)))
     +'<button class="storyClose" onclick="closeSheet()" aria-label="Close">✕</button></div>'
@@ -2882,8 +3047,10 @@ function profileSheetHTML(u,id,userPosts){
     +'<button class="btn ghost" onclick="shareProfile(\''+id+'\')">↗ '+L3("Share profile","প্রোফাইল শেয়ার","Profile share")+"</button>"
     +'<button class="btn ghost" onclick="closeSheet()">'+L3("Close","বন্ধ করুন","Band karo")+"</button></div>";
 }
+var _profileSheetSeq=0;
 window.openUserProfile=function(id){
   if(!id)return;
+  var _seq=++_profileSheetSeq;
   if(!isLive()){if(_openUserProfileDemo)_openUserProfileDemo(id);return;}
   if(id==="admin"){if(_openUserProfileDemo)_openUserProfileDemo(id);return;}
   var cached=(typeof person==="function")?person(id):null;
@@ -2892,12 +3059,14 @@ window.openUserProfile=function(id){
   if(cached)openSheet(profileSheetHTML(cached,id,localPosts));
   else openSheet("<p>"+L3("Loading profile…","প্রোফাইল লোড হচ্ছে…","Profile load ho raha hai…")+"</p>");
   db.collection("bondhu_users").doc(id).get().then(function(doc){
+    if(_seq!==_profileSheetSeq)return;
     if(!doc.exists){if(!cached)openSheet("<p>"+L3("Profile not found","প্রোফাইল পাওয়া যায়নি","Profile nahi mila")+"</p>");return;}
     var u=userToPerson(id,doc.data());
     return db.collection("bondhu_posts").where("author","==",id).limit(12).get()
       .then(function(snap){
+        if(_seq!==_profileSheetSeq)return;
         var list=[];snap.forEach(function(d){var pp=postToLocal(d.id,d.data());
-          if(pp.status==="approved")list.push(pp);});
+          if(pp.status==="approved"&&!pp.hidden)list.push(pp);});
         list.sort(function(a,b){return (b.createdMs||0)-(a.createdMs||0);});
         openSheet(profileSheetHTML(u,id,list.length?list:localPosts));
       }).catch(function(){openSheet(profileSheetHTML(u,id,localPosts));});
@@ -2975,7 +3144,7 @@ window.bmSendVanish=function(){
   if(!currentChat||!_vanishData)return;
   var other=currentChat,sec=_vanishSec;
   if(typeof closeSheet==="function")closeSheet();
-  uploadPhoto(_vanishData,700).catch(function(e){
+  fitPhotoToBudget(_vanishData,800000).catch(function(e){
     toast("⚠️ "+L3("Photo could not be read — use JPG/PNG.","ছবি পড়া যায়নি — JPG/PNG ছবি দিন।","Photo padha nahi gaya — JPG/PNG do."));
     return "";
   }).then(function(url){
@@ -2996,16 +3165,19 @@ window.bmSendVanish=function(){
       text:"📷 Photo",_temp:clientMsgId,ts:Date.now()});
     renderChat();profile.msgUsed=(profile.msgUsed||0)+1;syncMsgCounter();
     var FV=firebase.firestore.FieldValue;
-    db.collection("bondhu_messages").add({matchId:mid,
+    var _vb=db.batch();
+    _vb.set(db.collection("bondhu_messages").doc(),{matchId:mid,
       participants:[liveUser.uid,other].sort(),sender:liveUser.uid,
       text:"📷 Photo",kind:"photo",photo:url,timerSec:sec,viewedAt:0,deleted:false,
-      clientMsgId:clientMsgId,clientTs:Date.now(),ts:FV.serverTimestamp()
-    }).then(function(){
-      return db.collection("bondhu_users").doc(liveUser.uid).update({msgUsed:FV.increment(1)});
-    }).then(function(){
-      return db.collection("bondhu_matches").doc(mid)
-        .update({lastText:"📷 Photo",lastTs:FV.serverTimestamp()}).catch(function(){});
-    }).catch(function(e){toast("⚠️ "+friendlyErr(e));});
+      clientMsgId:clientMsgId,clientTs:Date.now(),ts:FV.serverTimestamp()});
+    _vb.update(db.collection("bondhu_users").doc(liveUser.uid),{msgUsed:FV.increment(1)});
+    _vb.update(db.collection("bondhu_matches").doc(mid),
+      {lastText:"📷 Photo",lastTs:FV.serverTimestamp()});
+    _vb.commit().catch(function(e){
+      profile.msgUsed=Math.max(0,(profile.msgUsed||1)-1);syncMsgCounter();
+      matches[other].msgs=matches[other].msgs.filter(function(m){return m._temp!==clientMsgId;});
+      if(currentChat===other)renderChat();
+      toast("⚠️ "+friendlyErr(e));});
   });
 };
 function vanishDelete(msg){
@@ -3057,7 +3229,7 @@ window.bmReportVanish=function(idx){
   }
   if(!isLive()){done();return;}
   /* metadata only: kind + messageId + sender. No photo, no text. */
-  db.collection("bondhu_reports").add({
+  db.collection("bondhu_reports").doc(reportDocId(other,"timer_photo")).set({
     against:other,by:liveUser.uid,byName:(profile&&profile.name)||"User",
     kind:"timer_photo",messageId:msg.id||"",
     reason:"Timer photo report",status:"open",

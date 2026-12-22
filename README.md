@@ -315,3 +315,66 @@ warning, live na hole fake success na diye karon shoho error sheet
 Admin post eo eki budget. Rules: caption/photos/likes/comments
 create validation — **firestore.rules publish korte hobe**.
 Deploy: index.html, live.js, admin.html, sw.js, firestore.rules, README.md.
+
+
+## Login / account / post persistence fix (2026-12-22 night)
+- Explicit Firebase LOCAL persistence + duplicate auth-callback guard: reload/PWA reopen e same account, abar setup na.
+- Profile create ekhn transaction create-if-absent — blind set() overwrite bondho, tai setupDone/name/photo muche "notun account" hobe na.
+- Google vs password same email: account-exists hole password login e Google SAME account e link hoy. Alada UID hoye gele verified email er purono complete profile inherit hoy (setup abar na).
+- Live connect fail hole real login demo te jabe na (age demo post hariye jeto). Demo shudhu explicit button e, live session sign-out kore alada chole. Logout sobsomoy signOut.
+- Feed: nijer post pending/hidden/blocked filter e kokhonoi baad na; render error holeo auto-load porer page ane — sob post asbe.
+- SW v5: live.js response bhul kore /index.html cache key te jeto, fix.
+- Note: age demo mode e kora post Firestore e kokhonoi save hoy nai — segula ferot ana jabe na, live login kore abar post korte hobe. Live e save howa post delete hoy nai.
+- Deploy: index.html, live.js, sw.js, README.md. Rules publish lagbe na.
+
+## Full audit fix (2026-12-22 night, loginfix shoho)
+Auth/profile/feed/discover/post/story/anon/chat/timer/refer/ad/admin/
+share/PWA/rules full audit kore fix:
+- **Message limit ekhn server-enforced:** message + msgUsed count ek
+  atomic batch e; rules allowance/premium/6-refer, sender banned/18+/
+  setup check kore. Private reply-o counted. Timer photo-o atomic.
+- **Refer farm bondho:** one-time claim doc (batch) chara credit nai,
+  code doc profile er random referCode er sathe milte hobe, claim e
+  code->referrer + referredBy faka check. Self/repeat credit hobe na.
+- **Ad cap bypass bondho:** adDay/scrollAdDay Dhaka-r ajker date hote
+  hobe, own-update e adDay/adLastAt/scroll field freeze. Popup blocked
+  hole claim hobe na, cap 0 mane 0.
+- **Notun account e fake counter na:** create e referCount/msgUsed 0,
+  allowance <= free, coins <=120, verified false (verified-email
+  inherited profile exception ache). Own update e verified/status/
+  coins/email/referCode freeze, points/streak/loginCount cap.
+- **XSS fix:** avatar photo escape, photo URL validate (data/https),
+  numeric field coercion, ID validate, CSS url quote, admin numeric
+  escape, CSV formula guard.
+- **Feed/discover:** toolbar duplicate fix, merged-account nijer post
+  filter hobe na, filter/BM5/admin typing er lekha re-render e muche
+  na, malformed profile (tags string) crash korbe na, like rollback,
+  comment draft ferot + 500 limit, photo budget loop (Cloudinary fail
+  holeo), composer crop race/HEIC error, deep-link sanitize, guest
+  gate email eo 18+ check + gate atke thakbe na, profile sheet race,
+  story phantom duplicate + double-tap guard + photo budget, anon/
+  plan list faka hole purono dekhabe na.
+- **Chat/timer:** preview te timer photo, lastRead viewing e update,
+  vanish send fail hole rollback, rules e timer photo restore/replace
+  hobe na (shudhu viewed/delete transition), match doc participant
+  delete korte parbe na.
+- **Report spam:** din e ekjon er against e ek kind e ekta report
+  (deterministic doc id, rules eo). Notification fromName/type check.
+- **Admin:** typing er somoy snapshot re-render na, settings clamp
+  (rules range), restore JSON type coerce, user delete = permanent
+  ban (delete korle abar notun profile khule ban faki dito).
+- **PWA/SW:** SW v6, offline e live.js er bodle index.html asbe na,
+  cache-bust sob app code e, notification click/shortcut view param,
+  demo mode e ad impression na, maintenance screen proti second
+  rebuild na, refer popup login screen e asbe na.
+- Deploy: index.html, live.js, admin.html, sw.js, pwa.js,
+  firestore.rules (**publish korte hobe**), README.md.
+- Honest limit: timer photo blurred preview te asol photo tai CSS
+  blur diye dekhay — screenshot/save puropuri atkay na (warning ache);
+  Cloudinary URL delete hoy na, Firestore field clear hoy. Anon post
+  er author uid Firestore doc e thake (UI te lukano, data te na) —
+  puropuri anonymous korte server lagbe. Feed/people sob load kore
+  (user er chawa) — boro hole read cost barbe. Message/notification
+  history limit 400/60 (orderBy+index chara purono age aste pare).
+  Closed-app push FCM chara hobe na, Telegram notification server
+  bot chara hobe na.

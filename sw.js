@@ -1,7 +1,7 @@
 /* Fantasy BD service worker: app shell cache + notifications.
    NOTE: real push when the app is fully closed needs FCM (server +
    VAPID key). The 'push' handler below is ready for that payload. */
-var CACHE="fantasy-bd-v4";
+var CACHE="fantasy-bd-v6";
 var SHELL=["/","/index.html","/manifest.json","/icon-192.png","/icon-512.png","/icon-maskable-512.png","/apple-touch-icon.png","/og-image.png"];
 self.addEventListener("install",function(e){
   e.waitUntil(caches.open(CACHE).then(function(c){return c.addAll(SHELL);}).then(function(){return self.skipWaiting();}));
@@ -23,8 +23,15 @@ self.addEventListener("fetch",function(e){
     /* app code network-first: purono cached live.js diye feed atke thakbe na */
     /* network-first so new deploys show, cache fallback offline */
     e.respondWith(fetch(req).then(function(r){
-      var copy=r.clone();caches.open(CACHE).then(function(c){c.put("/index.html",copy);});return r;
-    }).catch(function(){return caches.match("/index.html");}));
+      if(r&&r.ok){var copy=r.clone();caches.open(CACHE).then(function(c){c.put(req,copy);});}
+      return r;
+    }).catch(function(){
+      /* offline: page hole index, code file hole nijer cached copy —
+         live.js er bodle index.html dile app bhenge jeto */
+      if(req.mode==="navigate"||url.pathname==="/"||url.pathname==="/index.html")
+        return caches.match("/index.html");
+      return caches.match(req);
+    }));
     return;
   }
   e.respondWith(caches.match(req).then(function(hit){

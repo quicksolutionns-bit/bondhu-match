@@ -569,7 +569,7 @@ input,select,textarea{min-height:44px}
       </div>
       <div class="chatBody" id="chatBody"></div>
       <div class="chatInput">
-        <input id="chatText" type="text" placeholder="Write a message…" autocomplete="off">
+        <input id="chatText" type="text" maxlength="2000" placeholder="Write a message…" autocomplete="off">
         <button onclick="sendChat()" aria-label="Send">➤</button>
       </div>
     </div>
@@ -700,11 +700,11 @@ var replyIdx = 0;
 
 /* ================= helpers ================= */
 function $(id){ return document.getElementById(id); }
-function esc(s){ return String(s||"").replace(/[&<>"']/g,function(c){
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){
   return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
-function initial(name){ return (name||"?").trim().charAt(0).toUpperCase() || "?"; }
+function initial(name){ return String(name||"?").trim().charAt(0).toUpperCase() || "?"; }
 function avaHTML(p, cls){
-  if(p && p.photo) return '<span class="'+cls+'"><img src="'+p.photo+'" alt=""></span>';
+  if(p && p.photo) return '<span class="'+cls+'"><img src="'+esc(p.photo)+'" alt=""></span>';
   var g = p ? GRADS[p.grad % GRADS.length] : GRADS[0];
   return '<span class="'+cls+'" style="background:'+g+'">'+initial(p?p.name:"?")+'</span>';
 }
@@ -1158,7 +1158,7 @@ $("chatText").addEventListener("keydown", function(e){ if(e.key==="Enter") sendC
 function renderNotifs(){
   $("notifList").innerHTML = notifs.length ? notifs.map(function(n, i){
     return '<button class="notif'+(n.read?"":" unreadN")+'" onclick="readNotif('+i+')">'
-      + '<span class="nic">'+n.icon+'</span><span><p>'+n.text+'</p><small>'+esc(n.time)+'</small></span></button>';
+      + '<span class="nic">'+esc(n.icon)+'</span><span><p>'+n.text+'</p><small>'+esc(n.time)+'</small></span></button>';
   }).join("") : '<div class="empty"><div class="big">🔕</div><h3>'
     + (lang==="bn"?"কিছু নেই":"All quiet")+'</h3></div>';
 }
@@ -1268,7 +1268,7 @@ function openUserProfile(id){
       :'<div class="ppArt" style="background:'+GRADS[x.grad||0]+'">'+esc(x.art||"💘")+'</div>';
   }).join("");
   openSheet(
-    '<div class="profileHero" style="'+(u.photo?'background-image:url('+esc(u.photo)+')':'background:'+GRADS[(u.grad||0)%GRADS.length])+'">'
+    '<div class="profileHero" style="'+(u.photo?'background-image:url(&quot;'+esc(u.photo)+'&quot;)':'background:'+GRADS[(u.grad||0)%GRADS.length])+'">'
     +(u.photo?"":initial(u.name))
     +'<button class="storyClose" onclick="closeSheet()" aria-label="Close">✕</button></div>'
     +'<h3>'+esc(u.name)+(u.age?", "+u.age:"")+(u.official?' <span class="official">ADMIN</span>':"")+'</h3>'
@@ -1757,6 +1757,9 @@ renderNotifs=function(){_renderNotifs();
 /* search + filter in Discover */
 function renderEasyFilter(){
  var view=document.getElementById("view-discover");if(!view)return;
+ var _keep={},_fid=document.activeElement&&document.activeElement.id;
+ ["fSearch","fAgeMin","fAgeMax","fCity","fCountry","fLang","fOnline"].forEach(function(id){
+  var el=document.getElementById(id);if(el)_keep[id]=el.value;});
  var old=document.getElementById("easyFilter");if(old)old.remove();
  var cities=[""].concat(people.map(function(p){return p.city;}).filter(function(v,i,a){return a.indexOf(v)===i;}));
  var d=document.createElement("div");d.className="filterCard";d.id="easyFilter";
@@ -1774,15 +1777,19 @@ function renderEasyFilter(){
  +'<p class="sub" id="filterCount" style="margin:11px 0 0"></p>';
  var tools=document.getElementById("discTools"),deck=document.getElementById("deck");
  view.insertBefore(d,tools||deck);
+ Object.keys(_keep).forEach(function(id){var el=document.getElementById(id);
+  if(el&&_keep[id])el.value=_keep[id];});
+ if(_fid&&_keep[_fid]!==undefined){var f=document.getElementById(_fid);
+  if(f&&document.activeElement!==f)f.focus();}
 }
 function applyFilter(){
  var q=(document.getElementById("fSearch").value||"").toLowerCase().trim();
- var min=parseInt(document.getElementById("fAgeMin").value,10)||18;
+ var min=Math.max(18,parseInt(document.getElementById("fAgeMin").value,10)||18);
  var max=parseInt(document.getElementById("fAgeMax").value,10)||99;
  var city=document.getElementById("fCity").value,country=document.getElementById("fCountry").value;
  var language=document.getElementById("fLang").value,online=document.getElementById("fOnline").value;
  var ids=people.filter(function(p){
-  if(p.status!=="approved"||blocked[p.id]||matches[p.id])return false;
+  if(p.status!=="approved"||p.setupDone===false||!(p.age>=18)||blocked[p.id]||matches[p.id])return false;
   if(p.age<min||p.age>max)return false;
   if(city&&p.city!==city)return false;
   if(country&&p.country!==country)return false;
@@ -1797,15 +1804,15 @@ function applyFilter(){
  toast("🔍 "+ids.length+" "+L("people found","জন পাওয়া গেছে","log mile"));
 }
 function resetFilter(){
- deckIds=people.filter(function(p){return p.status==="approved";}).map(function(p){return p.id;});
+ deckIds=people.filter(function(p){return p.status==="approved"&&p.setupDone!==false&&p.age>=18&&!blocked[p.id]&&!matches[p.id];}).map(function(p){return p.id;});
  deckIdx=0;renderEasyFilter();renderDeck();
  toast(L("Showing everyone again","আবার সবাইকে দেখাচ্ছে","Phir sab ko dikha raha hai"));
 }
 
 /* easy upload: auto-crop center */
 function cropFile(file,w,h,cb){
- var r=new FileReader();r.onload=function(){
-  var img=new Image();img.onload=function(){
+ var r=new FileReader();r.onerror=function(){cb(null);};r.onload=function(){
+  var img=new Image();img.onerror=function(){cb(null);};img.onload=function(){
    var target=w/h,src=img.width/img.height,sw,sh,sx,sy;
    if(src>target){sh=img.height;sw=sh*target;sx=(img.width-sw)/2;sy=0;}
    else{sw=img.width;sh=sw/target;sx=0;sy=(img.height-sh)/2;}
@@ -1819,7 +1826,7 @@ function cropFile(file,w,h,cb){
  var oldProfile=document.getElementById("profilePhoto");
  if(oldProfile){var np=oldProfile.cloneNode();oldProfile.parentNode.replaceChild(np,oldProfile);
   np.addEventListener("change",function(){var f=this.files&&this.files[0];if(!f)return;
-   cropFile(f,800,800,function(url){me.photo=url;
+   cropFile(f,800,800,function(url){if(!url){toast(L("Photo could not be read — use JPG/PNG","ছবি পড়া যায়নি — JPG/PNG দিন","Photo padha nahi gaya — JPG/PNG do"));return;}me.photo=url;
     document.getElementById("profilePhotoWrap").innerHTML='<img src="'+url+'" alt="Your profile photo">';
     toast(L("Photo auto-cropped ✓","ছবি অটো-ক্রপ হয়েছে ✓","Photo auto-crop ho gayi ✓"));});
    this.value="";});}
@@ -1827,10 +1834,19 @@ function cropFile(file,w,h,cb){
  if(oldPost){var npost=oldPost.cloneNode();npost.setAttribute("multiple","");oldPost.parentNode.replaceChild(npost,oldPost);
   npost.addEventListener("change",function(){
    var files=[].slice.call(this.files||[]).filter(function(f){return /^image\//.test(f.type);});
-   if(!files.length)return;var room=5-postPhotos.length;
+   if(!files.length)return;
+   var room=5-postPhotos.length-(window._postCropPending||0);
+   if(room<=0){toast(L("Max 5 photos in one post","এক পোস্টে সর্বোচ্চ ৫ ছবি","Ek post mein max 5 photo"));this.value="";return;}
    if(files.length>room)toast(L("Max 5 photos in one post","এক পোস্টে সর্বোচ্চ ৫ ছবি","Ek post mein max 5 photo"));
-   files.slice(0,room).forEach(function(f){cropFile(f,900,1125,function(url){postPhotos.push(url);renderMultiPrev();});});
-   toast(L("Photos auto-cropped ✓","ছবি অটো-ক্রপ হয়েছে ✓","Photo auto-crop ho gayi ✓"));
+   var chosen=files.slice(0,room);window._postCropPending=(window._postCropPending||0)+chosen.length;
+   var doneN=0,okN=0;
+   chosen.forEach(function(f){cropFile(f,900,1125,function(url){
+     window._postCropPending--;doneN++;
+     if(url){postPhotos.push(url);okN++;renderMultiPrev();}
+     if(doneN===chosen.length)toast(okN
+       ?L("Photos auto-cropped ✓","ছবি অটো-ক্রপ হয়েছে ✓","Photo auto-crop ho gayi ✓")
+       :L("Photo could not be read — use JPG/PNG","ছবি পড়া যায়নি — JPG/PNG দিন","Photo padha nahi gaya — JPG/PNG do"));
+   });});
    this.value="";});}
 })();
 
@@ -1945,7 +1961,7 @@ BM.adWaitSec=15; BM.adCountToday=0; BM.adDay=""; BM.adLastClaim=0;
 var _adReadyAt=0,_adTimer=null,_adOpened=false;
 function bmAdDay(){try{return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Dhaka",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());}catch(e){return new Date().toISOString().slice(0,10);}}
 function bmAdSyncDay(){var d=bmAdDay();if(BM.adDay!==d){BM.adDay=d;BM.adCountToday=0;}}
-function bmAdLeftToday(){bmAdSyncDay();return Math.max(0,(BM.adDailyCap||10)-(BM.adCountToday||0));}
+function bmAdLeftToday(){bmAdSyncDay();return Math.max(0,(BM.adDailyCap==null?10:BM.adDailyCap)-(BM.adCountToday||0));}
 /* Rotation: 1st ad Monetag, next Adsterra, then Monetag... (by total claims) */
 function bmNextAd(){
  var mon=BM.adLink||"",ads=BM.adLink2||"";
@@ -1988,8 +2004,8 @@ function watchAdNow(){
  var ad=bmNextAd(),link=ad.link;
  if(!link){toast(L("Ad link not set by admin yet","অ্যাডমিন এখনো অ্যাড লিংক সেট করেনি","Admin ne ad link set nahi kiya"));return;}
  var w=window.open(link,"_blank","noopener");
- _adOpened=true;_adReadyAt=Date.now()+(BM.adWaitSec||15)*1000;
- if(!w)toast(L("Popup blocked — allow popups, then tap Watch again","পপআপ বন্ধ — পপআপ চালু করে আবার Watch চাপুন","Popup blocked — allow karke phir Watch dabao"));
+ if(!w){toast(L("Popup blocked — allow popups, then tap Watch again","পপআপ বন্ধ — পপআপ চালু করে আবার Watch চাপুন","Popup blocked — allow karke phir Watch dabao"));return;}
+ _adOpened=true;_adReadyAt=Date.now()+((BM.adWaitSec==null?15:BM.adWaitSec)*1000);
  bmAdTick();
 }
 function bmAdTick(){
@@ -2094,8 +2110,8 @@ function watchScrollAd(){
  var link=(_scrollNet==="Monetag")?(BM.adLink||""):(BM.adLink2||"");
  if(!link){toast(L("Ad link not set by admin yet","অ্যাডমিন এখনো অ্যাড লিংক সেট করেনি","Admin ne ad link set nahi kiya"));return;}
  var w=window.open(link,"_blank","noopener");
+ if(!w){toast(L("Popup blocked — allow popups, then tap Watch again","পপআপ বন্ধ — পপআপ চালু করে আবার Watch চাপুন","Popup blocked — allow karke phir Watch dabao"));return;}
  _scrollOpened=true;_scrollReadyAt=Date.now()+((BM.scrollAdWaitSec==null?40:BM.scrollAdWaitSec)*1000);
- if(!w)toast(L("Popup blocked — allow popups, then tap Watch again","পপআপ বন্ধ — পপআপ চালু করে আবার Watch চাপুন","Popup blocked — allow karke phir Watch dabao"));
  bmScrollTick();
 }
 function bmScrollTick(){
@@ -2239,7 +2255,7 @@ function bm5AnswerPrompt(){var text=(document.getElementById("bm5PromptText").va
  if(window.bm5DailyLive)window.bm5DailyLive(text,bm5Prompt());
  toast("⭐ +10 "+L("points","পয়েন্ট","points"));}
 function bm5ProfileHTML(){
- var leaders=people.filter(function(p){return p.status==="approved";}).map(function(p,i){return{name:p.name,city:p.city,points:(p.points||((8-i)*17+20)),grad:p.grad};});
+ var leaders=people.filter(function(p){return p.status==="approved";}).map(function(p,i){return{name:p.name,city:p.city,points:(p.points||0),grad:p.grad};});
  leaders.push({name:me.name||L("You","তুমি","Tum"),city:me.city,points:BM5.points,grad:0});
  leaders.sort(function(a,b){return b.points-a.points;});
  var bot=(window.BM_TELEGRAM_BOT||"");
@@ -2272,6 +2288,10 @@ function bm5CreatePlan(){var title=(document.getElementById("bm5PlanTitle").valu
  BM5.plans.unshift(plan);BM5.points+=5;bm5Save();renderBM5();if(window.bm5PlanLive)window.bm5PlanLive(plan);
  toast(L("👥 Plan created · +5 points","👥 পরিকল্পনা তৈরি · +৫ পয়েন্ট","👥 Plan ban gaya · +5 points"));}
 function renderBM5(){
+ /* snapshot re-render e lekha (anon/prompt/plan) muche jeto — dhore rakho */
+ var _keep={},_focusId=document.activeElement&&document.activeElement.id;
+ ["bm5AnonText","bm5PromptText","bm5PlanTitle","bm5PlanCity","bm5PlanDate","bm5NewCat","bm5CityFilter"].forEach(function(id){
+   var el=document.getElementById(id);if(el)_keep[id]=el.value;});
  var feed=document.getElementById("view-feed");
  if(feed){var old=document.getElementById("bm5Home");if(old)old.remove();
   var d=document.createElement("div");d.id="bm5Home";d.innerHTML=bm5HomeHTML();
@@ -2280,6 +2300,10 @@ function renderBM5(){
  if(prof){var old2=document.getElementById("bm5Profile");if(old2)old2.remove();
   var d2=document.createElement("div");d2.id="bm5Profile";d2.innerHTML=bm5ProfileHTML();
   var menu=prof.querySelector(".menuList");prof.insertBefore(d2,menu);}
+ Object.keys(_keep).forEach(function(id){var el=document.getElementById(id);
+   if(el&&_keep[id])el.value=_keep[id];});
+ if(_focusId&&_keep[_focusId]!==undefined){var f=document.getElementById(_focusId);
+   if(f&&document.activeElement!==f)f.focus();}
 }
 var _renderAll5=renderAll;renderAll=function(){_renderAll5();renderBM5();};
 var _setLang5=setLang;setLang=function(l){_setLang5(l);renderBM5();};
@@ -2379,7 +2403,7 @@ function bmCopyFallback(text){var ta=document.createElement("textarea");ta.value
 /* deep link: /?post=ID or /?profile=ID (from shared link) */
 (function(){
   var q; try{q=new URLSearchParams(location.search);}catch(e){return;}
-  var postId=q.get("post"), profId=q.get("profile");
+  var postId=(q.get("post")||"").replace(/[^A-Za-z0-9_-]/g,""), profId=(q.get("profile")||"").replace(/[^A-Za-z0-9_-]/g,"");
   if(!postId&&!profId)return;
   var tries=0;
   var iv=setInterval(function(){
@@ -2493,6 +2517,13 @@ function bmCopyFallback(text){var ta=document.createElement("textarea");ta.value
     if(typeof oneClickLogin==="function")oneClickLogin("Google");
   };
   window.bmGuestEmail=function(){
+    var gg=document.getElementById("ggAgeCheck"), age=document.getElementById("ageCheck");
+    if(gg&&!gg.checked){
+      var e=document.getElementById("ggErr");
+      if(e)e.textContent=L("⚠️ Please confirm you are 18 or older first.","⚠️ আগে নিশ্চিত করুন আপনার বয়স ১৮+","⚠️ Pehle 18+ confirm karo.");
+      return;
+    }
+    if(age)age.checked=true;
     gate.remove();
     var a=document.getElementById("authScreen");
     if(a)a.classList.remove("hidden");
@@ -2505,7 +2536,7 @@ function bmCopyFallback(text){var ta=document.createElement("textarea");ta.value
       clearInterval(iv); gate.remove();
     }
   },400);
-  setTimeout(function(){clearInterval(iv);},10*60*1000);
+  /* poller gate na sorle choltei thakbe — 10 min por login korleo gate atkabe na */
 })();
 </script>
 <script>
@@ -2518,6 +2549,7 @@ function bmCopyFallback(text){var ta=document.createElement("textarea");ta.value
     if(loaded)return;
     var app=document.getElementById("appWrap"),feed=document.getElementById("view-feed");
     if(!app||app.classList.contains("hidden")||!feed||feed.classList.contains("hidden"))return;
+    if(!(typeof BM!=="undefined"&&BM.live))return; /* demo te ad impression na */
     loaded=true;
     var native=document.createElement("script");
     native.async=true;native.setAttribute("fetchpriority","high");
@@ -2557,7 +2589,8 @@ function bmCopyFallback(text){var ta=document.createElement("textarea");ta.value
   }
   function appOpen(){
     var app=document.getElementById("appWrap"),feed=document.getElementById("view-feed");
-    return !!(app&&!app.classList.contains("hidden")&&feed);
+    return !!(app&&!app.classList.contains("hidden")&&feed
+      &&typeof BM!=="undefined"&&BM.live); /* demo te na */
   }
   function fire(){
     timer=null;
@@ -2598,7 +2631,8 @@ function bmCopyFallback(text){var ta=document.createElement("textarea");ta.value
     if(!Array.isArray(a))a=[];
     return a.filter(function(t){return typeof t==="number"&&now-t<24*60*60*1000&&t<=now;});}
   function appOpen(){var app=document.getElementById("appWrap"),feed=document.getElementById("view-feed");
-    return !!(app&&!app.classList.contains("hidden")&&feed);}
+    return !!(app&&!app.classList.contains("hidden")&&feed
+      &&typeof BM!=="undefined"&&BM.live);}
   function fire(){timer=null;if(shownThisOpen||!appOpen())return;
     var c=cfg(),now=Date.now(),a=shows(now);
     if(!c.on||c.cap<=0||a.length>=c.cap)return;
@@ -2619,9 +2653,9 @@ function bmCopyFallback(text){var ta=document.createElement("textarea");ta.value
   setTimeout(function(){clearInterval(iv);},10*60*1000);
 })();
 </script>
-<link rel="stylesheet" href="live.css?v=20261222feedall">
-<script src="config.js"></script>
-<script src="live.js?v=20261222postfix"></script>
-<script src="pwa.js"></script>
+<link rel="stylesheet" href="live.css?v=20261222auditfix">
+<script src="config.js?v=20261222auditfix"></script>
+<script src="live.js?v=20261222auditfix"></script>
+<script src="pwa.js?v=20261222auditfix"></script>
 </body>
 </html>

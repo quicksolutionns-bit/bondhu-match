@@ -292,7 +292,8 @@ service cloud.firestore {
     //  * notifications created for another user (from == sender)
     function isBondhuAdmin() {
       return isAdmin()
-        || (isSignedIn() && request.auth.token.email == 'quicksolutionns@gmail.com');
+        || (isSignedIn() && request.auth.token.email_verified == true
+            && request.auth.token.email.lower() == 'quicksolutionns@gmail.com');
     }
     function bondhuMsgRefer() {
       return exists(/databases/$(database)/documents/bondhu_settings/config)
@@ -359,6 +360,7 @@ service cloud.firestore {
         && new.msgAllowance == base + reward
         && new.adDay is string
         && new.adDay.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && isDhakaToday(new.adDay)
         && new.adCountToday is int
         && ((sameDay && new.adCountToday == old.get('adCountToday', 0) + 1)
             || (!sameDay && new.adCountToday == 1))
@@ -391,6 +393,7 @@ service cloud.firestore {
         && new.msgAllowance == base + reward
         && new.scrollAdDay is string
         && new.scrollAdDay.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && isDhakaToday(new.scrollAdDay)
         && new.scrollAdCountToday is int
         && ((sameDay && new.scrollAdCountToday == old.get('scrollAdCountToday', 0) + 1)
             || (!sameDay && new.scrollAdCountToday == 1))
@@ -400,24 +403,65 @@ service cloud.firestore {
         && (!('scrollAdLastAt' in old)
             || request.time > old.scrollAdLastAt + duration.value(60, 's'));
     }
-    function isReferCredit() {
+    // Ad day must be TODAY in Dhaka (UTC+6) — age jekono date string
+    // diye daily cap reset kore bar bar claim kora jeto.
+    function isDhakaToday(s) {
+      let t = request.time + duration.value(6, 'h');
+      let p = s.split('-');
+      return p.size() == 3
+        && int(p[0]) == t.year() && int(p[1]) == t.month()
+        && int(p[2]) == t.day();
+    }
+    function isReferCredit(uid) {
       let old = resource.data;
       let new = request.resource.data;
-      return isSignedIn()
+      return isSignedIn() && request.auth.uid != uid
+        && existsAfter(/databases/$(database)/documents/bondhu_refer_claims/$(uid + '_' + request.auth.uid))
+        && !exists(/databases/$(database)/documents/bondhu_refer_claims/$(uid + '_' + request.auth.uid))
         && new.diff(old).affectedKeys().hasOnly(['msgAllowance', 'referCount', 'updatedAt'])
         && new.referCount == old.get('referCount', 0) + 1
         && new.msgAllowance == old.get('msgAllowance', 0) + bondhuMsgRefer();
     }
 
+    function bondhuSenderOk(uid) {
+      let s = bondhuUserData(uid);
+      let unlimited = s.get('premium', false) == true
+        || s.get('referCount', 0) >= bondhuSetting('referUnlimited', 6);
+      let allowance = s.get('msgAllowance', 0)
+          > bondhuSetting('msgFree', 50)
+            + s.get('referCount', 0) * bondhuSetting('msgRefer', 100)
+        ? s.get('msgAllowance', 0)
+        : bondhuSetting('msgFree', 50)
+            + s.get('referCount', 0) * bondhuSetting('msgRefer', 100);
+      return s.get('banned', false) != true
+        && s.get('status', 'approved') != 'banned'
+        && s.get('setupDone', false) == true
+        && s.get('age', 0) >= 18
+        && (unlimited || s.get('msgUsed', 0) < allowance)
+        && getAfter(/databases/$(database)/documents/bondhu_users/$(uid))
+             .data.get('msgUsed', 0) == s.get('msgUsed', 0) + 1;
+    }
     match /bondhu_settings/{id} {
-      allow get: if true;
+      allow get: if id == 'config';
       allow list, create, update, delete: if isBondhuAdmin();
     }
     match /bondhu_users/{uid} {
       allow get, list: if isSignedIn();
       allow create: if isSignedIn() && request.auth.uid == uid
         && request.resource.data.get('banned', false) == false
-        && request.resource.data.get('premium', false) == false;
+        && request.resource.data.get('premium', false) == false
+        && request.resource.data.get('verified', false) == false
+        && (request.resource.data.get('status', 'approved') in ['approved', 'pending'])
+        && ((request.resource.data.get('referCount', 0) == 0
+             && request.resource.data.get('msgUsed', 0) == 0
+             && request.resource.data.get('msgAllowance', 0)
+                  <= bondhuSetting('msgFree', 50)
+             && request.resource.data.get('coins', 0) <= 120)
+            || (request.auth.token.email_verified == true
+                && request.resource.data.get('mergedFromUid', '') is string
+                && request.resource.data.get('mergedFromUid', '') != ''
+                && bondhuUserData(request.resource.data.mergedFromUid)
+                     .get('email', '') == request.auth.token.email));
       // Own profile edits: cannot self-unban / self-premium, cannot
       // inflate own allowance or refer count, msgUsed moves at most +1.
       allow update: if isBondhuAdmin();
@@ -429,19 +473,60 @@ service cloud.firestore {
         && (request.resource.data.get('msgUsed', 0) == resource.data.get('msgUsed', 0)
             || request.resource.data.get('msgUsed', 0) == resource.data.get('msgUsed', 0) + 1)
         && request.resource.data.get('adCountToday', 0) == resource.data.get('adCountToday', 0)
+        && request.resource.data.get('adDay', '') == resource.data.get('adDay', '')
+        && request.resource.data.get('adLastAt', timestamp.date(2000,1,1))
+             == resource.data.get('adLastAt', timestamp.date(2000,1,1))
+        && request.resource.data.get('scrollAdDay', '') == resource.data.get('scrollAdDay', '')
+        && request.resource.data.get('scrollAdLastAt', timestamp.date(2000,1,1))
+             == resource.data.get('scrollAdLastAt', timestamp.date(2000,1,1))
+        && request.resource.data.get('points', 0) <= resource.data.get('points', 0) + 10
+        && request.resource.data.get('points', 0) >= 0
+        && request.resource.data.get('streak', 0) <= resource.data.get('streak', 0) + 1
+        && request.resource.data.get('loginCount', 0)
+             <= resource.data.get('loginCount', 0) + 1
         && request.resource.data.get('adTotal', 0) == resource.data.get('adTotal', 0)
         && request.resource.data.get('scrollAdCountToday', 0) == resource.data.get('scrollAdCountToday', 0)
         && request.resource.data.get('scrollAdTotal', 0) == resource.data.get('scrollAdTotal', 0)
         && request.resource.data.get('msgPrivacy', 'everyone')
-             in ['everyone', 'matches', 'nobody'];
-      allow update: if isReferCredit();
+             in ['everyone', 'matches', 'nobody']
+        && request.resource.data.get('verified', false)
+             == resource.data.get('verified', false)
+        && request.resource.data.get('status', 'approved')
+             == resource.data.get('status', 'approved')
+        && request.resource.data.get('coins', 0)
+             == resource.data.get('coins', 0)
+        && (request.resource.data.get('email', '') == resource.data.get('email', '')
+            || request.resource.data.get('email', '') == request.auth.token.email)
+        && (request.resource.data.get('setupDone', false) != true
+            || request.resource.data.get('age', 0) >= 18)
+        && (resource.data.get('referCode', '') == ''
+            || request.resource.data.get('referCode', '')
+                 == resource.data.get('referCode', ''));
+      allow update: if isReferCredit(uid);
       allow update: if isAdClaim(uid);
       allow update: if isScrollAdClaim(uid);
       allow delete: if isBondhuAdmin();
     }
+    match /bondhu_refer_claims/{id} {
+      allow get: if isBondhuAdmin()
+        || (isSignedIn() && (resource.data.referred == request.auth.uid
+            || resource.data.referrer == request.auth.uid));
+      allow list: if isBondhuAdmin();
+      allow create: if isSignedIn()
+        && bondhuUserData(request.auth.uid).get('referredBy', '') == ''
+        && exists(/databases/$(database)/documents/bondhu_refer_codes/$(request.resource.data.code))
+        && get(/databases/$(database)/documents/bondhu_refer_codes/$(request.resource.data.code))
+             .data.uid == request.resource.data.referrer
+        && request.resource.data.referred == request.auth.uid
+        && request.resource.data.referrer is string
+        && request.resource.data.referrer != request.auth.uid
+        && id == request.resource.data.referrer + '_' + request.auth.uid;
+      allow update, delete: if false;
+    }
     match /bondhu_refer_codes/{code} {
       allow get: if isSignedIn();
-      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid
+        && bondhuUserData(request.auth.uid).get('referCode', '') == code;
       allow update, delete: if isBondhuAdmin();
     }
     match /bondhu_posts/{id} {
@@ -460,11 +545,33 @@ service cloud.firestore {
         && (isBondhuAdmin()
             || (request.resource.data.get('pinned', false) == false
                 && request.resource.data.get('hidden', false) == false
-                && request.resource.data.get('shareCount', 0) == 0));
+                && request.resource.data.get('shareCount', 0) == 0
+                && request.resource.data.get('approved', false)
+                     == (bondhuSetting('postApproval', false) != true)
+                && request.resource.data.get('authorName', '')
+                     == bondhuUserData(request.auth.uid).get('name', '')))
+        && request.resource.data.createdAt == request.time;
       allow update: if isBondhuAdmin();
       allow update: if isSignedIn()
         && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['likes', 'comments']);
+             .hasOnly(['likes', 'comments'])
+        && request.resource.data.likes.size()
+             >= resource.data.get('likes', []).size() - 1
+        && request.resource.data.likes.size()
+             <= resource.data.get('likes', []).size() + 1
+        && request.resource.data.comments.size()
+             >= resource.data.get('comments', []).size()
+        && request.resource.data.comments.size()
+             <= resource.data.get('comments', []).size() + 1
+        && (request.resource.data.comments.size()
+              == resource.data.get('comments', []).size()
+            || (request.resource.data.comments[
+                  request.resource.data.comments.size() - 1].by
+                  == request.auth.uid
+                && request.resource.data.comments[
+                     request.resource.data.comments.size() - 1].text is string
+                && request.resource.data.comments[
+                     request.resource.data.comments.size() - 1].text.size() <= 500));
       // share stat: anyone signed in may add exactly +1 shareCount
       allow update: if isSignedIn()
         && request.resource.data.diff(resource.data).affectedKeys()
@@ -485,6 +592,9 @@ service cloud.firestore {
       allow get, list: if isSignedIn();
       allow create, update: if isSignedIn()
         && request.resource.data.from == request.auth.uid
+        && request.resource.data.to != request.auth.uid
+        && exists(/databases/$(database)/documents/bondhu_users/$(request.resource.data.to))
+        && request.resource.data.action in ['like', 'super', 'pass']
         && id == request.resource.data.from + '_' + request.resource.data.to;
       allow delete: if isBondhuAdmin()
         || (isSignedIn() && resource.data.from == request.auth.uid);
@@ -498,6 +608,9 @@ service cloud.firestore {
       allow create: if isSignedIn()
         && request.auth.uid in request.resource.data.participants
         && request.resource.data.participants.size() == 2
+        && request.resource.data.participants[0]
+             != request.resource.data.participants[1]
+        && exists(/databases/$(database)/documents/bondhu_users/$(bondhuOther(request.resource.data.participants)))
         && id == bondhuChatId(request.resource.data.participants[0],
                               request.resource.data.participants[1])
         && (canBondhuMessage(request.auth.uid,
@@ -506,9 +619,9 @@ service cloud.firestore {
                                 bondhuOther(request.resource.data.participants)));
       allow update: if isBondhuAdmin()
         || (isSignedIn() && request.auth.uid in resource.data.participants
-            && request.resource.data.participants == resource.data.participants);
-      allow delete: if isBondhuAdmin()
-        || (isSignedIn() && request.auth.uid in resource.data.participants);
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['lastText', 'lastTs']));
+      allow delete: if isBondhuAdmin();
     }
     match /bondhu_messages/{id} {
       // Private inbox: participants only. Admin moderation works from
@@ -525,6 +638,10 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/bondhu_matches/$(request.resource.data.matchId))
         && canBondhuMessage(request.auth.uid,
                             bondhuOther(request.resource.data.participants))
+        && bondhuSenderOk(request.auth.uid)
+        && request.resource.data.ts == request.time
+        && request.resource.data.get('viewedAt', 0) == 0
+        && request.resource.data.get('deleted', false) == false
         && request.resource.data.text is string
         && request.resource.data.text.size() >= 1
         && request.resource.data.text.size() <= 2000
@@ -542,12 +659,28 @@ service cloud.firestore {
         && resource.data.kind == 'photo'
         && request.resource.data.diff(resource.data).affectedKeys()
              .hasOnly(['viewedAt', 'deleted', 'photo'])
-        && request.resource.data.photo is string
-        && request.resource.data.photo.size() <= 900000;
+        && (request.resource.data.photo == resource.data.photo
+            || request.resource.data.photo == '')
+        && (resource.data.get('deleted', false) == false
+            || request.resource.data.deleted == true)
+        && (resource.data.get('viewedAt', 0) == 0
+            || request.resource.data.viewedAt == resource.data.viewedAt)
+        && (request.resource.data.deleted != true
+            || request.resource.data.photo == '');
       allow delete: if false;
     }
     match /bondhu_notifications/{id} {
-      allow create: if isSignedIn() && request.resource.data.from == request.auth.uid;
+      allow create: if isSignedIn() && request.resource.data.from == request.auth.uid
+        && request.resource.data.to is string
+        && request.resource.data.to != request.auth.uid
+        && request.resource.data.text is string
+        && request.resource.data.text.size() <= 300
+        && request.resource.data.get('read', false) == false
+        && request.resource.data.get('fromName', '')
+             == bondhuUserData(request.auth.uid).get('name', '')
+        && request.resource.data.get('type', 'info')
+             in ['info','like','comment','follow','new_post','refer',
+                 'private_reply','match','online'];
       allow get, list: if isBondhuAdmin()
         || (isSignedIn() && resource.data.to == request.auth.uid);
       allow update: if isBondhuAdmin()
@@ -564,7 +697,10 @@ service cloud.firestore {
         && id == request.resource.data.follower + '_' + request.resource.data.following;
       allow delete: if isBondhuAdmin()
         || (isSignedIn() && resource.data.follower == request.auth.uid);
-      allow update: if isBondhuAdmin();
+      allow update: if isBondhuAdmin()
+        || (isSignedIn() && resource.data.follower == request.auth.uid
+            && request.resource.data.follower == resource.data.follower
+            && request.resource.data.following == resource.data.following);
     }
     match /bondhu_reports/{id} {
       // Metadata only: a report must never carry the private photo.
@@ -573,7 +709,12 @@ service cloud.firestore {
         && request.resource.data.status == 'open'
         && request.resource.data.against is string
         && request.resource.data.reason is string
+        && request.resource.data.reason.size() >= 1
         && request.resource.data.reason.size() <= 200
+        && request.resource.data.against != request.auth.uid
+        && id.matches(request.auth.uid + '_' + request.resource.data.against
+             + '_' + request.resource.data.get('kind', 'user')
+             + '_[0-9]{4}-[0-9]{2}-[0-9]{2}')
         && !('photo' in request.resource.data)
         && (!('kind' in request.resource.data)
             || request.resource.data.kind
@@ -592,10 +733,21 @@ service cloud.firestore {
         && request.resource.data.get('pinned', false) == false
         && request.resource.data.get('hidden', false) == false
         && request.resource.data.get('status', 'approved') == 'approved'
-        && request.resource.data.cat in ['soft','adventurous','creative','outdoor','couple','solo'];
+        && request.resource.data.cat in ['soft','adventurous','creative','outdoor','couple','solo']
+        && request.resource.data.get('reactions', {}).get('like', 0) == 0
+        && request.resource.data.get('reactions', {}).get('love', 0) == 0
+        && request.resource.data.createdAt == request.time;
       allow update: if isBondhuAdmin();
       allow update: if isSignedIn()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions','reactedBy']);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions','reactedBy'])
+        && request.resource.data.reactions.like
+             >= resource.data.get('reactions', {}).get('like', 0) - 1
+        && request.resource.data.reactions.like
+             <= resource.data.get('reactions', {}).get('like', 0) + 1
+        && request.resource.data.reactions.love
+             >= resource.data.get('reactions', {}).get('love', 0) - 1
+        && request.resource.data.reactions.love
+             <= resource.data.get('reactions', {}).get('love', 0) + 1;
       allow delete: if isBondhuAdmin()
         || (isSignedIn() && resource.data.author == request.auth.uid);
     }
@@ -634,13 +786,19 @@ service cloud.firestore {
           || (request.resource.data.photo is string
             && request.resource.data.photo.size() <= 900000))
         && request.resource.data.get('hidden', false) == false
+        && request.resource.data.get('viewedBy', []).size() == 0
+        && request.resource.data.get('authorName', '')
+             == bondhuUserData(request.auth.uid).get('name', '')
         && request.resource.data.expiresAt is timestamp
         && request.resource.data.expiresAt > request.time
         && request.resource.data.expiresAt <= request.time + duration.value(25, 'h');
       // Viewers may only add themselves to viewedBy; author/admin delete.
       allow update: if isBondhuAdmin()
         || (isSignedIn()
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['viewedBy']));
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['viewedBy'])
+            && (request.auth.uid in resource.data.get('viewedBy', [])
+                || request.resource.data.viewedBy
+                     == resource.data.get('viewedBy', []) + [request.auth.uid]));
       allow delete: if isBondhuAdmin()
         || (isSignedIn() && resource.data.author == request.auth.uid);
     }
@@ -648,19 +806,29 @@ service cloud.firestore {
       allow create: if isSignedIn() && request.resource.data.from == request.auth.uid
         && request.resource.data.text is string
         && request.resource.data.text.size() >= 1
-        && request.resource.data.text.size() <= 500;
+        && request.resource.data.text.size() <= 500
+        && exists(/databases/$(database)/documents/bondhu_anon_posts/$(request.resource.data.postId))
+        && get(/databases/$(database)/documents/bondhu_anon_posts/$(request.resource.data.postId))
+             .data.author == request.resource.data.to
+        && bondhuSenderOk(request.auth.uid);
       allow get, list: if isBondhuAdmin()
         || (isSignedIn() && (resource.data.to == request.auth.uid
             || resource.data.from == request.auth.uid));
       allow update, delete: if isBondhuAdmin();
     }
     match /bondhu_prompt_answers/{id} {
-      allow get, list: if isSignedIn();
-      allow create, update: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow get, list: if isBondhuAdmin()
+        || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create, update: if isSignedIn() && request.resource.data.uid == request.auth.uid
+        && id.matches(request.auth.uid + '_[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && request.resource.data.text is string
+        && request.resource.data.text.size() <= 280
+        && request.resource.data.get('points', 0) == 10;
       allow delete: if isBondhuAdmin();
     }
     match /bondhu_plans/{id} {
-      allow get, list: if isSignedIn();
+      allow get, list: if isBondhuAdmin()
+        || (isSignedIn() && resource.data.owner == request.auth.uid);
       allow create: if isSignedIn() && request.resource.data.owner == request.auth.uid;
       allow update: if isBondhuAdmin()
         || (isSignedIn() && resource.data.owner == request.auth.uid);
@@ -682,6 +850,10 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(
              ['kind','refId','owner','by','title','desc','img','updatedAt'])
         && request.resource.data.kind in ['post','profile']
+        && ((request.resource.data.kind == 'post'
+             && exists(/databases/$(database)/documents/bondhu_posts/$(request.resource.data.refId)))
+            || (request.resource.data.kind == 'profile'
+             && exists(/databases/$(database)/documents/bondhu_users/$(request.resource.data.refId))))
         && request.resource.data.title is string
         && request.resource.data.title.size() <= 90
         && request.resource.data.desc is string
