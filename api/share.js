@@ -49,8 +49,13 @@ module.exports = async (req,res)=>{
     imgDims = '<meta property="og:image:width" content="1200">\n'
             + '<meta property="og:image:height" content="630">';
   }
-  const dest = SITE + "/?" + (post ? "post="+encodeURIComponent(post)
-    : profile ? "profile="+encodeURIComponent(profile) : "");
+  /* guest gate er jonno doc/t/d/img o app e pathano hoy — logged-out
+     visitor oi post tai dekhbe, porer picture locked thakbe */
+  const destQ = new URLSearchParams(Object.fromEntries(Object.entries(
+    post ? {post,doc,t:title,d:desc,img:httpsImg}
+         : profile ? {profile,doc,t:title,d:desc,img:httpsImg} : {})
+    .filter(([,x])=>x)));
+  const dest = SITE + "/?" + destQ.toString();
   const self = SITE + "/share?" + new URLSearchParams(
     Object.fromEntries(Object.entries({post,profile,doc,t:title,d:desc,img:httpsImg,v})
       .filter(([,x])=>x))).toString();
