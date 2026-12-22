@@ -123,7 +123,7 @@ if(typeof firebase==="undefined"){document.getElementById("loginErr").textConten
 firebase.initializeApp(window.FIREBASE_CONFIG);
 var auth=firebase.auth(),db=firebase.firestore();
 var me=null,tabName="control",users=[],posts=[],reports=[],matchCount=0,msgCount=0;
-var settings={msgFree:50,msgRefer:100,announcement:"",cloudinaryCloud:"",cloudinaryPreset:"",premiumPrice:"",postApproval:false};
+var settings={msgFree:50,msgRefer:100,announcement:"",cloudinaryCloud:"",cloudinaryPreset:"",premiumPrice:"",postApproval:false,telegramBot:""};
 var adminPhotos=[],unsubs=[],userQuery="";
 if(localStorage.getItem("bondhuAdminSimple")==="1")document.body.classList.add("simple");
 function $(id){return document.getElementById(id);}
@@ -334,6 +334,7 @@ function renderSettings(b){
     +'<h3>☁️ Cloudinary photo hosting</h3><p class="muted">Free cloud name + <b>unsigned</b> preset. Empty = compressed photo Firestore e thakbe.</p><div class="grid2">'
     +'<div><label>Cloud name</label><input id="sCloud" value="'+esc(settings.cloudinaryCloud||"")+'" placeholder="e.g. bondhumatch"></div>'
     +'<div><label>Upload preset (unsigned)</label><input id="sPreset" value="'+esc(settings.cloudinaryPreset||"")+'" placeholder="e.g. bondhu_unsigned"></div></div>'
+    +'<label>Telegram bot username (e.g. BondhuMatchBot) — token website e rakhba na, server bot e thakbe</label><input id="sTelegram" value="'+esc(settings.telegramBot||"")+'" placeholder="BondhuMatchBot">'
     +'<label>Announcement / notice</label><textarea id="sAnn" rows="2">'+esc(settings.announcement||"")+'</textarea>'
     +'<button class="btn" onclick="saveSettings()">💾 Save settings</button></div>'
     +'<div class="card adv"><h3>📥 Report &amp; Backup</h3>'
@@ -393,7 +394,7 @@ function resolveReport(id,against,ban){
 function saveSettings(){
   var free=parseInt($("sFree").value,10),refer=parseInt($("sRefer").value,10);
   if(isNaN(free)||free<0||isNaN(refer)||refer<1){toast("⚠️ Free 0+ / per-refer 1+");return;}
-  db.collection("bondhu_settings").doc("config").set({msgFree:free,msgRefer:refer,premiumPrice:$("sPremium").value.trim(),postApproval:$("sApproval").checked,cloudinaryCloud:$("sCloud").value.trim(),cloudinaryPreset:$("sPreset").value.trim(),announcement:$("sAnn").value.trim(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true})
+  db.collection("bondhu_settings").doc("config").set({msgFree:free,msgRefer:refer,premiumPrice:$("sPremium").value.trim(),postApproval:$("sApproval").checked,cloudinaryCloud:$("sCloud").value.trim(),cloudinaryPreset:$("sPreset").value.trim(),announcement:$("sAnn").value.trim(),telegramBot:$("sTelegram").value.trim().replace(/^@/,""),updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true})
     .then(function(){toast("Settings saved ✓ Free "+free+" · per refer +"+refer);}).catch(err);
 }
 function saveAnnouncement(){
@@ -421,7 +422,7 @@ function restoreSettings(input){
   var r=new FileReader();r.onload=function(){
     try{
       var j=JSON.parse(r.result),s=j.settings||j;
-      var data={};["msgFree","msgRefer","premiumPrice","postApproval","cloudinaryCloud","cloudinaryPreset","announcement"].forEach(function(k){if(s[k]!==undefined)data[k]=s[k];});
+      var data={};["msgFree","msgRefer","premiumPrice","postApproval","cloudinaryCloud","cloudinaryPreset","announcement","telegramBot"].forEach(function(k){if(s[k]!==undefined)data[k]=s[k];});
       if(!Object.keys(data).length){toast("⚠️ Backup e settings nai");return;}
       if(!confirm("Backup theke settings restore korba?"))return;
       data.updatedAt=firebase.firestore.FieldValue.serverTimestamp();

@@ -410,6 +410,43 @@ service cloud.firestore {
       allow update, delete: if isBondhuAdmin();
     }
 
+    match /bondhu_anon_posts/{id} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() && request.resource.data.author == request.auth.uid
+        && request.resource.data.text is string
+        && request.resource.data.text.size() >= 3
+        && request.resource.data.text.size() <= 280
+        && request.resource.data.cat in ['soft','adventurous','creative','outdoor','couple','solo'];
+      allow update: if isBondhuAdmin();
+      allow update: if isSignedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions','reactedBy']);
+      allow delete: if isBondhuAdmin()
+        || (isSignedIn() && resource.data.author == request.auth.uid);
+    }
+    match /bondhu_private_replies/{id} {
+      allow create: if isSignedIn() && request.resource.data.from == request.auth.uid
+        && request.resource.data.text is string
+        && request.resource.data.text.size() >= 1
+        && request.resource.data.text.size() <= 500;
+      allow get, list: if isBondhuAdmin()
+        || (isSignedIn() && (resource.data.to == request.auth.uid
+            || resource.data.from == request.auth.uid));
+      allow update, delete: if isBondhuAdmin();
+    }
+    match /bondhu_prompt_answers/{id} {
+      allow get, list: if isSignedIn();
+      allow create, update: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow delete: if isBondhuAdmin();
+    }
+    match /bondhu_plans/{id} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() && request.resource.data.owner == request.auth.uid;
+      allow update: if isBondhuAdmin()
+        || (isSignedIn() && resource.data.owner == request.auth.uid);
+      allow delete: if isBondhuAdmin()
+        || (isSignedIn() && resource.data.owner == request.auth.uid);
+    }
+
     // ---------- everything else: deny ----------
 
     match /{document=**} {

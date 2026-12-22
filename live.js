@@ -462,7 +462,7 @@ function userToPerson(uid,d){
     status:d.banned?"banned":(d.status||"approved"),
     bio:d.bio||"",tags:d.interests||[],photo:d.photo||null,
     country:d.country||"Bangladesh",language:d.language||"Bangla",
-    premium:!!d.premium,verified:!!d.verified
+    premium:!!d.premium,verified:!!d.verified,wishlist:d.wishlist||[],wishlistPublic:d.wishlistPublic!==false,points:d.points||0,streak:d.streak||0
   };
 }
 function postToLocal(id,d){
@@ -1405,6 +1405,76 @@ if(typeof _setLangLive==="function")window.setLang=function(l){
   if(typeof renderFeed==="function")renderFeed();
 };
 setTimeout(function(){renderSpotlight();renderPrivacyBox();renderFollowStats();},600);
+
+/* ---------- v5 live: interest/anon/daily/telegram ---------- */
+settings.telegramBot="";
+var _applySettings5=applySettings;
+applySettings=function(){_applySettings5();window.BM_TELEGRAM_BOT=settings.telegramBot||"";
+ if(typeof renderBM5==="function")renderBM5();};
+var _listenSettings5=listenSettings;
+/* settings doc fields are read in listenSettings; patch via extra listener below */
+var bm5Listening=false,bm5AnonAuthor={};
+function bm5Start(){
+ if(bm5Listening||!isLive())return;bm5Listening=true;var uid=liveUser.uid;
+ db.collection("bondhu_settings").doc("config").onSnapshot(function(doc){
+   if(doc.exists){settings.telegramBot=doc.data().telegramBot||"";window.BM_TELEGRAM_BOT=settings.telegramBot;
+     if(typeof renderBM5==="function")renderBM5();}},function(){});
+ if(profile&&typeof BM5!=="undefined"){
+   ["wishlist","wishlistPublic","anonMode","points","streak","lastDay","promptDay","telegram"].forEach(function(k){
+     if(profile[k]!==undefined)BM5[k]=profile[k];});
+   if(typeof renderBM5==="function")renderBM5();}
+ db.collection("bondhu_anon_posts").orderBy("createdAt","desc").limit(60).onSnapshot(function(snap){
+   var list=[];snap.forEach(function(doc){var d=doc.data();bm5AnonAuthor[doc.id]=d.author;
+     if(d.status==="removed")return;
+     list.push({id:doc.id,text:d.text||"",cat:d.cat||"soft",city:d.city||"",
+       reactions:d.reactions||{like:0,love:0},
+       mine:{like:!!(d.reactedBy&&d.reactedBy[uid+"_like"]),love:!!(d.reactedBy&&d.reactedBy[uid+"_love"])},
+       time:relTime(d.createdAt)});});
+   if(list.length&&typeof BM5!=="undefined"){BM5.anonPosts=list;if(typeof renderBM5==="function")renderBM5();}
+ },function(){});
+ db.collection("bondhu_plans").where("owner","==",uid).limit(20).onSnapshot(function(snap){
+   var list=[];snap.forEach(function(doc){var d=doc.data();list.push({title:d.title,city:d.city,date:d.date,code:d.code});});
+   if(list.length&&typeof BM5!=="undefined"){BM5.plans=list;if(typeof renderBM5==="function")renderBM5();}
+ },function(){});
+ db.collection("bondhu_private_replies").where("to","==",uid).limit(30).onSnapshot(function(snap){
+   snap.docChanges().forEach(function(ch){if(ch.type!=="added")return;var d=ch.doc.data();
+     if(typeof notifs!=="undefined")notifs.unshift({icon:"🔒",text:"<b>"+escHtml(d.fromName||"Someone")+"</b> · "
+       +L3("private reply to your anonymous post","তোমার বেনামি পোস্টে গোপন উত্তর","tumhare anonymous post par private reply")
+       +": "+escHtml(d.text||""),time:L3("Just now","এখনই","abhi"),read:false});});
+   if(typeof renderNotifs==="function")renderNotifs();
+ },function(){});
+}
+setInterval(bm5Start,1500);
+window.bm5SyncProfile=function(fields){if(!isLive())return;
+ db.collection("bondhu_users").doc(liveUser.uid).update(Object.assign({},fields,
+  {updatedAt:firebase.firestore.FieldValue.serverTimestamp()})).catch(function(){});};
+window.bm5CreateAnon=function(post){if(!isLive())return;
+ db.collection("bondhu_anon_posts").add({author:liveUser.uid,text:post.text,cat:post.cat,
+  city:post.city,reactions:{like:0,love:0},reactedBy:{},status:"approved",
+  createdAt:firebase.firestore.FieldValue.serverTimestamp()}).catch(function(e){toastErrOnce(friendlyErr(e));});};
+window.bm5ReactAnon=function(id,kind,on){if(!isLive()||String(id).indexOf("demo")===0)return;
+ var upd={};upd["reactions."+kind]=firebase.firestore.FieldValue.increment(on?1:-1);
+ upd["reactedBy."+liveUser.uid+"_"+kind]=on;
+ db.collection("bondhu_anon_posts").doc(id).update(upd).catch(function(){});};
+window.bm5PrivateReplyLive=function(id,text){if(!isLive())return;
+ var to=bm5AnonAuthor[id];if(!to){toast(L3("Demo post — private reply saved locally","ডেমো পোস্ট — উত্তর লোকালি রাখা হয়েছে","Demo post — reply local rakha"));return;}
+ db.collection("bondhu_private_replies").add({from:liveUser.uid,to:to,postId:id,
+  fromName:(profile&&profile.name)||"User",text:text,
+  createdAt:firebase.firestore.FieldValue.serverTimestamp()})
+  .then(function(){notifyUser(to,"🔒",L3("Private reply to your anonymous post","তোমার বেনামি পোস্টে গোপন উত্তর","Anonymous post par private reply"),"private_reply");})
+  .catch(function(e){toastErrOnce(friendlyErr(e));});};
+window.bm5ReportAnonLive=function(id){if(!isLive())return;
+ db.collection("bondhu_reports").add({by:liveUser.uid,against:bm5AnonAuthor[id]||"anon",
+  postId:id,reason:"Anonymous post report",status:"open",
+  createdAt:firebase.firestore.FieldValue.serverTimestamp()}).catch(function(){});};
+window.bm5DailyLive=function(text,prompt){if(!isLive())return;
+ db.collection("bondhu_prompt_answers").doc(liveUser.uid+"_"+new Date().toISOString().slice(0,10))
+  .set({uid:liveUser.uid,text:text,prompt:prompt,points:10,
+   createdAt:firebase.firestore.FieldValue.serverTimestamp()}).catch(function(){});};
+window.bm5PlanLive=function(plan){if(!isLive())return;
+ db.collection("bondhu_plans").add({owner:liveUser.uid,title:plan.title,city:plan.city,
+  date:plan.date,code:plan.code,members:[liveUser.uid],
+  createdAt:firebase.firestore.FieldValue.serverTimestamp()}).catch(function(){});};
 
 setupAuthUI();
 })();

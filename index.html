@@ -1850,6 +1850,159 @@ function resetMsgCounter(){}
 renderAdmin=function(){};
 renderMsgCounter();
 </script>
+<style>
+.bm5Card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:16px;margin:14px 0;box-shadow:0 8px 24px rgba(74,16,48,.07)}
+.bm5Card h3{margin:0 0 6px}.bm5Card p{color:var(--muted);line-height:1.5;margin:0 0 11px}
+.bm5Chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.bm5Chip{border:1px solid var(--line);background:var(--soft);color:var(--text);border-radius:999px;padding:8px 12px;font-weight:800}
+.bm5Chip.on{background:var(--rose);color:#fff;border-color:var(--rose)}
+.bm5Row{display:flex;gap:9px;align-items:center}.bm5Row .grow{flex:1;min-width:0}
+.bm5Input{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--bg);color:var(--text);font:inherit}
+.bm5Grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.anonPost{border:1px dashed var(--rose);border-radius:18px;padding:13px;margin:10px 0;background:var(--soft)}
+.anonPost small{color:var(--muted)}.reactRow{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+.reactRow button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 11px;font-weight:900;color:var(--text)}
+.reactRow button.on{background:#ffe0ec;border-color:var(--rose)}
+.matchPct{background:#e7f8ef;color:#087443;border-radius:999px;padding:5px 9px;font-weight:900;font-size:12px;white-space:nowrap}
+.leaderRow{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.streakBar{height:9px;background:var(--line);border-radius:99px;overflow:hidden}.streakBar i{display:block;height:100%;background:linear-gradient(90deg,#ff9a3d,var(--rose))}
+</style>
+<script>
+/* ================= v5: interest / anon / daily / telegram ================= */
+var BM5_CATS=[["soft","🌸 Soft","🌸 নরম","🌸 Soft"],["adventurous","🧭 Adventurous","🧭 অভিযান","🧭 Adventurous"],["creative","🎨 Creative","🎨 সৃজনশীল","🎨 Creative"],["outdoor","🌿 Outdoor","🌿 বাইরে","🌿 Outdoor"],["couple","💑 Couple","💑 জুটি","💑 Couple"],["solo","🌙 Solo ideas","🌙 একা আইডিয়া","🌙 Solo ideas"]];
+var BM5_WISH=["Cha adda","River trip","Book cafe","Photo walk","Cook together","Movie night","Sunset ride","Art class","Picnic","Music live","Cycling","Stargazing"];
+var BM5_PROMPTS=[
+ ["What experience do you want to try today?","আজ তুমি কেমন অভিজ্ঞতা চেষ্টা করতে চাও?","Aaj tum kaisa experience try karna chahte ho?"],
+ ["Cha, coffee, or a long walk — pick one and why?","চা, কফি, নাকি লম্বা হাঁটা — কোনটা, কেন?","Chai, coffee ya lambi walk — kaunsi aur kyun?"],
+ ["Your dream weekend plan in one line?","এক লাইনে তোমার স্বপ্নের সপ্তাহান্তের পরিকল্পনা?","Ek line mein tumhara dream weekend plan?"],
+ ["Which city place makes you happiest?","শহরের কোন জায়গা তোমাকে সবচেয়ে খুশি করে?","Sheher ki kaunsi jagah tumhe sabse khush karti hai?"],
+ ["A small kind thing someone did for you?","কেউ তোমার জন্য করা ছোট্ট একটি ভালো কাজ?","Kisi ne tumhare liye ki chhoti si achhi baat?"],
+ ["What song is on repeat for you now?","এখন কোন গান বারবার শুনছো?","Abhi kaunsa gaana repeat par hai?"],
+ ["Beach, hill, or river — where would you go?","সমুদ্র, পাহাড়, নাকি নদী — কোথায় যাবে?","Samundar, pahad ya nadi — kahan jaoge?"]];
+var BM5={wishlist:["Cha adda","Photo walk"],wishlistPublic:true,anonMode:false,points:0,streak:1,lastDay:"",promptDay:"",cat:"all",cityFilter:"",telegram:{linked:false,code:"",notifMatch:true,notifPost:true,notifPrompt:true},plans:[],anonPosts:[
+ {id:"demo1",text:"Dream: book cafe, cha, and talking about travel plans for hours 📚☕",cat:"creative",city:"Dhaka",reactions:{like:18,love:7},mine:{},time:"1h"},
+ {id:"demo2",text:"Weekend e river side picnic idea — ke ke jete chao? 🌿",cat:"outdoor",city:"Munshiganj",reactions:{like:11,love:4},mine:{},time:"3h"}]};
+try{var _bm5=JSON.parse(localStorage.getItem("bm5")||"null");if(_bm5)BM5=Object.assign(BM5,_bm5);}catch(e){}
+function bm5Save(){try{localStorage.setItem("bm5",JSON.stringify(BM5));}catch(e){}
+ if(window.bm5SyncProfile)window.bm5SyncProfile({wishlist:BM5.wishlist,wishlistPublic:BM5.wishlistPublic,anonMode:BM5.anonMode,points:BM5.points,streak:BM5.streak,lastDay:BM5.lastDay,promptDay:BM5.promptDay,telegram:BM5.telegram});}
+function bm5Day(){return new Date().toISOString().slice(0,10);}
+(function(){var today=bm5Day(),y=new Date(Date.now()-864e5).toISOString().slice(0,10);
+ if(BM5.lastDay&&BM5.lastDay!==today&&BM5.lastDay!==y){BM5.streak=1;setTimeout(function(){toast(L("🔥 Streak restarted — answer today's prompt!","🔥 স্ট্রিক আবার শুরু — আজকের প্রশ্নের উত্তর দিন!","🔥 Streak phir shuru — aaj ke prompt ka jawab do!"));},1200);}
+ else if(BM5.lastDay===y)BM5.streak=(BM5.streak||0)+1;
+ BM5.lastDay=today;bm5Save();})();
+function bm5Prompt(){var n=Math.floor(Date.now()/864e5)%BM5_PROMPTS.length;var p=BM5_PROMPTS[n];return L(p[0],p[1],p[2]);}
+function bm5CatLabel(c){var x=BM5_CATS.filter(function(a){return a[0]===c;})[0];return x?L(x[1],x[2],x[3]):c;}
+function bm5MatchPct(p){var mine=(me.tags||[]).concat(BM5.wishlist).map(function(s){return String(s).toLowerCase();});
+ var theirs=(p.tags||[]).concat(p.wishlistPublic===false?[]:(p.wishlist||[])).map(function(s){return String(s).toLowerCase();});
+ if(!theirs.length)return 35;var hit=theirs.filter(function(s){return mine.indexOf(s)>=0;}).length;
+ return Math.min(98,35+Math.round(hit/Math.max(1,theirs.length)*60)+(p.city===me.city?5:0));}
+function bm5AnonHTML(){
+ var list=BM5.anonPosts.filter(function(p){return (BM5.cat==="all"||p.cat===BM5.cat)&&(!BM5.cityFilter||p.city===BM5.cityFilter);});
+ return '<div class="bm5Card" id="bm5Anon"><h3>🎭 '+L("Anonymous Interest Posts","বেনামি আগ্রহ পোস্ট","Anonymous Interest Posts")+'</h3>'
+ +'<p>'+L("Share ideas without your name. 18+ only, kind words only — admin can remove bad posts.","নাম ছাড়া আইডিয়া শেয়ার করুন। শুধু ১৮+, ভদ্র ভাষা — খারাপ পোস্ট অ্যাডমিন সরাতে পারে।","Naam bina idea share karo. Sirf 18+, achhi bhasha — galat post admin hata sakta hai.")+'</p>'
+ +'<div class="bm5Chips"><button class="bm5Chip '+(BM5.cat==="all"?"on":"")+'" onclick="bm5SetCat(\'all\')">'+L("All","সব","Sab")+'</button>'
+ +BM5_CATS.map(function(c){return '<button class="bm5Chip '+(BM5.cat===c[0]?"on":"")+'" onclick="bm5SetCat(\''+c[0]+'\')">'+L(c[1],c[2],c[3])+'</button>';}).join("")+'</div>'
+ +'<div class="bm5Grid"><select class="bm5Input" id="bm5CityFilter" onchange="BM5.cityFilter=this.value;renderBM5()"><option value="">'+L("All cities","সব শহর","Sab sheher")+'</option>'
+ +["Dhaka","Munshiganj","Chattogram","Sylhet","Khulna","Rajshahi","Barishal","Cumilla"].map(function(c){return '<option '+(BM5.cityFilter===c?"selected":"")+'>'+c+'</option>';}).join("")+'</select>'
+ +'<select class="bm5Input" id="bm5NewCat">'+BM5_CATS.map(function(c){return '<option value="'+c[0]+'">'+L(c[1],c[2],c[3])+'</option>';}).join("")+'</select></div>'
+ +'<textarea class="bm5Input" id="bm5AnonText" rows="2" maxlength="280" placeholder="'+L("Your idea / dream plan… (no phone, no bad words)","তোমার আইডিয়া / স্বপ্নের পরিকল্পনা… (ফোন নম্বর নয়, খারাপ কথা নয়)","Tumhara idea / dream plan… (phone nahi, galat shabd nahi)")+'" style="margin-top:10px"></textarea>'
+ +'<button class="btn" style="margin-top:10px" onclick="bm5PostAnon()">🎭 '+L("Post anonymously","বেনামে পোস্ট করুন","Anonymous post karo")+'</button>'
+ +(list.length?list.map(function(p){return '<div class="anonPost"><small>🎭 '+L("Anonymous","বেনামি","Anonymous")+' · '+esc(bm5CatLabel(p.cat))+' · '+esc(p.city||"")+' · '+esc(p.time||"")+'</small><p style="color:var(--text);margin:7px 0 0">'+esc(p.text)+'</p>'
+   +'<div class="reactRow"><button class="'+(p.mine&&p.mine.like?"on":"")+'" onclick="bm5React(\''+p.id+'\',\'like\')">👍 '+(p.reactions.like||0)+'</button>'
+   +'<button class="'+(p.mine&&p.mine.love?"on":"")+'" onclick="bm5React(\''+p.id+'\',\'love\')">❤️ '+(p.reactions.love||0)+'</button>'
+   +'<button onclick="bm5PrivateReply(\''+p.id+'\')">🔒 '+L("Private reply","গোপন উত্তর","Private reply")+'</button>'
+   +'<button onclick="bm5ReportAnon(\''+p.id+'\')">⚠️ '+L("Report","রিপোর্ট","Report")+'</button></div></div>';}).join("")
+   :'<p style="margin-top:12px">'+L("No posts in this category yet.","এই বিভাগে এখনো পোস্ট নেই।","Is category mein abhi post nahi.")+'</p>')
+ +'</div>';}
+function bm5SetCat(c){BM5.cat=c;renderBM5();}
+function bm5PostAnon(){var el=document.getElementById("bm5AnonText"),text=(el.value||"").trim();
+ if(text.length<3){toast(L("Write a little more","আরেকটু লিখুন","Thoda aur likho"));return;}
+ if(/\b01[3-9]\d{8}\b/.test(text)){toast(L("⚠️ Phone number not allowed in anonymous post","⚠️ বেনামি পোস্টে ফোন নম্বর দেওয়া যাবে না","⚠️ Anonymous post mein phone number nahi"));return;}
+ var post={id:"a"+Date.now(),text:text,cat:document.getElementById("bm5NewCat").value,city:me.city||"Dhaka",reactions:{like:0,love:0},mine:{},time:L("now","এখন","abhi")};
+ BM5.anonPosts.unshift(post);BM5.points+=5;bm5Save();renderBM5();
+ if(window.bm5CreateAnon)window.bm5CreateAnon(post);
+ toast(L("🎭 Anonymous post published · +5 points","🎭 বেনামি পোস্ট হয়েছে · +৫ পয়েন্ট","🎭 Anonymous post ho gaya · +5 points"));}
+function bm5React(id,kind){var p=BM5.anonPosts.filter(function(x){return x.id===id;})[0];if(!p)return;
+ p.mine=p.mine||{};p.mine[kind]=!p.mine[kind];p.reactions[kind]=Math.max(0,(p.reactions[kind]||0)+(p.mine[kind]?1:-1));
+ bm5Save();renderBM5();if(window.bm5ReactAnon)window.bm5ReactAnon(id,kind,p.mine[kind]);}
+function bm5PrivateReply(id){openSheet('<div class="sheetHead"><h3>🔒 '+L("Private reply","গোপন উত্তর","Private reply")+'</h3><button class="storyClose" style="position:static" onclick="closeSheet()">✕</button></div>'
+ +'<p class="sub">'+L("Only the post owner will see this. Be kind. Message limit applies.","শুধু পোস্টের মালিক দেখবে। ভদ্র থাকুন। মেসেজ লিমিট প্রযোজ্য।","Sirf post owner dekhega. Achhe raho. Message limit lagega.")+'</p>'
+ +'<textarea class="bm5Input" id="bm5ReplyText" rows="3" maxlength="500" placeholder="'+L("Write privately…","গোপনে লিখুন…","Private likho…")+'"></textarea>'
+ +'<button class="btn" style="margin-top:11px" onclick="bm5SendReply(\''+id+'\')">'+L("Send private reply","গোপন উত্তর পাঠান","Private reply bhejo")+'</button>');}
+function bm5SendReply(id){var text=(document.getElementById("bm5ReplyText").value||"").trim();if(!text)return;
+ if(window.bm5PrivateReplyLive)window.bm5PrivateReplyLive(id,text);
+ closeSheet();toast(L("🔒 Private reply sent","🔒 গোপন উত্তর পাঠানো হয়েছে","🔒 Private reply bheja gaya"));}
+function bm5ReportAnon(id){if(window.bm5ReportAnonLive)window.bm5ReportAnonLive(id);
+ toast(L("⚠️ Reported. Admin will check.","⚠️ রিপোর্ট হয়েছে। অ্যাডমিন দেখবে।","⚠️ Report ho gaya. Admin dekhega."));}
+function bm5HomeHTML(){
+ var done=BM5.promptDay===bm5Day();
+ var trend=BM5.anonPosts.slice().sort(function(a,b){return ((b.reactions.like||0)+(b.reactions.love||0))-((a.reactions.like||0)+(a.reactions.love||0));}).slice(0,3);
+ var suggested=people.filter(function(p){return p.status==="approved"&&!blocked[p.id];}).map(function(p){return{p:p,pct:bm5MatchPct(p)};}).sort(function(a,b){return b.pct-a.pct;}).slice(0,3);
+ return '<div class="bm5Card"><div class="bm5Row"><span style="font-size:30px">🔥</span><div class="grow"><b>'+BM5.streak+' '+L("day streak","দিনের স্ট্রিক","din streak")+' · ⭐ '+BM5.points+' '+L("points","পয়েন্ট","points")+'</b>'
+ +'<small style="display:block;color:var(--muted)">'+(BM5.streak>=7?"🏅 "+L("7-day badge unlocked!","৭ দিনের ব্যাজ আনলক!","7-din badge unlock!"):L("Answer daily prompt to grow streak","স্ট্রিক বাড়াতে প্রতিদিনের প্রশ্নের উত্তর দিন","Streak badhane daily prompt ka jawab do"))+'</small>'
+ +'<div class="streakBar" style="margin-top:7px"><i style="width:'+Math.min(100,BM5.streak/7*100)+'%"></i></div></div></div>'
+ +'<h3 style="margin-top:15px">💬 '+L("Daily Prompt","আজকের প্রশ্ন","Daily Prompt")+'</h3><p><b style="color:var(--text)">'+esc(bm5Prompt())+'</b></p>'
+ +(done?'<p>✅ '+L("Answered today · +10 points","আজ উত্তর দেওয়া হয়েছে · +১০ পয়েন্ট","Aaj jawab diya · +10 points")+'</p>'
+   :'<textarea class="bm5Input" id="bm5PromptText" rows="2" maxlength="280" placeholder="'+L("Your answer…","তোমার উত্তর…","Tumhara jawab…")+'"></textarea><button class="btn" style="margin-top:9px" onclick="bm5AnswerPrompt()">⭐ '+L("Answer & get 10 points","উত্তর দিয়ে ১০ পয়েন্ট নিন","Jawab do, 10 points lo")+'</button>')
+ +'</div>'
+ +'<div class="bm5Card"><h3>💘 '+L("Interest matches for you","তোমার আগ্রহের ম্যাচ","Tumhare interest matches")+'</h3>'
+ +(suggested.length?suggested.map(function(x){return '<div class="leaderRow">'+avaHTML(x.p,"avaSm")+'<div class="grow"><b>'+esc(x.p.name)+', '+x.p.age+'</b><small style="display:block;color:var(--muted)">'+esc(x.p.city)+' · '+esc((x.p.tags||[]).join(", "))+'</small></div><span class="matchPct">'+x.pct+'% match</span></div>';}).join("")
+   :'<p>'+L("Add wishlist below to get better matches.","ভালো ম্যাচ পেতে নিচে উইশলিস্ট যোগ করুন।","Achhe match ke liye wishlist add karo.")+'</p>')
+ +'<button class="btn ghost" onclick="go(\'discover\')">💘 '+L("See matches","ম্যাচ দেখুন","Match dekho")+'</button></div>'
+ +'<div class="bm5Card"><h3>🔥 '+L("Trending anonymous posts","জনপ্রিয় বেনামি পোস্ট","Trending anonymous posts")+'</h3>'
+ +trend.map(function(p){return '<div class="anonPost"><small>'+esc(bm5CatLabel(p.cat))+' · 👍 '+(p.reactions.like||0)+' ❤️ '+(p.reactions.love||0)+'</small><p style="color:var(--text);margin:6px 0 0">'+esc(p.text)+'</p></div>';}).join("")+'</div>'
+ +bm5AnonHTML();}
+function bm5AnswerPrompt(){var text=(document.getElementById("bm5PromptText").value||"").trim();if(text.length<2){toast(L("Write your answer","উত্তর লিখুন","Jawab likho"));return;}
+ BM5.promptDay=bm5Day();BM5.points+=10;bm5Save();renderBM5();
+ if(window.bm5DailyLive)window.bm5DailyLive(text,bm5Prompt());
+ toast("⭐ +10 "+L("points","পয়েন্ট","points"));}
+function bm5ProfileHTML(){
+ var leaders=people.filter(function(p){return p.status==="approved";}).map(function(p,i){return{name:p.name,city:p.city,points:(p.points||((8-i)*17+20)),grad:p.grad};});
+ leaders.push({name:me.name||L("You","তুমি","Tum"),city:me.city,points:BM5.points,grad:0});
+ leaders.sort(function(a,b){return b.points-a.points;});
+ var bot=(window.BM_TELEGRAM_BOT||"");
+ return '<div class="bm5Card"><h3>✨ '+L("Interest Profile / Wishlist","আগ্রহ / উইশলিস্ট","Interest / Wishlist")+'</h3>'
+ +'<p>'+L("Pick activities, places and vibes you want. This improves interest matching.","যে কাজ, জায়গা ও পরিবেশ চাও বেছে নাও। এতে ম্যাচ ভালো হবে।","Jo activity, jagah aur vibe chahte ho chuno. Match achha hoga.")+'</p>'
+ +'<div class="bm5Chips">'+BM5_WISH.map(function(w){return '<button class="bm5Chip '+(BM5.wishlist.indexOf(w)>=0?"on":"")+'" onclick="bm5ToggleWish(\''+w+'\')">'+w+'</button>';}).join("")+'</div>'
+ +'<div class="toggleRow"><div><b>'+L("Public wishlist","সবার জন্য উইশলিস্ট","Public wishlist")+'</b><small>'+L("Off = private, only matching uses it","বন্ধ = গোপন, শুধু ম্যাচিংয়ে ব্যবহার হবে","Off = private, sirf matching mein use hoga")+'</small></div><button class="switch '+(BM5.wishlistPublic?"on":"")+'" onclick="BM5.wishlistPublic=!BM5.wishlistPublic;bm5Save();renderBM5()"></button></div>'
+ +'<div class="toggleRow"><div><b>🎭 '+L("Anonymous mode","বেনামি মোড","Anonymous mode")+'</b><small>'+L("Hide name/photo in interest posts","আগ্রহ পোস্টে নাম/ছবি লুকান","Interest post mein naam/photo chhupao")+'</small></div><button class="switch '+(BM5.anonMode?"on":"")+'" onclick="BM5.anonMode=!BM5.anonMode;bm5Save();renderBM5()"></button></div>'
+ +'<p>🛡️ 18+ · '+(BM.verified?"✅ "+L("Verified","ভেরিফাইড","Verified"):L("Not verified yet","এখনো ভেরিফাই হয়নি","Abhi verified nahi"))+' · '+(BM.premium?"👑 Premium":L("Free plan — premium unlocks unlimited message, who liked you, private mode","ফ্রি প্ল্যান — প্রিমিয়ামে আনলিমিটেড মেসেজ, কে লাইক করলো, গোপন মোড","Free plan — premium mein unlimited message, kisne like kiya, private mode"))+'</p></div>'
+ +'<div class="bm5Card"><h3>✈️ Telegram</h3><p>'+(bot?L("Link Telegram for match/post alerts. One click opens the bot, then Continue on Website.","ম্যাচ/পোস্ট অ্যালার্টের জন্য Telegram যুক্ত করুন। এক ক্লিকে বট খুলবে, তারপর Continue on Website।","Match/post alert ke liye Telegram link karo. Ek click mein bot, phir Continue on Website.")
+   :L("Admin has not set the Telegram bot yet. Notification choices below will work when it is connected.","অ্যাডমিন এখনো Telegram বট সেট করেনি। যুক্ত হলে নিচের নোটিফিকেশন পছন্দ কাজ করবে।","Admin ne abhi Telegram bot set nahi kiya. Connect hone par neeche wale notification choice kaam karenge."))+'</p>'
+ +(BM5.telegram.code?'<p><b>'+L("Link code","লিংক কোড","Link code")+':</b> '+esc(BM5.telegram.code)+'</p>':"")
+ +'<div class="bm5Grid"><button class="btn" onclick="bm5TelegramLink()">✈️ '+L("Link Telegram","Telegram যুক্ত করুন","Telegram link karo")+'</button>'
+ +'<button class="btn ghost" onclick="toast(\'🌐 Continue on Website\')">🌐 Continue on Website</button></div>'
+ +[["notifMatch",L("Similar-interest users active","একই আগ্রহের মানুষ সক্রিয়","Same interest wale active")],["notifPost",L("New post summary","নতুন পোস্টের সারাংশ","Naye post ka summary")],["notifPrompt",L("Daily prompt reminder","প্রতিদিনের প্রশ্নের মনে করানো","Daily prompt reminder")]].map(function(x){
+   return '<div class="toggleRow"><div><b>'+x[1]+'</b></div><button class="switch '+(BM5.telegram[x[0]]?"on":"")+'" onclick="BM5.telegram.'+x[0]+'=!BM5.telegram.'+x[0]+';bm5Save();renderBM5()"></button></div>';}).join("")+'</div>'
+ +'<div class="bm5Card"><h3>👥 '+L("Couple / Group plan","জুটি / দলের পরিকল্পনা","Couple / Group plan")+'</h3>'
+ +'<div class="bm5Grid"><input class="bm5Input" id="bm5PlanTitle" placeholder="'+L("Plan title","পরিকল্পনার নাম","Plan title")+'"><input class="bm5Input" id="bm5PlanCity" placeholder="'+L("City","শহর","Sheher")+'" value="'+esc(me.city||"")+'"></div>'
+ +'<input class="bm5Input" id="bm5PlanDate" type="date" style="margin-top:9px"><button class="btn" style="margin-top:9px" onclick="bm5CreatePlan()">👥 '+L("Create plan","পরিকল্পনা বানান","Plan banao")+'</button>'
+ +BM5.plans.map(function(p){return '<div class="leaderRow"><span style="font-size:24px">👥</span><div class="grow"><b>'+esc(p.title)+'</b><small style="display:block;color:var(--muted)">'+esc(p.city)+' · '+esc(p.date)+' · '+L("Invite code","আমন্ত্রণ কোড","Invite code")+': '+esc(p.code)+'</small></div></div>';}).join("")+'</div>'
+ +'<div class="bm5Card"><h3>🏆 '+L("Weekly leaderboard","সাপ্তাহিক লিডারবোর্ড","Weekly leaderboard")+'</h3>'
+ +leaders.slice(0,7).map(function(x,i){return '<div class="leaderRow"><b>#'+(i+1)+'</b><div class="grow"><b>'+esc(x.name)+'</b><small style="display:block;color:var(--muted)">'+esc(x.city||"")+'</small></div><span class="matchPct">⭐ '+x.points+'</span></div>';}).join("")+'</div>';}
+function bm5ToggleWish(w){var i=BM5.wishlist.indexOf(w);if(i>=0)BM5.wishlist.splice(i,1);else BM5.wishlist.push(w);bm5Save();renderBM5();}
+function bm5TelegramLink(){if(!BM5.telegram.code)BM5.telegram.code="BM-"+Math.random().toString(36).slice(2,8).toUpperCase();
+ bm5Save();renderBM5();var bot=window.BM_TELEGRAM_BOT||"";
+ if(bot)window.open("https://t.me/"+bot.replace(/^@/,"")+"?start="+encodeURIComponent(BM5.telegram.code),"_blank");
+ else toast(L("Link code ready. Admin bot set hole ek click e khulbe.","লিংক কোড তৈরি। অ্যাডমিন বট সেট হলে এক ক্লিকে খুলবে।","Link code ready. Admin bot set hone par ek click mein khulega."));}
+function bm5CreatePlan(){var title=(document.getElementById("bm5PlanTitle").value||"").trim();if(!title){toast(L("Write plan title","পরিকল্পনার নাম লিখুন","Plan title likho"));return;}
+ var plan={title:title,city:document.getElementById("bm5PlanCity").value.trim()||me.city,date:document.getElementById("bm5PlanDate").value||bm5Day(),code:"PLAN-"+Math.random().toString(36).slice(2,7).toUpperCase()};
+ BM5.plans.unshift(plan);BM5.points+=5;bm5Save();renderBM5();if(window.bm5PlanLive)window.bm5PlanLive(plan);
+ toast(L("👥 Plan created · +5 points","👥 পরিকল্পনা তৈরি · +৫ পয়েন্ট","👥 Plan ban gaya · +5 points"));}
+function renderBM5(){
+ var feed=document.getElementById("view-feed");
+ if(feed){var old=document.getElementById("bm5Home");if(old)old.remove();
+  var d=document.createElement("div");d.id="bm5Home";d.innerHTML=bm5HomeHTML();
+  var list=document.getElementById("feedList");feed.insertBefore(d,list);}
+ var prof=document.getElementById("view-profile");
+ if(prof){var old2=document.getElementById("bm5Profile");if(old2)old2.remove();
+  var d2=document.createElement("div");d2.id="bm5Profile";d2.innerHTML=bm5ProfileHTML();
+  var menu=prof.querySelector(".menuList");prof.insertBefore(d2,menu);}
+}
+var _renderAll5=renderAll;renderAll=function(){_renderAll5();renderBM5();};
+var _setLang5=setLang;setLang=function(l){_setLang5(l);renderBM5();};
+renderBM5();
+</script>
 <link rel="stylesheet" href="live.css">
 <script src="config.js"></script>
 <script src="live.js"></script>

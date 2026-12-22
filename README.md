@@ -107,3 +107,13 @@ student platform + Sheru game; all BondhuMatch data is in `bondhu_*` collections
 - Coins/gifts/contest in the profile hub are still local demo features
   (not stored in Firestore); premium activation is admin-granted or via
   5 refers — there is no payment gateway wired yet.
+
+## v5 interest features
+Interest wishlist (public/private), interest match %, anonymous interest posts
+(Soft/Adventurous/Creative/Outdoor/Couple/Solo + city filter, reactions,
+private reply, report), Daily Prompt + points, streak/badge, Trending,
+Telegram link code + notification prefs + Continue on Website (admin sets bot
+username in Settings; bot token must stay on a server bot, never in website),
+couple/group plans, weekly leaderboard. New collections: bondhu_anon_posts,
+bondhu_private_replies, bondhu_prompt_answers, bondhu_plans. Publish updated
+firestore.rules before live use.
