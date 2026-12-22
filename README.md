@@ -167,12 +167,12 @@ direct link is auto-migrated to it).
 
 ## Adsterra Social Bar
 Script `brijmohan.org/14/7ba0b8f1e8c1ec1a7bab5440705d4efc` loads once per
-open, 30 seconds after the logged-in feed first opens (no auth-page
-impression), max 2 shows per device in any rolling 24 hours
+open, 10 seconds after the logged-in feed first opens (no auth-page
+impression), max 4 shows per device in any rolling 24 hours
 (`localStorage` timestamps `bmSocialBarShows`, recorded before the
 script injects). Admin Settings: on/off + delay seconds + 24h cap
 (`socialBarOn` / `socialBarDelaySec` / `socialBarCap24h` in
-`bondhu_settings/config`; defaults on / 30 / 2). Settings arriving
+`bondhu_settings/config`; defaults on / 10 / 4). Settings arriving
 after login reschedule the pending timer from the original feed-open
 time. Note: cap is per device/browser — clearing site data resets it.
 

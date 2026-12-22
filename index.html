@@ -1938,7 +1938,7 @@ renderMsgCounter();
    No fake verification — Monetag direct link gives no callback, so
    reward is timer + return + Claim, with daily cap + cooldown. */
 BM.adLink="https://uplcm.com/4/12546147"; BM.adLink2="https://asiaso.org/4/22083a58cf979b576ea12000ab19574f"; BM.adReward=5; BM.adDailyCap=10; BM.adTotal=0;
-BM.socialBarOn=true; BM.socialBarDelaySec=30; BM.socialBarCap24h=2; BM.popunderOn=true; BM.popunderCap24h=1;
+BM.socialBarOn=true; BM.socialBarDelaySec=10; BM.socialBarCap24h=4; BM.popunderOn=true; BM.popunderCap24h=1;
 BM.adWaitSec=15; BM.adCountToday=0; BM.adDay=""; BM.adLastClaim=0;
 var _adReadyAt=0,_adTimer=null,_adOpened=false;
 function bmAdDay(){try{return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Dhaka",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());}catch(e){return new Date().toISOString().slice(0,10);}}
@@ -2423,16 +2423,16 @@ function bmCopyFallback(text){var ta=document.createElement("textarea");ta.value
   var iv=setInterval(function(){loadAds();if(loaded)clearInterval(iv);},600);
   setTimeout(function(){clearInterval(iv);},10*60*1000);
 })();
-/* Adsterra Social Bar: login/feed open er 30s por (admin delay),
-   24 ghontay max 2 bar per device (admin cap, localStorage timestamps).
+/* Adsterra Social Bar: login/feed open er 10s por (admin delay),
+   24 ghontay max 4 bar per device (admin cap, localStorage timestamps).
    Ek open/session e ekbar-i load hoy; porer show porer open e. */
 (function(){
   var KEY="bmSocialBarShows", feedSeenAt=0, timer=null, shownThisOpen=false;
   function cfg(){
     var b=(typeof BM!=="undefined")?BM:{};
     return {on:b.socialBarOn!==false,
-      delay:(typeof b.socialBarDelaySec==="number"&&b.socialBarDelaySec>=0)?b.socialBarDelaySec:30,
-      cap:(typeof b.socialBarCap24h==="number"&&b.socialBarCap24h>=0)?Math.floor(b.socialBarCap24h):2};
+      delay:(typeof b.socialBarDelaySec==="number"&&b.socialBarDelaySec>=0)?b.socialBarDelaySec:10,
+      cap:(typeof b.socialBarCap24h==="number"&&b.socialBarCap24h>=0)?Math.floor(b.socialBarCap24h):4};
   }
   function shows(now){
     var a=[];try{a=JSON.parse(localStorage.getItem(KEY)||"[]");}catch(e){a=[];}

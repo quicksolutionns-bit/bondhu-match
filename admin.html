@@ -123,7 +123,7 @@ if(typeof firebase==="undefined"){document.getElementById("loginErr").textConten
 firebase.initializeApp(window.FIREBASE_CONFIG);
 var auth=firebase.auth(),db=firebase.firestore();
 var me=null,tabName="control",users=[],posts=[],reports=[],matchCount=0,msgCount=0;
-var settings={msgFree:50,msgRefer:100,referUnlimited:6,referPopupHours:6,announcement:"",cloudinaryCloud:"",cloudinaryPreset:"",premiumPrice:"",postApproval:false,telegramBot:"",adLink:"https://uplcm.com/4/12546147",adLink2:"https://asiaso.org/4/22083a58cf979b576ea12000ab19574f",adReward:5,adDailyCap:10,adWaitSec:15,socialBarOn:true,socialBarDelaySec:30,socialBarCap24h:2,popunderOn:true,popunderCap24h:1,pwaInstallOn:true,browserNotifOn:true};
+var settings={msgFree:50,msgRefer:100,referUnlimited:6,referPopupHours:6,announcement:"",cloudinaryCloud:"",cloudinaryPreset:"",premiumPrice:"",postApproval:false,telegramBot:"",adLink:"https://uplcm.com/4/12546147",adLink2:"https://asiaso.org/4/22083a58cf979b576ea12000ab19574f",adReward:5,adDailyCap:10,adWaitSec:15,socialBarOn:true,socialBarDelaySec:10,socialBarCap24h:4,popunderOn:true,popunderCap24h:1,pwaInstallOn:true,browserNotifOn:true};
 var adminPhotos=[],unsubs=[],userQuery="";
 if(localStorage.getItem("bondhuAdminSimple")==="1")document.body.classList.add("simple");
 function $(id){return document.getElementById(id);}
@@ -156,7 +156,7 @@ function startListeners(){
   unsubs.push(db.collection("bondhu_reports").limit(200).onSnapshot(function(s){reports=[];s.forEach(function(d){reports.push(Object.assign({id:d.id},d.data()));});reports.sort(function(a,b){return((b.ts&&b.ts.toMillis?b.ts.toMillis():0)-(a.ts&&a.ts.toMillis?a.ts.toMillis():0));});refresh();},err));
   unsubs.push(db.collection("bondhu_matches").limit(1000).onSnapshot(function(s){matchCount=s.size;refresh();},err));
   unsubs.push(db.collection("bondhu_messages").limit(1000).onSnapshot(function(s){msgCount=s.size;if(tabName==="home"||tabName==="office"||tabName==="control")render();},err));
-  unsubs.push(db.collection("bondhu_settings").doc("config").onSnapshot(function(d){if(d.exists){settings=Object.assign({},settings,d.data());if(settings.adLink2==="https://auctionr.org/4/46daf4dbdc3229cc7c466fb2a24b7738")settings.adLink2="https://asiaso.org/4/22083a58cf979b576ea12000ab19574f";}if(tabName==="settings"||tabName==="post"||tabName==="control")render();},err));
+  unsubs.push(db.collection("bondhu_settings").doc("config").onSnapshot(function(d){if(d.exists){settings=Object.assign({},settings,d.data());if(settings.adLink2==="https://auctionr.org/4/46daf4dbdc3229cc7c466fb2a24b7738")settings.adLink2="https://asiaso.org/4/22083a58cf979b576ea12000ab19574f";if(settings.socialBarDelaySec===30&&settings.socialBarCap24h===2){settings.socialBarDelaySec=10;settings.socialBarCap24h=4;}}if(tabName==="settings"||tabName==="post"||tabName==="control")render();},err));
 }
 function pendingUsers(){return users.filter(function(u){return u.status==="pending"||u.setupDone===false;});}
 function pendingPosts(){return posts.filter(function(p){return p.approved===false;});}
@@ -339,8 +339,8 @@ function renderSettings(b){
     +'<label>Claim wait seconds</label><input id="sAdWait" type="number" min="0" value="'+(settings.adWaitSec==null?15:settings.adWaitSec)+'">'
     +'<h3>🔔 Social Bar (Adsterra)</h3><p class="muted">Login/feed open er por delay seshe show hobe. 24 ghontay per device max cap bar (ek open e ekbar). Script code fixed.</p>'
     +'<label class="check"><input id="sSocialOn" type="checkbox" '+(settings.socialBarOn===false?"":"checked")+'> Social Bar on</label>'
-    +'<div class="grid2"><div><label>Delay seconds (open er por)</label><input id="sSocialDelay" type="number" min="0" value="'+(settings.socialBarDelaySec==null?30:settings.socialBarDelaySec)+'"></div>'
-    +'<div><label>Max show / 24 hours</label><input id="sSocialCap" type="number" min="0" value="'+(settings.socialBarCap24h==null?2:settings.socialBarCap24h)+'"></div></div>'
+    +'<div class="grid2"><div><label>Delay seconds (open er por)</label><input id="sSocialDelay" type="number" min="0" value="'+(settings.socialBarDelaySec==null?10:settings.socialBarDelaySec)+'"></div>'
+    +'<div><label>Max show / 24 hours</label><input id="sSocialCap" type="number" min="0" value="'+(settings.socialBarCap24h==null?4:settings.socialBarCap24h)+'"></div></div>'
     +'<h3>🪟 Popunder (Adsterra)</h3><p class="muted">Login/feed por random somoy (30s–5min) show hobe. 24 ghontay per device max cap bar. Script code fixed.</p>'
     +'<label class="check"><input id="sPopOn" type="checkbox" '+(settings.popunderOn===false?"":"checked")+'> Popunder on</label>'
     +'<label>Max show / 24 hours</label><input id="sPopCap" type="number" min="0" value="'+(settings.popunderCap24h==null?1:settings.popunderCap24h)+'">'

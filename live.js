@@ -20,7 +20,7 @@ var firebaseReady=false, firebaseFailed=false, demoMode=false;
 var settings={msgFree:50,msgRefer:100,referUnlimited:6,referPopupHours:6,announcement:"",cloudinaryCloud:"",
   cloudinaryPreset:"",premiumPrice:"",postApproval:false,
   adLink:"https://uplcm.com/4/12546147",adLink2:"https://asiaso.org/4/22083a58cf979b576ea12000ab19574f",adReward:5,adDailyCap:10,adWaitSec:15,
-  socialBarOn:true,socialBarDelaySec:30,socialBarCap24h:2,popunderOn:true,popunderCap24h:1,pwaInstallOn:true,browserNotifOn:true};
+  socialBarOn:true,socialBarDelaySec:10,socialBarCap24h:4,popunderOn:true,popunderCap24h:1,pwaInstallOn:true,browserNotifOn:true};
 var unsubs=[], listenersUid=null, livePostIds={}, incomingLikes={}, outgoingSwipes={};
 var matchIdByOther={}, lastRead={}, follows={}, followerCount=0, followerIds=[], msgReqIn={}, msgReqOut={}, stories=[], storySeen={}, prevOnline={}, presenceTimer=null, spotIdx=0, spotTimer=null;
 try{lastRead=JSON.parse(localStorage.getItem("bmLastRead")||"{}");}catch(e){lastRead={};}
@@ -170,8 +170,9 @@ function listenSettings(){
       settings.adDailyCap=(typeof d.adDailyCap==="number"&&d.adDailyCap>=0)?Math.floor(d.adDailyCap):10;
       settings.adWaitSec=(typeof d.adWaitSec==="number"&&d.adWaitSec>=0)?Math.floor(d.adWaitSec):15;
       settings.socialBarOn=d.socialBarOn!==false;
-      settings.socialBarDelaySec=(typeof d.socialBarDelaySec==="number"&&d.socialBarDelaySec>=0)?Math.floor(d.socialBarDelaySec):30;
-      settings.socialBarCap24h=(typeof d.socialBarCap24h==="number"&&d.socialBarCap24h>=0)?Math.floor(d.socialBarCap24h):2;
+      settings.socialBarDelaySec=(typeof d.socialBarDelaySec==="number"&&d.socialBarDelaySec>=0)?Math.floor(d.socialBarDelaySec):10;
+      settings.socialBarCap24h=(typeof d.socialBarCap24h==="number"&&d.socialBarCap24h>=0)?Math.floor(d.socialBarCap24h):4;
+      if(settings.socialBarDelaySec===30&&settings.socialBarCap24h===2){settings.socialBarDelaySec=10;settings.socialBarCap24h=4;} /* purono default 30s/2 -> notun 10s/4 */
       settings.popunderOn=d.popunderOn!==false;
       settings.popunderCap24h=(typeof d.popunderCap24h==="number"&&d.popunderCap24h>=0)?Math.floor(d.popunderCap24h):1;
       settings.pwaInstallOn=d.pwaInstallOn!==false;
