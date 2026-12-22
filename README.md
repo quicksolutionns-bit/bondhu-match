@@ -226,7 +226,7 @@ before sending and viewing. Counts as 1 message.
 Reel feed scroll count (settled post index advances, per cycle):
 **5 scrolls → Adsterra Smartlink popup, 20 scrolls → Monetag direct
 link popup**, then the cycle resets. Voluntary only — popup offers,
-user taps Watch (direct link opens in a NEW TAB), instruction says
+user taps **"Watch ad for scrolling"** (network name user ke dekhano hoy na — popup e "Scrolling bonus", ad-reward popup e "Watch ad for messages"; direct link opens in a NEW TAB), instruction says
 stay on the ad page **40 seconds**, then return and Claim **+20
 messages**. No big "Not now" button — a small ✕ at the top-right
 appears after **10 seconds**; before that the popup cannot be closed

@@ -1991,7 +1991,7 @@ function openAdReward(){
   +L("Today: "+(BM.adCountToday||0)+"/"+(BM.adDailyCap||10)+" ad rewards claimed.",
      "আজ: "+(BM.adCountToday||0)+"/"+(BM.adDailyCap||10)+" বার অ্যাড রিওয়ার্ড নেওয়া হয়েছে।",
      "Aaj: "+(BM.adCountToday||0)+"/"+(BM.adDailyCap||10)+" ad reward liya.")+'</p></div>'
-  +(left>0?'<p class="sub">📺 '+L("Next ad: ","পরের অ্যাড: ","Agla ad: ")+'<b>'+bmNextAd().name+'</b> · '+L("then the other network","তারপর অন্য নেটওয়ার্ক","phir dusra network")+'</p>':"")
+  +(left>0?'<p class="sub">📺 '+L("Watch ad for messages","মেসেজ পেতে অ্যাড দেখুন","Message ke liye ad dekho")+'</p>':"")
   +(left<=0
     ?'<p class="sub">⏳ '+L("Today's ad limit finished. Come back tomorrow, or refer 1 friend = +"+BM.msgPerRefer+" messages.",
        "আজকের অ্যাড লিমিট শেষ। কাল আবার আসুন, অথবা ১ জন রেফার = +"+BM.msgPerRefer+" মেসেজ।",
@@ -2000,7 +2000,7 @@ function openAdReward(){
        "নিচে চাপ দিন — নতুন ট্যাবে অ্যাড পেজ খুলবে। একটু থেকে এখানে ফিরে এসে +"+reward+" মেসেজ নিন।",
        "Neeche tap karo — naye tab mein ad khulega. Thodi der ruk kar wapas aao, +"+reward+" message lo.")+'</p>'
      +'<button class="btn" id="adWatchBtn" style="background:linear-gradient(135deg,#f59e0b,#ef4444)" onclick="watchAdNow()">📺 '
-     +L("Watch ad now","এখন অ্যাড দেখুন","Abhi ad dekho")+'</button>'
+     +L("Watch ad for messages","মেসেজ পেতে অ্যাড দেখুন","Message ke liye ad dekho")+'</button>'
      +'<button class="btn ghost" id="adClaimBtn" style="margin-top:10px" disabled onclick="claimAdReward()">🎁 '
      +L("Claim +"+reward+" messages","+"+reward+" মেসেজ নিন","+"+reward+" message lo")+'</button>'
      +'<p class="sub" id="adWaitText" style="text-align:center;margin-top:8px"></p>')
@@ -2201,14 +2201,14 @@ function openScrollAd(network){
   +'font-size:15px;font-weight:900;align-items:center;justify-content:center;cursor:pointer">✕</button>'
   +'<div class="limitHero"><div class="big">🎁💬</div><h3>'
   +L("Bonus! Watch 1 ad = +"+reward+" messages","বোনাস! ১টা অ্যাড দেখলেই +"+reward+" মেসেজ","Bonus! 1 ad dekho = +"+reward+" message")+'</h3>'
-  +'<p class="sub">📺 '+L("Ad network: ","অ্যাড নেটওয়ার্ক: ","Ad network: ")+'<b>'+network+'</b> · '
+  +'<p class="sub">📺 '+L("Scrolling bonus · ","স্ক্রলিং বোনাস · ","Scrolling bonus · ")
   +L("Today: "+shows.count+"/"+(BM.scrollAdDailyCap==null?4:BM.scrollAdDailyCap)+" bonus popups","আজ: "+shows.count+"/"+(BM.scrollAdDailyCap==null?4:BM.scrollAdDailyCap)+" বার বোনাস পপআপ","Aaj: "+shows.count+"/"+(BM.scrollAdDailyCap==null?4:BM.scrollAdDailyCap)+" bonus popup")+'</p></div>'
   +'<p class="sub" style="text-align:left;line-height:1.7">'
-  +L("1️⃣ Tap <b>Watch ad</b> below — the ad page opens in a new tab.<br>2️⃣ <b>Stay on that page for "+wait+" seconds.</b> Do not close it early.<br>3️⃣ Come back here and tap <b>Claim +"+reward+" messages</b>.",
-      "1️⃣ নিচে <b>অ্যাড দেখুন</b> চাপ দিন — নতুন ট্যাবে অ্যাড পেজ খুলবে।<br>2️⃣ <b>ওই পেজে "+wait+" সেকেন্ড থাকুন।</b> আগেই বন্ধ করবেন না।<br>3️⃣ এখানে ফিরে এসে <b>+"+reward+" মেসেজ নিন</b> চাপ দিন।",
-      "1️⃣ Neeche <b>Ad dekho</b> dabao — naye tab mein ad khulega.<br>2️⃣ <b>Us page par "+wait+" second ruko.</b> Jaldi band mat karo.<br>3️⃣ Wapas aakar <b>+"+reward+" message lo</b> dabao.")+'</p>'
+  +L("1️⃣ Tap <b>Watch ad for scrolling</b> below — the ad page opens in a new tab.<br>2️⃣ <b>Stay on that page for "+wait+" seconds.</b> Do not close it early.<br>3️⃣ Come back here and tap <b>Claim +"+reward+" messages</b>.",
+      "1️⃣ নিচে <b>স্ক্রল করার জন্য অ্যাড দেখুন</b> চাপ দিন — নতুন ট্যাবে অ্যাড পেজ খুলবে।<br>2️⃣ <b>ওই পেজে "+wait+" সেকেন্ড থাকুন।</b> আগেই বন্ধ করবেন না।<br>3️⃣ এখানে ফিরে এসে <b>+"+reward+" মেসেজ নিন</b> চাপ দিন।",
+      "1️⃣ Neeche <b>Scrolling ke liye ad dekho</b> dabao — naye tab mein ad khulega.<br>2️⃣ <b>Us page par "+wait+" second ruko.</b> Jaldi band mat karo.<br>3️⃣ Wapas aakar <b>+"+reward+" message lo</b> dabao.")+'</p>'
   +'<button class="btn" id="scrollAdWatchBtn" style="background:linear-gradient(135deg,#f59e0b,#ef4444)" onclick="watchScrollAd()">📺 '
-  +L("Watch ad ("+network+")","অ্যাড দেখুন ("+network+")","Ad dekho ("+network+")")+'</button>'
+  +L("Watch ad for scrolling","স্ক্রল করার জন্য অ্যাড দেখুন","Scrolling ke liye ad dekho")+'</button>'
   +'<button class="btn ghost" id="scrollAdClaimBtn" style="margin-top:10px" disabled onclick="claimScrollAdReward()">🎁 '
   +L("Claim +"+reward+" messages","+"+reward+" মেসেজ নিন","+"+reward+" message lo")+'</button>'
   +'<p class="sub" id="scrollAdWaitText" style="text-align:center;margin-top:8px"></p>'
