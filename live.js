@@ -766,32 +766,111 @@ function rebuildDeck(){
   deckIdx=(idx>-1)?idx:0;
 }
 
-/* ---------- feed render (live + demo shapes) ---------- */
+/* ---------- reel home feed (live + demo shapes) ---------- */
+window.bmReelFit=function(){
+  var fill=false;try{fill=localStorage.getItem("bmReelFit")==="fill";}catch(e){}
+  document.documentElement.classList.toggle("reelFill",fill);
+  var b=$id("reelFitBtn");if(b)b.textContent=fill?"🖼️ Fill":"🖼️ Fit";
+};
+window.bmToggleReelFit=function(){
+  var fill=!document.documentElement.classList.contains("reelFill");
+  try{localStorage.setItem("bmReelFit",fill?"fill":"fit");}catch(e){}
+  window.bmReelFit();
+  toast(fill?L3("Fill screen (may crop)","স্ক্রিন ভরে (ক্রপ হতে পারে)","Fill screen")
+            :L3("Full picture, no crop ✓","পুরো ছবি, ক্রপ নেই ✓","Puri photo, crop nahi ✓"));
+};
+window.bmReelComposer=function(open){
+  var c=document.querySelector("#view-feed .composer");if(!c)return;
+  c.classList.toggle("reelOpen",open!==false);
+  if(open!==false&&!c.querySelector(".reelComposerClose")){
+    var x=document.createElement("button");x.className="reelComposerClose";x.textContent="✕";
+    x.setAttribute("aria-label","Close");
+    x.style.cssText="position:absolute;top:8px;right:8px;width:36px;height:36px;border-radius:50%;background:var(--soft);font-weight:900";
+    x.onclick=function(){window.bmReelComposer(false);};c.appendChild(x);
+  }
+  if(open!==false){var t=$id("postCaption");if(t)setTimeout(function(){t.focus();},80);}
+};
+window.bmReelDaily=function(){
+  var d=$id("bm5Home");if(!d){toast("⭐ Daily");return;}
+  d.classList.toggle("reelOpen");
+};
+window.bmReelMessage=function(author){
+  if(typeof matches!=="undefined"&&matches[author]&&typeof openChat==="function"){openChat(author);return;}
+  toast(L3("Match first, then message 💘","আগে ম্যাচ করুন, তারপর মেসেজ 💘","Pehle match, phir message 💘"));
+  if(typeof openUserProfile==="function")openUserProfile(author);
+};
+window.bmReelScroll=function(track,id){
+  var i=Math.round(track.scrollLeft/Math.max(1,track.clientWidth));
+  var c=$id("reelCount-"+id);if(c)c.textContent=(i+1)+"/"+track.children.length;
+  var d=$id("reelDots-"+id);if(d)[].forEach.call(d.children,function(x,j){x.classList.toggle("on",j===i);});
+};
+window.bmReelDblLike=function(id,liked){if(!liked)window.likePost(id);};
+function reelMediaHTML(p,photos){
+  if(photos.length>1){
+    var slides=photos.map(function(u){
+      return '<div class="reelSlide"><img class="reelBlur" src="'+escHtml(u)+'" alt="">'
+        +'<img src="'+escHtml(u)+'" alt="Post photo" loading="lazy"></div>';}).join("");
+    var dots=photos.map(function(_,i){return '<i class="'+(i===0?"on":"")+'"></i>';}).join("");
+    return '<div class="reelTrack" onscroll="bmReelScroll(this,\''+p.id+'\')">'+slides+'</div>'
+      +'<span class="reelCount" id="reelCount-'+p.id+'">1/'+photos.length+'</span>'
+      +'<div class="reelDots" id="reelDots-'+p.id+'">'+dots+'</div>';
+  }
+  if(photos.length===1){
+    return '<img class="reelBlur" src="'+escHtml(photos[0])+'" alt="">'
+      +'<img class="reelImg" src="'+escHtml(photos[0])+'" alt="Post photo" loading="lazy">';
+  }
+  if(p.slides&&p.slides.length){
+    if(p.slides.length>1){
+      var sl=p.slides.map(function(s){
+        return '<div class="reelSlide" style="background:'+(s.img?"#160812":GRADS[s.grad||0])+'">'
+          +(s.img?'<img class="reelBlur" src="'+escHtml(s.img)+'" alt=""><img src="'+escHtml(s.img)+'" alt="Post photo">'
+                 :'<div class="reelArt"><div class="big">'+(s.art||"🖼️")+'</div>'
+                   +(s.cap?'<div class="cap">'+escHtml(s.cap)+'</div>':"")+'</div>')
+          +'</div>';}).join("");
+      var dt=p.slides.map(function(_,i){return '<i class="'+(i===0?"on":"")+'"></i>';}).join("");
+      return '<div class="reelTrack" onscroll="bmReelScroll(this,\''+p.id+'\')">'+sl+'</div>'
+        +'<span class="reelCount" id="reelCount-'+p.id+'">1/'+p.slides.length+'</span>'
+        +'<div class="reelDots" id="reelDots-'+p.id+'">'+dt+'</div>';
+    }
+    var s0=p.slides[0];
+    if(s0.img)return '<img class="reelBlur" src="'+escHtml(s0.img)+'" alt=""><img class="reelImg" src="'+escHtml(s0.img)+'" alt="Post photo">';
+    return '<div class="reelArt" style="background:'+GRADS[s0.grad||0]+'"><div class="big">'+(s0.art||"🖼️")+'</div>'
+      +(s0.cap?'<div class="cap">'+escHtml(s0.cap)+'</div>':"")+'</div>';
+  }
+  if(p.art)return '<div class="reelArt" style="background:'+GRADS[p.grad||0]+'"><div class="big">'+p.art+'</div>'
+    +'<div class="cap">'+escHtml(p.artCap||"")+'</div></div>';
+  return '<div class="reelArt" style="background:linear-gradient(160deg,#711844,#e8365d)"><div class="big">💘</div></div>';
+}
 window.renderFeed=function(){
   var list=posts.filter(function(p){
     return (p.status==="approved"||(isLive()&&p.author===liveUser.uid))&&!blocked[p.author];
   });
   var feedEl=$id("feedList");if(!feedEl)return;
+  feedEl.classList.add("reelFeed");
+  /* ad slot gula bachiye rakha, render er por reel slide e bosbe */
+  var adNative=$id("adNativeSlot"),adBanner=$id("adBannerSlot");
+  var holder=$id("bmAdHolder");
+  if(!holder){holder=document.createElement("div");holder.id="bmAdHolder";holder.style.display="none";document.body.appendChild(holder);}
+  if(adNative)holder.appendChild(adNative);
+  if(adBanner)holder.appendChild(adBanner);
+  var tools='<div class="reelTools">'
+    +'<button onclick="bmReelComposer(true)">➕ '+L3("Post","পোস্ট","Post")+'</button>'
+    +'<button onclick="go(\'discover\')">🔍 '+L3("Search","খুঁজুন","Search")+'</button>'
+    +'<button id="reelFitBtn" onclick="bmToggleReelFit()">🖼️ Fit</button>'
+    +'<button onclick="bmReelDaily()">⭐ '+L3("Daily","আজকের","Daily")+'</button></div>';
+  var oldTools=$id("reelTools");if(oldTools)oldTools.remove();
+  var td=document.createElement("div");td.id="reelTools";td.innerHTML=tools;
+  var feedView=$id("view-feed");if(feedView)feedView.appendChild(td.firstChild);
   if(!list.length){
-    feedEl.innerHTML='<div class="empty"><div class="big">🌸</div><h3>'
+    feedEl.innerHTML='<div class="reelEmpty"><div style="font-size:56px">🌸</div><h3>'
       +L3("Feed is quiet","ফিড খালি","Feed khali hai")+"</h3><p>"
       +L3("Be the first to post something!","প্রথম পোস্টটা আপনিই করুন!","Pehla post aap karo!")
-      +"</p></div>";
-    return;
+      +'</p><button class="btn small" onclick="bmReelComposer(true)">➕ '+L3("Add photo","ছবি দিন","Photo do")+'</button></div>';
+    window.bmReelFit();return;
   }
-  feedEl.innerHTML=list.map(function(p){
-    var a=window.authorOf(p),media="";
+  var html=list.map(function(p,idx){
+    var a=window.authorOf(p);
     var photos=p.photos&&p.photos.length?p.photos:(p.img?[p.img]:[]);
-    if(photos.length>1&&typeof carouselHTML==="function"){
-      media=carouselHTML(photos.map(function(u){return{img:u};}),"post"+p.id);
-    }else if(photos.length===1){
-      media='<div class="postImg"><img src="'+escHtml(photos[0])+'" alt="Post photo"></div>';
-    }else if(p.slides&&p.slides.length&&typeof carouselHTML==="function"){
-      media=carouselHTML(p.slides,"post"+p.id);
-    }else if(p.art){
-      media='<div class="postImg"><div class="art" style="background:'+GRADS[p.grad||0]+'">'
-        +'<div class="big">'+p.art+'</div><div class="cap">'+escHtml(p.artCap||"")+"</div></div></div>";
-    }
     var likeCount=(typeof p.likeCount==="number")?p.likeCount
       :(Array.isArray(p.likes)?p.likes.length:(p.likes||0));
     var liked=!!p.liked;
@@ -805,28 +884,60 @@ window.renderFeed=function(){
     var mine=isLive()?(p.author===liveUser.uid):(p.author==="me");
     var vb=(mine&&typeof BM!=="undefined"&&BM.verified)?' <span class="verified">✔</span>':"";
     var pend=(p.status==="pending")?'<span class="pendingBadge">'
-      +L3("PENDING APPROVAL","অনুমোদনের অপেক্ষায়","PENDING")+"</span>":"";
+      +L3("PENDING","অনুমোদনের অপেক্ষায়","PENDING")+"</span>":"";
     var off=a.official?'<span class="officialBadge">ADMIN</span>':"";
-    return '<article class="card" data-post-id="'+p.id+'"><div class="postHead"><button class="profileLink" onclick="openUserProfile(\''+p.author+'\')">'+avaHTML(a,"avaSm")
-      +'<span class="grow"><b>'+escHtml(a.name)+vb+off+pend+"</b><small>"+escHtml(p.time||"")
-      +(a.city?" · "+escHtml(a.city):"") +(a.online?' · <span style="color:#12b76a;font-weight:900">● '+L3("Online","অনলাইন","Online")+"</span>":"")+"</small></span></button>"
-      +(!mine&&!a.official?followBtnHTML(p.author)+favBtnHTML(p.author):"")
-      +(!mine&&!a.official
-        ?'<button class="menuBtn" onclick="openReport(\''+p.author+'\',\'post\')" aria-label="Report or block">•••</button>':"")
-      +"</div>"+(p.text?'<p class="postText">'+escHtml(p.text)+"</p>":"")+media
-      +'<div class="postActions">'
-      +'<button class="'+(liked?"liked":"")+'" onclick="likePost(\''+p.id+'\')">'
-      +(liked?"♥":"♡")+" "+likeCount+"</button>"
-      +'<button onclick="toggleComments(\''+p.id+'\')">💬 '+(p.comments||[]).length+"</button>"
-      +'<button onclick="sendGift()">🎁 '+L3("Gift","গিফট","Gift")+"</button>"
-      +'<button onclick="sharePost(\''+p.id+'\')">↗ '+L3("Share","শেয়ার","Share")+"</button></div>"
+    var post='<article class="reelPost" data-post-id="'+p.id+'">'
+      +'<div class="reelMedia" ondblclick="bmReelDblLike(\''+p.id+'\','+(liked?"true":"false")+')">'
+      +reelMediaHTML(p,photos)+'</div><div class="reelShade"></div>'
+      +'<div class="reelInfo">'
+      +'<button class="reelAuthor" onclick="openUserProfile(\''+p.author+'\')">'+avaHTML(a,"avaSm")
+      +'<span><b>'+escHtml(a.name)+vb+off+pend+'</b><small>'+escHtml(p.time||"")
+      +(a.city?" · "+escHtml(a.city):"")
+      +(a.online?' · <span style="color:#4ade80;font-weight:900">● '+L3("Online","অনলাইন","Online")+"</span>":"")
+      +'</small></span></button>'
+      +(p.text?'<p class="reelCaption">'+escHtml(p.text)+'</p>':"")
+      +(!mine&&!a.official?'<div class="reelFollow">'+followBtnHTML(p.author)+" "+favBtnHTML(p.author)+'</div>':"")
+      +'</div>'
+      +'<div class="reelRail">'
+      +'<button class="railAva" onclick="openUserProfile(\''+p.author+'\')" aria-label="Profile">'
+      +(a.photo?'<img src="'+escHtml(a.photo)+'" alt="">':escHtml((a.name||"U").charAt(0)))+'</button>'
+      +'<button class="'+(liked?"liked":"")+'" onclick="likePost(\''+p.id+'\')" aria-label="Like">'
+      +(liked?"♥":"♡")+'<small>'+likeCount+'</small></button>'
+      +'<button onclick="toggleComments(\''+p.id+'\')" aria-label="Comments">💬<small>'
+      +(p.comments||[]).length+'</small></button>'
+      +'<button onclick="sharePost(\''+p.id+'\')" aria-label="Share">↗<small>'
+      +L3("Share","শেয়ার","Share")+'</small></button>'
+      +(!mine?'<button onclick="bmReelMessage(\''+p.author+'\')" aria-label="Message">✉️<small>'
+        +L3("Message","মেসেজ","Message")+'</small></button>':"")
+      +(!mine&&!a.official?'<button onclick="openReport(\''+p.author+'\',\'post\')" aria-label="Report or block">•••</button>':"")
+      +'</div>'
       +'<div class="comments hidden" id="comments-'+p.id+'">'+comments
       +'<div class="addComment"><input id="commentInput-'+p.id+'" placeholder="'+t("commentPh")+'" '
       +'onkeydown="if(event.key===\'Enter\')addComment(\''+p.id+'\')">'
       +'<button onclick="addComment(\''+p.id+'\')">'+L3("Send","পাঠান","Bhejo")
-      +"</button></div></div></article>";
+      +'</button></div></div></article>';
+    if(idx===2)post+='<section class="reelPost reelAdSlide" id="reelAdNative"></section>';
+    if(idx===list.length-1)post+='<section class="reelPost reelAdSlide" id="reelAdBanner"></section>';
+    return post;
   }).join("");
+  feedEl.innerHTML=html;
+  var na=$id("reelAdNative");if(na&&adNative)na.appendChild(adNative);
+  var ba=$id("reelAdBanner");if(ba&&adBanner)ba.appendChild(adBanner);
+  window.bmReelFit();
 };
+/* reel mode on/off view onujayi; tabs/search ager tai */
+(function(){
+  function apply(){
+    var feed=$id("view-feed"),app=$id("appWrap");
+    var on=!!(feed&&app&&!app.classList.contains("hidden")&&!feed.classList.contains("hidden"));
+    document.documentElement.classList.toggle("reelHome",on);
+  }
+  if(typeof window.go==="function"){
+    var _go=window.go;
+    window.go=function(v){_go(v);apply();};
+  }
+  setInterval(apply,700);apply();
+})();
 
 /* ---------- publish / like / comment ---------- */
 window.publishPost=function(){
@@ -859,7 +970,7 @@ window.publishPost=function(){
     notifyFollowersNewPost();
     $id("postCaption").value="";
     if(typeof clearPostPhoto==="function")clearPostPhoto();
-    toast(settings.postApproval
+    window.bmReelComposer(false);toast(settings.postApproval
       ?L3("Post sent ✓ Waiting for admin approval","পোস্ট পাঠানো হয়েছে ✓ অ্যাডমিন অনুমোদনের অপেক্ষায়","Post bheja ✓ Approval ka wait")
       :L3("Posted 🎉 People can swipe your photos","পোস্ট হয়েছে 🎉 ছবি সোয়াইপ করে দেখা যাবে","Post ho gaya 🎉"));
   }).catch(function(e){toast("⚠️ "+friendlyErr(e));});

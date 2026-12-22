@@ -181,3 +181,10 @@ time. Note: cap is per device/browser — clearing site data resets it.
 - ⚠️ Honest limit: app puropuri bondho (tab/app closed) thakle push asbe na — setar jonno FCM server + VAPID key lagbe. `sw.js` te push handler ready ache, server bosalei kaj korbe.
 - Admin Settings: Install popup on/off + Browser notification on/off (`pwaInstallOn` / `browserNotifOn`).
 - Deploy: `manifest.json`, `sw.js`, `pwa.js`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png` shoho upload korte hobe.
+
+## Reel home feed
+- Home feed full-screen vertical snap scroll (reel style), picture Fit (full, no crop, blurred bg) / Fill toggle saved per device
+- Multi-photo horizontal swipe + dots/count, double-tap like
+- Overlay: profile, like, comment (bottom sheet), share, message, follow/favorite, report
+- Stories overlay, Post/Search/Fit/Daily chips; Daily prompt/interest/trending in ⭐ Daily overlay, composer in ➕ Post overlay
+- Native ad slide after 3rd post, banner ad slide at end; bottom tabs + Discover search unchanged
