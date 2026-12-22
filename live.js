@@ -661,7 +661,7 @@ function browserNotify(title,body,url,tag){
 function userToPerson(uid,d){
   var last=d.lastActive&&d.lastActive.toMillis?d.lastActive.toMillis():0;
   return {
-    id:uid,name:d.name||"User",age:d.age||18,city:d.city||"Dhaka",
+    id:uid,name:d.name||"User",age:(parseInt(d.age,10)||0),setupDone:d.setupDone===true,city:d.city||"Dhaka",
     km:(profile&&d.city===profile.city)?3:25,grad:gradFor(uid),
     likesYou:!!incomingLikes[uid],
     online:!!(d.showOnline===true&&last&&(Date.now()-last)<10*60*1000),showOnline:d.showOnline===true,
@@ -674,7 +674,10 @@ function userToPerson(uid,d){
   };
 }
 function postToLocal(id,d){
-  var photos=d.photos||(d.photo?[d.photo]:[]);
+  d=d||{};
+  var photos=Array.isArray(d.photos)?d.photos.filter(function(x){return typeof x==="string"&&x;})
+    :(typeof d.photos==="string"&&d.photos?[d.photos]
+    :((d.photo||d.img||d.image)?[d.photo||d.img||d.image]:[]));
   var likesArr=Array.isArray(d.likes)?d.likes:[];
   return {
     id:id,author:d.author||"",authorName:d.authorName||"",
@@ -682,9 +685,9 @@ function postToLocal(id,d){
     text:d.caption||d.text||"",photos:photos,
     img:photos.length?photos[0]:null,
     slides:photos.length>1?photos.map(function(u){return{img:u};}):null,
-    likes:likesArr,likeCount:likesArr.length,
+    likes:likesArr,likeCount:likesArr.length||(typeof d.likes==="number"?d.likes:0)||d.likeCount||0,
     liked:!!(liveUser&&likesArr.indexOf(liveUser.uid)>-1),
-    comments:(d.comments||[]).map(function(c){
+    comments:(Array.isArray(d.comments)?d.comments:[]).map(function(c){c=c||{};
       return {by:c.by||"",name:c.name||"User",text:c.text||"",ts:c.ts||0};
     }),
     time:relTime(d.createdAt),
@@ -737,7 +740,7 @@ function subscribeFeed(uid,onErr){
       feedLoadingMore=false;
       var list=[];livePostIds={};
       snap.forEach(function(doc){
-        var p=postToLocal(doc.id,doc.data());
+        var p;try{p=postToLocal(doc.id,doc.data());}catch(e){return;} /* ekta kharap post e puro feed bondho hobe na */
         livePostIds[doc.id]=true;
         /* approval OFF thakle purono pending post-o sobai dekhbe (user:
            "website e jotto post ase aktar por akta asbe"). Approval ON
@@ -782,11 +785,15 @@ function subscribePeople(uid,onErr){
     var list=[];
     snap.forEach(function(doc){
       if(doc.id===uid)return;
-      var d=doc.data();
+      var d=doc.data()||{};
       /* shudhu approved account: banned/pending/onno status, setup baki,
          18 er niche — egula baad. Matched/swiped holeo thakbe (sob account). */
-      if(d.banned||(d.status&&d.status!=="approved"))return;
-      if(d.setupDone===false||!d.age||d.age<18)return;
+      /* SOB account dekhabe (user: total jotto account ase sob show hbe):
+         setup baki / pending / age nai holeo grid e thakbe, badge shoho.
+         Shudhu banned ar explicit 18-er-niche baad. */
+      if(d.banned||d.status==="banned")return;
+      var _age=parseInt(d.age,10);
+      if(_age&&_age<18)return;
       list.push(userToPerson(doc.id,d));
     });
     /* online age, tarpor notun account age */
@@ -1041,7 +1048,7 @@ function startListeners(){
 function rebuildDeck(){
   var currentId=(typeof currentCard==="function"&&currentCard())?currentCard().id:null;
   deckIds=people.filter(function(p){
-    return p.status==="approved"&&!blocked[p.id]&&!matches[p.id]&&!outgoingSwipes[p.id];
+    return p.status==="approved"&&p.setupDone!==false&&p.age>=18&&!blocked[p.id]&&!matches[p.id]&&!outgoingSwipes[p.id];
   }).map(function(p){return p.id;});
   var idx=currentId?deckIds.indexOf(currentId):-1;
   deckIdx=(idx>-1)?idx:0;
@@ -2254,7 +2261,7 @@ var peopleSearchTimer=null;
 function allPeopleList(){
   var q=peopleSearch.toLowerCase().trim();
   return (typeof people!=="undefined"?people:[]).filter(function(p){
-    if(p.status!=="approved"||blocked[p.id])return false;
+    if(blocked[p.id])return false; /* sob account */
     if(!q)return true;
     return (p.name+" "+p.city+" "+(p.country||"")+" "+(p.language||"")+" "
       +((p.tags||[]).join(" "))+" "+(p.bio||"")).toLowerCase().indexOf(q)>-1;
@@ -2303,7 +2310,7 @@ function renderAllPeople(){
     input.placeholder="🔍 "+L3("Search name, city or interest","নাম, শহর বা আগ্রহ খুঁজুন","Naam, sheher ya pasand dhundo");
   var list=allPeopleList();
   var total=(typeof people!=="undefined"?people.filter(function(p){
-    return p.status==="approved"&&!blocked[p.id];}).length:0);
+    return !blocked[p.id];}).length:0);
   if(count){
     if(!isLive())count.textContent=total+" "+L3("people","জন","log");
     else if(peopleEnded)
@@ -2319,13 +2326,14 @@ function renderAllPeople(){
   }
   grid.innerHTML=list.length?list.map(function(p){
     var badge=p.online?'<span class="apBadge">🟢 Online</span>'
-      :(matches[p.id]?'<span class="apBadge">💘 '+L3("Matched","ম্যাচ","Match")+"</span>":"");
+      :(matches[p.id]?'<span class="apBadge">💘 '+L3("Matched","ম্যাচ","Match")+"</span>"
+      :((p.setupDone===false||!p.age)?'<span class="apBadge">✏️ '+L3("New account","নতুন অ্যাকাউন্ট","Naya account")+"</span>":""));
     return '<div class="apCard" onclick="openUserProfile(\''+p.id+'\')" role="button">'
       +'<div class="apPhoto" style="background:'+GRADS[p.grad||0]+'">'
       +(p.photo?'<img src="'+escHtml(p.photo)+'" alt="" loading="lazy" decoding="async">'
                :'<span>'+escHtml(typeof initial==="function"?initial(p.name):"?")+"</span>")
       +badge+"</div>"
-      +'<div class="apInfo"><b>'+escHtml(p.name)+", "+escHtml(p.age)
+      +'<div class="apInfo"><b>'+escHtml(p.name)+(p.age?", "+escHtml(p.age):"")
       +(p.verified?" ✔":"")+(p.premium?" 👑":"")+"</b>"
       +"<small>📍 "+escHtml(p.city)+"</small>"
       +msgBtnHTML(p.id)+"</div></div>";

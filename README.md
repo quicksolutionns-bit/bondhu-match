@@ -297,3 +297,8 @@ diye feed atke thakbe na; (5) admin posts list-o orderBy chara
 limit 1000, createdAt chara post admin-eo dekhabe. Deploy:
 `index.html`, `live.js`, `admin.html`, `sw.js`, `README.md`.
 Rules publish lagbe na.
+
+## Sob account + sob post fix (2026-12-22 night)
+- Match "Sob account" grid: setup-baki / pending / age-nai account-o dekhabe ("New account" badge); shudhu banned + explicit 18-er-niche baad. Deck e shudhu complete approved profile.
+- Feed: post field variant (photos string, img/image field, likes number, comments kharap) holeo render hobe; ekta kharap post e puro feed atkabe na.
+- Cache-bust live.js?v=20261222sobfix, service worker v3.
