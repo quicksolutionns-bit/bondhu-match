@@ -156,6 +156,13 @@ input,select,textarea{min-height:44px}
 
 /* composer + posts */
 .card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:16px;margin-bottom:16px}
+.adSlot{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:10px;margin:0 0 16px;overflow:hidden;text-align:center}
+.adSlot .adLabel{display:block;font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
+.adSlot iframe{max-width:100%!important;border:0}
+.adNative{min-height:120px}
+.adNative #container-aeecfe68560fc58162187a5fc43c44e3{min-height:100px}
+.adSkyscraper{width:min(184px,100%);margin-left:auto;margin-right:auto}
+.adSkyscraper .adBannerBox{width:160px;max-width:100%;height:600px;margin:0 auto;overflow:hidden}
 .composerTop{display:flex;gap:11px;align-items:flex-start}
 .avaSm{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;
   flex:none;overflow:hidden;font-size:17px}
@@ -473,7 +480,15 @@ input,select,textarea{min-height:44px}
               <button class="btn" onclick="publishPost()" data-i18n="post">Post</button>
             </div>
           </div>
+          <div class="adSlot adNative" id="adNativeSlot" aria-label="Sponsored">
+            <span class="adLabel">Sponsored</span>
+            <div id="container-aeecfe68560fc58162187a5fc43c44e3"></div>
+          </div>
           <div id="feedList"></div>
+          <div class="adSlot adSkyscraper" id="adBannerSlot" aria-label="Sponsored">
+            <span class="adLabel">Sponsored</span>
+            <div class="adBannerBox" id="adBannerBox"></div>
+          </div>
         </section>
 
         <!-- DISCOVER -->
@@ -1914,7 +1929,8 @@ renderMsgCounter();
    Honest flow: direct link opens in a NEW TAB (voluntary tap only).
    No fake verification — Monetag direct link gives no callback, so
    reward is timer + return + Claim, with daily cap + cooldown. */
-BM.adLink="https://uplcm.com/4/12546147"; BM.adLink2="https://auctionr.org/4/46daf4dbdc3229cc7c466fb2a24b7738"; BM.adReward=5; BM.adDailyCap=10; BM.adTotal=0;
+BM.adLink="https://uplcm.com/4/12546147"; BM.adLink2="https://asiaso.org/4/22083a58cf979b576ea12000ab19574f"; BM.adReward=5; BM.adDailyCap=10; BM.adTotal=0;
+BM.socialBarOn=true; BM.socialBarDelaySec=30; BM.socialBarCap24h=2; BM.popunderOn=true; BM.popunderCap24h=1;
 BM.adWaitSec=15; BM.adCountToday=0; BM.adDay=""; BM.adLastClaim=0;
 var _adReadyAt=0,_adTimer=null,_adOpened=false;
 function bmAdDay(){try{return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Dhaka",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());}catch(e){return new Date().toISOString().slice(0,10);}}
@@ -2258,6 +2274,117 @@ function bmCopyFallback(text){var ta=document.createElement("textarea");ta.value
       clearInterval(iv);openUserProfile(profId);return;}
     if(tries>120)clearInterval(iv);
   },500);
+})();
+</script>
+<script>
+/* Adsterra: Native Banner (feed) + Banner 160x600 (feed niche).
+   Login er por feed dekhale ekbar load hoy — auth page e impression na,
+   feed re-render eo reload hoy na (slot feedList er baire static). */
+(function(){
+  var loaded=false;
+  function loadAds(){
+    if(loaded)return;
+    var app=document.getElementById("appWrap"),feed=document.getElementById("view-feed");
+    if(!app||app.classList.contains("hidden")||!feed||feed.classList.contains("hidden"))return;
+    loaded=true;
+    var native=document.createElement("script");
+    native.async=true;native.setAttribute("fetchpriority","high");
+    native.setAttribute("data-cfasync","false");
+    native.src="https://brijmohan.org/21/aeecfe68560fc58162187a5fc43c44e3";
+    document.getElementById("adNativeSlot").appendChild(native);
+    /* 160x600 banner isolated iframe e: dynamic script er document.write
+       main page nosto korte parbe na, placement o fixed thakbe */
+    var frame=document.createElement("iframe");
+    frame.width="160";frame.height="600";frame.scrolling="no";
+    frame.title="Sponsored";frame.style.cssText="border:0;display:block;margin:0 auto;max-width:100%";
+    frame.srcdoc="<!doctype html><html><head><base target=\"_blank\">"
+      +"<style>html,body{margin:0;padding:0;overflow:hidden}</style></head><body>"
+      +"<scr"+"ipt>atOptions={'key':'7ca5cbd2b589d16d545d5b3b854f35e1','format':'iframe','height':600,'width':160,'params':{}};</scr"+"ipt>"
+      +"<scr"+"ipt data-cfasync=\"false\" src=\"https://brijmohan.org/22/7ca5cbd2b589d16d545d5b3b854f35e1\"></scr"+"ipt>"
+      +"</body></html>";
+    document.getElementById("adBannerBox").appendChild(frame);
+  }
+  var iv=setInterval(function(){loadAds();if(loaded)clearInterval(iv);},600);
+  setTimeout(function(){clearInterval(iv);},10*60*1000);
+})();
+/* Adsterra Social Bar: login/feed open er 30s por (admin delay),
+   24 ghontay max 2 bar per device (admin cap, localStorage timestamps).
+   Ek open/session e ekbar-i load hoy; porer show porer open e. */
+(function(){
+  var KEY="bmSocialBarShows", feedSeenAt=0, timer=null, shownThisOpen=false;
+  function cfg(){
+    var b=(typeof BM!=="undefined")?BM:{};
+    return {on:b.socialBarOn!==false,
+      delay:(typeof b.socialBarDelaySec==="number"&&b.socialBarDelaySec>=0)?b.socialBarDelaySec:30,
+      cap:(typeof b.socialBarCap24h==="number"&&b.socialBarCap24h>=0)?Math.floor(b.socialBarCap24h):2};
+  }
+  function shows(now){
+    var a=[];try{a=JSON.parse(localStorage.getItem(KEY)||"[]");}catch(e){a=[];}
+    if(!Array.isArray(a))a=[];
+    return a.filter(function(t){return typeof t==="number"&&now-t<24*60*60*1000&&t<=now;});
+  }
+  function appOpen(){
+    var app=document.getElementById("appWrap"),feed=document.getElementById("view-feed");
+    return !!(app&&!app.classList.contains("hidden")&&feed);
+  }
+  function fire(){
+    timer=null;
+    if(shownThisOpen||!appOpen())return;
+    var c=cfg(),now=Date.now(),a=shows(now);
+    if(!c.on||c.cap<=0||a.length>=c.cap)return;
+    a.push(now);
+    try{localStorage.setItem(KEY,JSON.stringify(a));}catch(e){}
+    shownThisOpen=true;
+    var sc=document.createElement("script");
+    sc.setAttribute("data-cfasync","false");
+    sc.src="https://brijmohan.org/14/7ba0b8f1e8c1ec1a7bab5440705d4efc";
+    document.body.appendChild(sc);
+  }
+  function schedule(){
+    if(shownThisOpen||!feedSeenAt)return;
+    if(timer)clearTimeout(timer);
+    var c=cfg();
+    if(!c.on||c.cap<=0||shows(Date.now()).length>=c.cap)return;
+    var wait=feedSeenAt+c.delay*1000-Date.now();
+    timer=setTimeout(fire,Math.max(0,wait));
+  }
+  window.bmSocialBarSettingsChanged=schedule; /* live.js settings ashle delay/cap update */
+  var iv=setInterval(function(){
+    if(appOpen()&&!document.getElementById("view-feed").classList.contains("hidden")){
+      feedSeenAt=Date.now();clearInterval(iv);schedule();
+    }
+  },600);
+  setTimeout(function(){clearInterval(iv);},10*60*1000);
+})();
+/* Adsterra Popunder: login/feed por dine 1 bar (admin cap/24h),
+   random somoy (30-300s er moddhe jekono muhurte), per device localStorage. */
+(function(){
+  var KEY="bmPopunderShows", feedSeenAt=0, timer=null, shownThisOpen=false, randomSec=null;
+  function cfg(){var b=(typeof BM!=="undefined")?BM:{};
+    return {on:b.popunderOn!==false,cap:(typeof b.popunderCap24h==="number"&&b.popunderCap24h>=0)?Math.floor(b.popunderCap24h):1};}
+  function shows(now){var a=[];try{a=JSON.parse(localStorage.getItem(KEY)||"[]");}catch(e){a=[];}
+    if(!Array.isArray(a))a=[];
+    return a.filter(function(t){return typeof t==="number"&&now-t<24*60*60*1000&&t<=now;});}
+  function appOpen(){var app=document.getElementById("appWrap"),feed=document.getElementById("view-feed");
+    return !!(app&&!app.classList.contains("hidden")&&feed);}
+  function fire(){timer=null;if(shownThisOpen||!appOpen())return;
+    var c=cfg(),now=Date.now(),a=shows(now);
+    if(!c.on||c.cap<=0||a.length>=c.cap)return;
+    a.push(now);try{localStorage.setItem(KEY,JSON.stringify(a));}catch(e){}
+    shownThisOpen=true;
+    var sc=document.createElement("script");sc.setAttribute("data-cfasync","false");
+    sc.src="https://ahuramazda.org/1/5058ac7dcfb839e0a1c1b0950a991c5f";
+    document.body.appendChild(sc);}
+  function schedule(){if(shownThisOpen||!feedSeenAt)return;
+    if(timer)clearTimeout(timer);
+    var c=cfg();if(!c.on||c.cap<=0||shows(Date.now()).length>=c.cap)return;
+    if(randomSec===null)randomSec=30+Math.random()*270; /* 30s-5min random */
+    timer=setTimeout(fire,Math.max(0,feedSeenAt+randomSec*1000-Date.now()));}
+  window.bmPopunderSettingsChanged=schedule;
+  var iv=setInterval(function(){
+    if(appOpen()&&!document.getElementById("view-feed").classList.contains("hidden")){
+      feedSeenAt=Date.now();clearInterval(iv);schedule();}},600);
+  setTimeout(function(){clearInterval(iv);},10*60*1000);
 })();
 </script>
 <link rel="stylesheet" href="live.css">

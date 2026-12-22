@@ -123,7 +123,7 @@ if(typeof firebase==="undefined"){document.getElementById("loginErr").textConten
 firebase.initializeApp(window.FIREBASE_CONFIG);
 var auth=firebase.auth(),db=firebase.firestore();
 var me=null,tabName="control",users=[],posts=[],reports=[],matchCount=0,msgCount=0;
-var settings={msgFree:50,msgRefer:100,announcement:"",cloudinaryCloud:"",cloudinaryPreset:"",premiumPrice:"",postApproval:false,telegramBot:"",adLink:"https://uplcm.com/4/12546147",adLink2:"https://auctionr.org/4/46daf4dbdc3229cc7c466fb2a24b7738",adReward:5,adDailyCap:10,adWaitSec:15};
+var settings={msgFree:50,msgRefer:100,announcement:"",cloudinaryCloud:"",cloudinaryPreset:"",premiumPrice:"",postApproval:false,telegramBot:"",adLink:"https://uplcm.com/4/12546147",adLink2:"https://asiaso.org/4/22083a58cf979b576ea12000ab19574f",adReward:5,adDailyCap:10,adWaitSec:15,socialBarOn:true,socialBarDelaySec:30,socialBarCap24h:2,popunderOn:true,popunderCap24h:1};
 var adminPhotos=[],unsubs=[],userQuery="";
 if(localStorage.getItem("bondhuAdminSimple")==="1")document.body.classList.add("simple");
 function $(id){return document.getElementById(id);}
@@ -156,7 +156,7 @@ function startListeners(){
   unsubs.push(db.collection("bondhu_reports").limit(200).onSnapshot(function(s){reports=[];s.forEach(function(d){reports.push(Object.assign({id:d.id},d.data()));});reports.sort(function(a,b){return((b.ts&&b.ts.toMillis?b.ts.toMillis():0)-(a.ts&&a.ts.toMillis?a.ts.toMillis():0));});refresh();},err));
   unsubs.push(db.collection("bondhu_matches").limit(1000).onSnapshot(function(s){matchCount=s.size;refresh();},err));
   unsubs.push(db.collection("bondhu_messages").limit(1000).onSnapshot(function(s){msgCount=s.size;if(tabName==="home"||tabName==="office"||tabName==="control")render();},err));
-  unsubs.push(db.collection("bondhu_settings").doc("config").onSnapshot(function(d){if(d.exists)settings=Object.assign({},settings,d.data());if(tabName==="settings"||tabName==="post"||tabName==="control")render();},err));
+  unsubs.push(db.collection("bondhu_settings").doc("config").onSnapshot(function(d){if(d.exists){settings=Object.assign({},settings,d.data());if(settings.adLink2==="https://auctionr.org/4/46daf4dbdc3229cc7c466fb2a24b7738")settings.adLink2="https://asiaso.org/4/22083a58cf979b576ea12000ab19574f";}if(tabName==="settings"||tabName==="post"||tabName==="control")render();},err));
 }
 function pendingUsers(){return users.filter(function(u){return u.status==="pending"||u.setupDone===false;});}
 function pendingPosts(){return posts.filter(function(p){return p.approved===false;});}
@@ -329,12 +329,19 @@ function renderSettings(b){
   b.innerHTML='<div class="card"><h3>💬 Message limit</h3><p class="muted">Free message prothome. Sesh hole 1 refer = aro message. Premium = unlimited.</p><div class="grid2">'
     +'<div><label>Free messages</label><input id="sFree" type="number" min="0" value="'+(settings.msgFree==null?50:settings.msgFree)+'"></div>'
     +'<div><label>Per refer unlock</label><input id="sRefer" type="number" min="1" value="'+(settings.msgRefer==null?100:settings.msgRefer)+'"></div></div>'
-    +'<h3>📺 Ad reward — Monetag + Adsterra rotation</h3><p class="muted">1 ad = +message. Ekbar Monetag, porerbar Adsterra — rotation auto. Direct link notun tab e khulbe, timer seshe user Claim korbe. Daily cap + 60s cooldown anti-abuse.</p>'
+    +'<h3>📺 Ad reward — Monetag + Adsterra rotation</h3><p class="muted">1 ad = +message. Ekbar Monetag, porerbar Adsterra — rotation auto. Direct link notun tab e khulbe, timer seshe user Claim korbe. Daily cap + 60s cooldown anti-abuse. Feed e Adsterra Native Banner + niche Banner 160x600 bosano ache (code fixed).</p>'
     +'<label>1st ad direct link (Monetag)</label><input id="sAdLink" value="'+esc(settings.adLink||"https://uplcm.com/4/12546147")+'" placeholder="https://uplcm.com/4/12546147">'
-    +'<label>2nd ad direct link (Adsterra)</label><input id="sAdLink2" value="'+esc(settings.adLink2||"https://auctionr.org/4/46daf4dbdc3229cc7c466fb2a24b7738")+'" placeholder="https://auctionr.org/4/46daf4dbdc3229cc7c466fb2a24b7738">'
+    +'<label>2nd ad direct link (Adsterra Smartlink)</label><input id="sAdLink2" value="'+esc(settings.adLink2||"https://asiaso.org/4/22083a58cf979b576ea12000ab19574f")+'" placeholder="https://asiaso.org/4/22083a58cf979b576ea12000ab19574f">'
     +'<div class="grid2"><div><label>Per ad reward (messages)</label><input id="sAdReward" type="number" min="1" value="'+(settings.adReward==null?5:settings.adReward)+'"></div>'
     +'<div><label>Daily ad cap per user</label><input id="sAdCap" type="number" min="0" value="'+(settings.adDailyCap==null?10:settings.adDailyCap)+'"></div></div>'
     +'<label>Claim wait seconds</label><input id="sAdWait" type="number" min="0" value="'+(settings.adWaitSec==null?15:settings.adWaitSec)+'">'
+    +'<h3>🔔 Social Bar (Adsterra)</h3><p class="muted">Login/feed open er por delay seshe show hobe. 24 ghontay per device max cap bar (ek open e ekbar). Script code fixed.</p>'
+    +'<label class="check"><input id="sSocialOn" type="checkbox" '+(settings.socialBarOn===false?"":"checked")+'> Social Bar on</label>'
+    +'<div class="grid2"><div><label>Delay seconds (open er por)</label><input id="sSocialDelay" type="number" min="0" value="'+(settings.socialBarDelaySec==null?30:settings.socialBarDelaySec)+'"></div>'
+    +'<div><label>Max show / 24 hours</label><input id="sSocialCap" type="number" min="0" value="'+(settings.socialBarCap24h==null?2:settings.socialBarCap24h)+'"></div></div>'
+    +'<h3>🪟 Popunder (Adsterra)</h3><p class="muted">Login/feed por random somoy (30s–5min) show hobe. 24 ghontay per device max cap bar. Script code fixed.</p>'
+    +'<label class="check"><input id="sPopOn" type="checkbox" '+(settings.popunderOn===false?"":"checked")+'> Popunder on</label>'
+    +'<label>Max show / 24 hours</label><input id="sPopCap" type="number" min="0" value="'+(settings.popunderCap24h==null?1:settings.popunderCap24h)+'">'
     +'<label>Premium price text (e.g. ৳99 / month)</label><input id="sPremium" value="'+esc(settings.premiumPrice||"")+'" placeholder="৳99 / month">'
     +'<label class="check"><input id="sApproval" type="checkbox" '+(settings.postApproval?"checked":"")+'> New user posts need admin approval first</label>'
     +'<h3>☁️ Cloudinary photo hosting</h3><p class="muted">Free cloud name + <b>unsigned</b> preset. Empty = compressed photo Firestore e thakbe.</p><div class="grid2">'
@@ -400,10 +407,11 @@ function resolveReport(id,against,ban){
 function saveSettings(){
   var free=parseInt($("sFree").value,10),refer=parseInt($("sRefer").value,10);
   var adReward=parseInt($("sAdReward").value,10),adCap=parseInt($("sAdCap").value,10),adWait=parseInt($("sAdWait").value,10);
+  var socialDelay=parseInt($("sSocialDelay").value,10),socialCap=parseInt($("sSocialCap").value,10),popCap=parseInt($("sPopCap").value,10);
   var adLink=$("sAdLink").value.trim(),adLink2=$("sAdLink2").value.trim();
   if(isNaN(free)||free<0||isNaN(refer)||refer<1){toast("⚠️ Free 0+ / per-refer 1+");return;}
-  if(!/^https:\/\/[^\s]+$/.test(adLink)||!/^https:\/\/[^\s]+$/.test(adLink2)||isNaN(adReward)||adReward<1||isNaN(adCap)||adCap<0||isNaN(adWait)||adWait<0){toast("⚠️ Ad link https:// + reward 1+ / cap 0+ / wait 0+");return;}
-  db.collection("bondhu_settings").doc("config").set({msgFree:free,msgRefer:refer,premiumPrice:$("sPremium").value.trim(),postApproval:$("sApproval").checked,cloudinaryCloud:$("sCloud").value.trim(),cloudinaryPreset:$("sPreset").value.trim(),announcement:$("sAnn").value.trim(),adLink:adLink,adLink2:adLink2,adReward:adReward,adDailyCap:adCap,adWaitSec:adWait,telegramBot:$("sTelegram").value.trim().replace(/^@/,""),updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true})
+  if(!/^https:\/\/[^\s]+$/.test(adLink)||!/^https:\/\/[^\s]+$/.test(adLink2)||isNaN(adReward)||adReward<1||isNaN(adCap)||adCap<0||isNaN(adWait)||adWait<0||isNaN(socialDelay)||socialDelay<0||isNaN(socialCap)||socialCap<0||isNaN(popCap)||popCap<0){toast("⚠️ Ad link https:// + reward 1+ / cap,wait,social delay/cap 0+");return;}
+  db.collection("bondhu_settings").doc("config").set({msgFree:free,msgRefer:refer,premiumPrice:$("sPremium").value.trim(),postApproval:$("sApproval").checked,cloudinaryCloud:$("sCloud").value.trim(),cloudinaryPreset:$("sPreset").value.trim(),announcement:$("sAnn").value.trim(),adLink:adLink,adLink2:adLink2,adReward:adReward,adDailyCap:adCap,adWaitSec:adWait,socialBarOn:$("sSocialOn").checked,socialBarDelaySec:socialDelay,socialBarCap24h:socialCap,popunderOn:$("sPopOn").checked,popunderCap24h:popCap,telegramBot:$("sTelegram").value.trim().replace(/^@/,""),updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true})
     .then(function(){toast("Settings saved ✓ Free "+free+" · refer +"+refer+" · 1 ad +"+adReward);}).catch(err);
 }
 function saveAnnouncement(){
@@ -431,7 +439,7 @@ function restoreSettings(input){
   var r=new FileReader();r.onload=function(){
     try{
       var j=JSON.parse(r.result),s=j.settings||j;
-      var data={};["msgFree","msgRefer","premiumPrice","postApproval","cloudinaryCloud","cloudinaryPreset","announcement","telegramBot","adLink","adLink2","adReward","adDailyCap","adWaitSec"].forEach(function(k){if(s[k]!==undefined)data[k]=s[k];});
+      var data={};["msgFree","msgRefer","premiumPrice","postApproval","cloudinaryCloud","cloudinaryPreset","announcement","telegramBot","adLink","adLink2","adReward","adDailyCap","adWaitSec","socialBarOn","socialBarDelaySec","socialBarCap24h","popunderOn","popunderCap24h"].forEach(function(k){if(s[k]!==undefined)data[k]=s[k];});
       if(!Object.keys(data).length){toast("⚠️ Backup e settings nai");return;}
       if(!confirm("Backup theke settings restore korba?"))return;
       data.updatedAt=firebase.firestore.FieldValue.serverTimestamp();

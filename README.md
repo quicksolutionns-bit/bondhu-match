@@ -139,10 +139,37 @@ opens the direct link in a NEW TAB; after the wait timer (default 15s) the
 user returns and taps Claim for +5 messages (admin-editable reward).
 Rotation is automatic by total claims: 1st ad Monetag
 (https://uplcm.com/4/12546147), next Adsterra
-(https://auctionr.org/4/46daf4dbdc3229cc7c466fb2a24b7738), then Monetag…
+(https://asiaso.org/4/22083a58cf979b576ea12000ab19574f), then Monetag…
 Admin Settings edits both links + reward + daily cap (default 10/day) +
 wait seconds. Honest limit: direct links give no callback, so watching
 cannot be verified — anti-abuse is timer + daily cap + 60s cooldown,
 enforced in app AND firestore.rules (`isAdClaim`: exactly +adReward,
 count+1/day-reset, cap, cooldown). **Publish updated firestore.rules
 or live claim will be rejected.**
+
+## Adsterra display ads (feed)
+Native Banner (`brijmohan.org/21/aeecfe68560fc58162187a5fc43c44e3`,
+container `container-aeecfe68560fc58162187a5fc43c44e3`) sits above the
+feed posts; Banner 160x600 (key `7ca5cbd2b589d16d545d5b3b854f35e1`,
+`brijmohan.org/22/...`) is centered below the feed, mobile-safe
+(160px wide, no horizontal overflow, isolated iframe so its
+script cannot disturb the app page). Both are labelled "Sponsored",
+live in static slots outside `#feedList` (feed re-renders never reload
+them), and scripts inject once only after login when the feed is
+visible — no impressions on the auth page. Adsterra Smartlink
+(https://asiaso.org/4/22083a58cf979b576ea12000ab19574f) is the 2nd
+rotation link for the ad-reward button (admin-editable; a saved old
+direct link is auto-migrated to it).
+
+## Adsterra Social Bar
+Script `brijmohan.org/14/7ba0b8f1e8c1ec1a7bab5440705d4efc` loads once per
+open, 30 seconds after the logged-in feed first opens (no auth-page
+impression), max 2 shows per device in any rolling 24 hours
+(`localStorage` timestamps `bmSocialBarShows`, recorded before the
+script injects). Admin Settings: on/off + delay seconds + 24h cap
+(`socialBarOn` / `socialBarDelaySec` / `socialBarCap24h` in
+`bondhu_settings/config`; defaults on / 30 / 2). Settings arriving
+after login reschedule the pending timer from the original feed-open
+time. Note: cap is per device/browser — clearing site data resets it.
+
+- Popunder (Adsterra ahuramazda.org/1/5058...): login/feed er por random 30s-5min e, 24h te max 1 bar/device (admin on/off+cap, localStorage bmPopunderShows).
