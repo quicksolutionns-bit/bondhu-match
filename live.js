@@ -29,6 +29,12 @@ var feedDeepPost="";
 try{feedDeepPost=(new URLSearchParams(location.search).get("post")||"").trim();}catch(e){}
 var FEED_PAGE=60, feedLimit=FEED_PAGE, feedRawCount=0, feedEnded=false,
     feedLoadingMore=false, feedFirst=true, feedUnsub=null;
+/* discover/all-people pagination: age limit(300) chilo — 300 er beshi account
+   kokhonoi asto na. Ekhon feed er moto page page kore limit bare, sob account
+   ashe. Search korle sob page load hoye complete result dekhay. */
+var PEOPLE_PAGE=60, peopleLimit=PEOPLE_PAGE, peopleRawCount=0, peopleEnded=false,
+    peopleLoadingMore=false, peopleUnsub=null, peopleSearch="", peopleLoadAll=false,
+    peopleLoadFailed=false, pendingPeopleAction=null;
 var matchIdByOther={}, lastRead={}, follows={}, followerCount=0, followerIds=[], msgReqIn={}, msgReqOut={}, stories=[], storySeen={}, prevOnline={}, presenceTimer=null, spotIdx=0, spotTimer=null;
 try{lastRead=JSON.parse(localStorage.getItem("bmLastRead")||"{}");}catch(e){lastRead={};}
 try{storySeen=JSON.parse(localStorage.getItem("bmStorySeen")||"{}");}catch(e){storySeen={};}
@@ -375,21 +381,108 @@ function loadProfile(user){
     toastErrOnce(L3("⚠️ Could not load your profile: ","⚠️ প্রোফাইল লোড হয়নি: ","⚠️ Profile load nahi: ")+friendlyErr(e));
   });
 }
+/* ---------- own profile edit: photo + name + bio + city, easy ---------- */
+var editingProfile=false;
+function setCityValue(city){
+  var sel=$id("pCity");if(!sel||!city)return;
+  var found=false;
+  for(var i=0;i<sel.options.length;i++)if(sel.options[i].value===city)found=true;
+  if(!found){ /* list e nai emon city (Sreenagar) Dhaka hoye jeto — option baniye nao */
+    var o=document.createElement("option");o.textContent=city;o.value=city;
+    sel.insertBefore(o,sel.firstChild);
+  }
+  sel.value=city;
+}
+function setupSaveBtn(editing){
+  var btn=document.querySelector('#setupScreen button[onclick="finishSetup()"]');
+  if(btn)btn.textContent=editing
+    ?"💾 "+L3("Save profile","প্রোফাইল সেভ করুন","Profile save karo")
+    :L3("Start matching 💘","ম্যাচ শুরু করুন 💘","Matching shuru karo 💘");
+  var title=document.querySelector("#setupScreen h2");
+  if(title)title.textContent=editing
+    ?"✏️ "+L3("Edit profile","প্রোফাইল এডিট","Profile edit")
+    :L3("Create your profile","আপনার প্রোফাইল বানান","Apni profile banao");
+  var cancel=$id("cancelEditBtn");
+  if(!cancel&&btn){
+    cancel=document.createElement("button");
+    cancel.id="cancelEditBtn";cancel.className="btn ghost";
+    cancel.style.marginTop="10px";
+    cancel.onclick=function(){window.bmCancelEdit();};
+    btn.parentNode.insertBefore(cancel,btn.nextSibling);
+  }
+  if(cancel){
+    cancel.textContent="↩ "+L3("Cancel — back to profile","বাতিল — প্রোফাইলে ফিরুন","Cancel — profile par wapas");
+    cancel.style.display=editing?"":"none";
+  }
+}
+window.bmEditProfile=function(){
+  editingProfile=true;
+  var src=(isLive()&&profile)?profile:me;
+  $id("pName").value=src.name||me.name||"";
+  $id("pAge").value=src.age||me.age||"";
+  setCityValue(src.city||me.city||"Dhaka");
+  $id("pBio").value=src.bio||me.bio||"";
+  me.photo=src.photo||me.photo||null;
+  me.tags=((src.interests&&src.interests.length)?src.interests:(me.tags||[])).slice();
+  $id("profilePhotoWrap").innerHTML=me.photo
+    ?'<img src="'+escHtml(me.photo)+'" alt="Your profile photo">'
+    :'<span class="ph" id="profilePh">'+escHtml(typeof initial==="function"?initial($id("pName").value||"?"):"?")+"</span>";
+  if(typeof renderInterests==="function")renderInterests();
+  $id("setupErr").textContent="";
+  setupSaveBtn(true);
+  if(typeof showSetup==="function")showSetup();
+};
+window.editProfile=window.bmEditProfile; /* Profile menu button */
+window.bmCancelEdit=function(){
+  editingProfile=false;
+  me.photo=(isLive()&&profile)?(profile.photo||null):me.photo; /* unsaved photo baad */
+  $id("setupScreen").classList.add("hidden");
+  $id("authScreen").classList.add("hidden");
+  $id("appWrap").classList.remove("hidden");
+  if(typeof go==="function")go("profile");
+  if(typeof renderAll==="function")renderAll();
+};
+function ensureProfileEditUI(){
+  var hero=document.querySelector("#view-profile .profileHero");if(!hero)return;
+  ["myAvaBig","myNameAge"].forEach(function(id){
+    var el=$id(id);if(!el||el._bmEdit)return;el._bmEdit=true;
+    el.style.cursor="pointer";
+    el.title=L3("Tap to edit profile","ট্যাপ করে প্রোফাইল এডিট করুন","Tap karke profile edit karo");
+    el.onclick=function(){window.bmEditProfile();};
+  });
+  if(!$id("editProfileBtn")){
+    var b=document.createElement("button");
+    b.id="editProfileBtn";b.className="editProfileBtn";
+    b.onclick=function(){window.bmEditProfile();};
+    hero.appendChild(b);
+  }
+  $id("editProfileBtn").textContent="✏️ "+L3("Edit photo, name, bio, city",
+    "ছবি, নাম, বায়ো, শহর এডিট করুন","Photo, naam, bio, sheher edit karo");
+}
 function showSetupLive(){
   if(profile){
     $id("pName").value=profile.name||"";
     $id("pAge").value=profile.age||"";
-    if(profile.city)$id("pCity").value=profile.city;
+    setCityValue(profile.city);
     $id("pBio").value=profile.bio||"";
     me.name=profile.name||"";me.photo=profile.photo||null;
     me.tags=(profile.interests&&profile.interests.length)?profile.interests.slice():me.tags;
     if(profile.photo)$id("profilePhotoWrap").innerHTML='<img src="'+escHtml(profile.photo)+'" alt="Your profile photo">';
     if(typeof renderInterests==="function")renderInterests();
   }
+  editingProfile=false;setupSaveBtn(false);
   if(typeof showSetup==="function")showSetup();
 }
 window.finishSetup=function(){
-  if(!isLive()&&!(firebaseReady&&liveUser&&profile)){return O.finishSetup();}
+  if(!isLive()&&!(firebaseReady&&liveUser&&profile)){
+    var wasEditingDemo=editingProfile;editingProfile=false;
+    var r=O.finishSetup();
+    if(wasEditingDemo&&me.name){
+      if(typeof go==="function")go("profile");
+      toast(L3("Profile saved ✓","প্রোফাইল সেভ হয়েছে ✓","Profile save ho gaya ✓"));
+    }
+    return r;
+  }
   var name=$id("pName").value.trim(), age=parseInt($id("pAge").value,10);
   if(!name){$id("setupErr").textContent=L3("Please write your name.","নাম লিখুন","Naam likho.");return;}
   if(!age||age<18){
@@ -412,8 +505,12 @@ window.finishSetup=function(){
       if(firstSetup)return applyReferral().catch(function(){});
     });
   }).then(function(){
+    var wasEditing=editingProfile&&!firstSetup;editingProfile=false;
     enterApp();
-    toast(L3("Welcome, ","স্বাগতম, ","Welcome, ")+name+" 💘");
+    if(wasEditing){
+      if(typeof go==="function")go("profile");
+      toast(L3("Profile saved ✓","প্রোফাইল সেভ হয়েছে ✓","Profile save ho gaya ✓"));
+    }else toast(L3("Welcome, ","স্বাগতম, ","Welcome, ")+name+" 💘");
   }).catch(function(e){
     $id("setupErr").textContent=friendlyErr(e);
   });
@@ -571,6 +668,7 @@ function userToPerson(uid,d){
     bio:d.bio||"",tags:d.interests||[],photo:d.photo||null,
     country:d.country||"Bangladesh",language:d.language||"Bangla",
     premium:!!d.premium,verified:!!d.verified,wishlist:d.wishlist||[],wishlistPublic:d.wishlistPublic!==false,points:d.points||0,streak:d.streak||0,
+    createdMs:d.createdAt&&d.createdAt.toMillis?d.createdAt.toMillis():0,
     msgPrivacy:(d.msgPrivacy==="matches"||d.msgPrivacy==="nobody")?d.msgPrivacy:"everyone"
   };
 }
@@ -608,6 +706,7 @@ window.authorOf=function(post){
 function stopListeners(){
   unsubs.forEach(function(u){try{u();}catch(e){}});
   unsubs=[];listenersUid=null;feedUnsub=null;feedLoadingMore=false;
+  peopleUnsub=null;peopleLoadingMore=false;peopleLoadAll=false;pendingPeopleAction=null;
 }
 function subscribeFeed(uid,onErr){
   if(feedUnsub){try{feedUnsub();}catch(e){} feedUnsub=null;}
@@ -668,6 +767,63 @@ window.bmFeedState=function(){
   return {limit:feedLimit,raw:feedRawCount,visible:(typeof posts!=="undefined"?posts.length:0),
           ended:feedEnded,loading:feedLoadingMore};
 };
+/* ---------- discover profiles: sob account, page page kore ---------- */
+function subscribePeople(uid,onErr){
+  if(peopleUnsub){try{peopleUnsub();}catch(e){} peopleUnsub=null;}
+  peopleUnsub=db.collection("bondhu_users").limit(peopleLimit).onSnapshot(function(snap){
+    peopleRawCount=snap.size;
+    peopleEnded=snap.size<peopleLimit;
+    peopleLoadingMore=false;peopleLoadFailed=false;
+    var list=[];
+    snap.forEach(function(doc){
+      if(doc.id===uid)return;
+      var d=doc.data();
+      /* shudhu approved account: banned/pending/onno status, setup baki,
+         18 er niche — egula baad. Matched/swiped holeo thakbe (sob account). */
+      if(d.banned||(d.status&&d.status!=="approved"))return;
+      if(d.setupDone===false||!d.age||d.age<18)return;
+      list.push(userToPerson(doc.id,d));
+    });
+    /* online age, tarpor notun account age */
+    list.sort(function(a,b){return ((b.online?1:0)-(a.online?1:0))
+      ||((b.createdMs||0)-(a.createdMs||0))||String(a.name).localeCompare(String(b.name));});
+    people=list;checkOnlineAlerts(list);renderSpotlight();
+    rebuildDeck();
+    if(typeof renderStories==="function")renderStories();
+    if(typeof renderDeck==="function")renderDeck();
+    if(typeof renderMatches==="function")renderMatches();
+    if(typeof renderEasyFilter==="function")renderEasyFilter();
+    if(typeof renderBM5==="function")renderBM5();
+    if(typeof renderFollowStats==="function")renderFollowStats();
+    renderAllPeople();
+    if(peopleEnded&&pendingPeopleAction){
+      var act=pendingPeopleAction;pendingPeopleAction=null;peopleLoadAll=false;
+      if(act==="filter"&&typeof window.applyFilter==="function")window.applyFilter();
+      if(act==="reset"&&typeof window.resetFilter==="function")window.resetFilter();
+    }
+    /* search/filter e sob account lagbe; page er beshir bhag filtered holeo
+       porer page ano — na hole "sob account" faka/kom mone hobe */
+    if(!peopleEnded&&(peopleLoadAll||list.length<12))
+      setTimeout(function(){window.bmLoadMorePeople();},0);
+  },onErr||function(e){
+    peopleLoadingMore=false;peopleLoadFailed=true;
+    toastErrOnce(L3("⚠️ Live data problem: ","⚠️ লাইভ ডেটা সমস্যা: ","⚠️ Live data problem: ")+friendlyErr(e));
+    renderAllPeople();
+  });
+  unsubs.push(peopleUnsub);
+}
+window.bmLoadMorePeople=function(){
+  if(!isLive()||peopleEnded||peopleLoadingMore)return;
+  peopleLoadingMore=true;peopleLoadFailed=false;
+  peopleLimit+=PEOPLE_PAGE;
+  subscribePeople(liveUser.uid);
+  renderAllPeople(); /* tail e loading dekhabe */
+};
+window.bmPeopleState=function(){
+  return {limit:peopleLimit,raw:peopleRawCount,
+          visible:(typeof people!=="undefined"?people.length:0),
+          ended:peopleEnded,loading:peopleLoadingMore,search:peopleSearch};
+};
 function startListeners(){
   if(!liveUser||listenersUid===liveUser.uid)return;
   stopListeners();listenersUid=liveUser.uid;
@@ -687,25 +843,10 @@ function startListeners(){
     blocked={};(profile.blocked||[]).forEach(function(x){blocked[x]=true;});
     syncMsgCounter();
   },onErr));
-  /* discover profiles */
-  unsubs.push(db.collection("bondhu_users").limit(300).onSnapshot(function(snap){
-    var list=[];
-    snap.forEach(function(doc){
-      if(doc.id===uid)return;
-      var d=doc.data();
-      if(d.banned||d.status==="banned"||d.status==="pending")return;
-      if(d.setupDone===false||!d.age||d.age<18)return;
-      list.push(userToPerson(doc.id,d));
-    });
-    people=list;checkOnlineAlerts(list);renderSpotlight();
-    rebuildDeck();
-    if(typeof renderStories==="function")renderStories();
-    if(typeof renderDeck==="function")renderDeck();
-    if(typeof renderMatches==="function")renderMatches();
-    if(typeof renderEasyFilter==="function")renderEasyFilter();
-    if(typeof renderBM5==="function")renderBM5();
-    if(typeof renderFollowStats==="function")renderFollowStats();
-  },onErr));
+  /* discover profiles: sob account, infinite pagination (subscribePeople) */
+  peopleLimit=PEOPLE_PAGE;peopleRawCount=0;peopleEnded=false;
+  peopleLoadingMore=false;peopleLoadAll=false;peopleLoadFailed=false;
+  subscribePeople(uid,onErr);
   /* feed: realtime page + infinite scroll (limit barale purono post o ashe).
      Age shudhu latest 60 raw doc asto — pending/hidden/blocked segular moddhe
      thakle aro kom dekha jeto, 60 er purono post kokhonoi asto na. */
@@ -2067,6 +2208,7 @@ window.openContest=function(){
 /* ---------- render wraps ---------- */
 window.renderProfile=function(){
   O.renderProfile();
+  ensureProfileEditUI();
   renderPrivacyBox();renderFollowStats();
   if(!isLive())return;
   var myPosts=posts.filter(function(p){return p.author===liveUser.uid;});
@@ -2100,10 +2242,141 @@ window.renderAll=function(){
   }
   syncMsgCounter();
 };
+/* ---------- Match section: sob account grid + search + infinite scroll ----------
+   Deck e shudhu swipe baki manush thake; ekhane website er total sob approved
+   account dekhay (matched/swiped shoho). Banned/pending/blocked baad. */
+var peopleSearchTimer=null;
+function allPeopleList(){
+  var q=peopleSearch.toLowerCase().trim();
+  return (typeof people!=="undefined"?people:[]).filter(function(p){
+    if(p.status!=="approved"||blocked[p.id])return false;
+    if(!q)return true;
+    return (p.name+" "+p.city+" "+(p.country||"")+" "+(p.language||"")+" "
+      +((p.tags||[]).join(" "))+" "+(p.bio||"")).toLowerCase().indexOf(q)>-1;
+  });
+}
+function ensureAllPeopleBox(){
+  var view=$id("view-discover");if(!view)return null;
+  var box=$id("allPeopleBox");
+  if(box)return box;
+  box=document.createElement("div");box.id="allPeopleBox";box.className="allPeopleBox";
+  box.innerHTML='<h3 class="allPeopleTitle" id="allPeopleTitle"></h3>'
+    +'<input id="allPeopleSearch" class="allPeopleSearch" type="search" autocomplete="off"'
+    +' oninput="bmPeopleSearch(this.value)">'
+    +'<p class="sub allPeopleCount" id="allPeopleCount"></p>'
+    +'<div class="allPeopleGrid" id="allPeopleGrid"></div>'
+    +'<div class="allPeopleTail" id="allPeopleTail"></div>';
+  view.appendChild(box);
+  /* niche scroll korlei porer page (infinite) */
+  if(typeof IntersectionObserver!=="undefined"){
+    var io=new IntersectionObserver(function(entries){
+      if(entries.some(function(e){return e.isIntersecting;}))window.bmLoadMorePeople();
+    },{rootMargin:"700px"});
+    io.observe($id("allPeopleTail"));
+  }
+  return box;
+}
+window.bmPeopleSearch=function(v){
+  peopleSearch=String(v||"");
+  clearTimeout(peopleSearchTimer);
+  peopleSearchTimer=setTimeout(function(){
+    /* search result complete korte sob page load koro */
+    if(isLive()&&peopleSearch.trim()&&!peopleEnded){
+      peopleLoadAll=true;window.bmLoadMorePeople();
+    }
+    renderAllPeople();
+  },250);
+  renderAllPeople();
+};
+function renderAllPeople(){
+  var box=ensureAllPeopleBox();if(!box)return;
+  var title=$id("allPeopleTitle"),count=$id("allPeopleCount"),
+      grid=$id("allPeopleGrid"),tail=$id("allPeopleTail"),input=$id("allPeopleSearch");
+  if(!title||!grid)return;
+  title.textContent="👥 "+L3("All accounts","সব অ্যাকাউন্ট","Sab account");
+  if(input&&document.activeElement!==input)
+    input.placeholder="🔍 "+L3("Search name, city or interest","নাম, শহর বা আগ্রহ খুঁজুন","Naam, sheher ya pasand dhundo");
+  var list=allPeopleList();
+  var total=(typeof people!=="undefined"?people.filter(function(p){
+    return p.status==="approved"&&!blocked[p.id];}).length:0);
+  if(count){
+    if(!isLive())count.textContent=total+" "+L3("people","জন","log");
+    else if(peopleEnded)
+      count.textContent=peopleSearch.trim()
+        ?list.length+" "+L3("found","জন পাওয়া গেছে","mile")+" · "
+          +L3("total","মোট","total")+" "+total+" "+L3("accounts","অ্যাকাউন্ট","account")
+        :L3("Total","মোট","Total")+" "+total+" "+L3("accounts — everyone is here ✓",
+          "অ্যাকাউন্ট — সবাই এখানে আছে ✓","account — sab yahan hai ✓");
+    else
+      count.textContent=total+" "+L3("loaded, more below — keep scrolling",
+        "জন লোড হয়েছে, নিচে আরো আছে — স্ক্রল করুন","load hue, neeche aur hai — scroll karo")
+        +(peopleLoadingMore?" · "+L3("loading…","লোড হচ্ছে…","load ho raha hai…"):"");
+  }
+  grid.innerHTML=list.length?list.map(function(p){
+    var badge=p.online?'<span class="apBadge">🟢 Online</span>'
+      :(matches[p.id]?'<span class="apBadge">💘 '+L3("Matched","ম্যাচ","Match")+"</span>":"");
+    return '<div class="apCard" onclick="openUserProfile(\''+p.id+'\')" role="button">'
+      +'<div class="apPhoto" style="background:'+GRADS[p.grad||0]+'">'
+      +(p.photo?'<img src="'+escHtml(p.photo)+'" alt="" loading="lazy" decoding="async">'
+               :'<span>'+escHtml(typeof initial==="function"?initial(p.name):"?")+"</span>")
+      +badge+"</div>"
+      +'<div class="apInfo"><b>'+escHtml(p.name)+", "+escHtml(p.age)
+      +(p.verified?" ✔":"")+(p.premium?" 👑":"")+"</b>"
+      +"<small>📍 "+escHtml(p.city)+"</small>"
+      +msgBtnHTML(p.id)+"</div></div>";
+  }).join("")
+    :'<div class="empty" style="grid-column:1/-1"><div class="big">🔍</div><p>'
+      +(peopleLoadingMore||(isLive()&&!peopleEnded&&peopleSearch.trim())
+        ?L3("Searching all accounts…","সব অ্যাকাউন্টে খুঁজছি…","Sab account mein dhund raha hai…")
+        :L3("No one found. Try another name or city.","কাউকে পাওয়া যায়নি। অন্য নাম বা শহর লিখুন।",
+            "Koi nahi mila. Dusra naam ya sheher likho."))
+      +"</p></div>";
+  if(tail){
+    if(!isLive()||peopleEnded)
+      tail.innerHTML=isLive()&&total
+        ?'<p class="sub">🎉 '+L3("That is everyone","সবাইকে দেখা শেষ","Sab ko dekh liya")
+          +" · "+total+" "+L3("accounts","অ্যাকাউন্ট","account")+"</p>":"";
+    else if(peopleLoadFailed)
+      tail.innerHTML='<button class="btn ghost small" onclick="bmLoadMorePeople()">↻ '
+        +L3("Load more accounts","আরো অ্যাকাউন্ট লোড করুন","Aur account load karo")+"</button>";
+    else
+      tail.innerHTML='<p class="sub">'+(peopleLoadingMore
+        ?L3("Loading more accounts…","আরো অ্যাকাউন্ট লোড হচ্ছে…","Aur account load ho rahe hai…")
+        :L3("Scroll for more accounts","আরো অ্যাকাউন্টের জন্য স্ক্রল করুন","Aur account ke liye scroll karo"))
+        +'</p><button class="btn ghost small" onclick="bmLoadMorePeople()">'
+        +L3("Load more","আরো দেখুন","Aur dekho")+"</button>";
+  }
+}
+/* purono Discover filter/search o jate sob account er upor chole:
+   sob page load na hole age load kore, tarpor filter apply hoy */
+["applyFilter","resetFilter"].forEach(function(name){
+  var orig=window[name];if(typeof orig!=="function")return;
+  window[name]=function(){
+    if(isLive()&&!peopleEnded){
+      pendingPeopleAction=(name==="applyFilter"?"filter":"reset");
+      peopleLoadAll=true;window.bmLoadMorePeople();
+      toast(L3("Loading all accounts first…","আগে সব অ্যাকাউন্ট লোড হচ্ছে…",
+        "Pehle sab account load ho rahe hai…"));
+      return;
+    }
+    orig();
+    /* deck e matched/swiped/blocked thakbe na (grid e sobai thake) */
+    if(typeof deckIds!=="undefined"){
+      deckIds=deckIds.filter(function(id){
+        return !matches[id]&&!blocked[id]&&!outgoingSwipes[id];});
+      deckIdx=0;
+      var fc=$id("filterCount");
+      if(fc&&name==="applyFilter")fc.textContent=deckIds.length+" "
+        +L3("people found","জন পাওয়া গেছে","log mile");
+      if(typeof renderDeck==="function")renderDeck();
+    }
+  };
+});
 /* discover card + stories show real photos when live */
 var _renderDeckLive=window.renderDeck;
 window.renderDeck=function(){
   _renderDeckLive();
+  renderAllPeople(); /* sob account grid (demo teo) */
   if(!isLive())return;
   var p=(typeof currentCard==="function")?currentCard():null;
   var card=$id("topCard");

@@ -60,6 +60,17 @@ Shared post link logged-out khulle oi post tai clear dekhabe (public `bondhu_sha
 - **Discover/swipe**: profiles from `bondhu_users` (approved, 18+, not blocked).
   Like/super/pass → `bondhu_likes/{from}_{to}`. Mutual like →
   `bondhu_matches/{uidA_uidB}` + match sheet + notification.
+- **Match section — sob account**: deck er niche "👥 Sob account" grid e website
+  er total sob approved account dekhay (matched/swiped shoho; banned/pending/
+  blocked/setup-baki baad). Age `limit(300)` chilo bole 300 er beshi account
+  asto na — ekhon 60 kore page page infinite scroll e sob ashe, count e total
+  dekhay. Grid search (name/city/interest) + purono Discover filter — dutai
+  age sob page load kore complete result dekhay.
+- **Own profile edit**: Profile e photo/name tap ba "✏️ Edit photo, name, bio,
+  city" button → photo (gallery, auto-crop), name, age, city (list er baire
+  city holeo thake), bio, interests edit → Save profile (Firestore
+  `bondhu_users` own doc, rules allow) → profile ei fire ashe. Cancel o ache,
+  unsaved photo baad jay.
 - **Chat**: `bondhu_messages` (matchId, participants, sender, text, ts).
   Only matched users can chat. **Message limit = 50 free + 100 per refer**
   (admin-editable); counter shows in chat, limit popup offers refer/premium.
