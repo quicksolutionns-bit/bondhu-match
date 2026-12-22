@@ -412,3 +412,9 @@ share/PWA/rules full audit kore fix:
   app open/background e thakle browser notification asbe.
   Android e native install prompt kokhn asbe Chrome er rule er
   upor; prompt na ele Profile card theke install guide ache.
+
+## Message fix (2026-12-22 msgfix)
+- Notun chat: age `bondhu_matches` doc `get()` korto — doc na thakle participant rule e permission-denied, tai "Chat could not be opened — blocked or banned" asto sob notun chat e. Ekhon create try age, doc thakle get kore confirm (overwrite na). Match (like) path eo same.
+- Send batch e shudhu message + msgUsed count atomic; lastText pore best-effort (update fail hole message atke na). Permission fail hole match doc baniye ekbar retry, lekha input e ferot, exact error code toast e.
+- Rules: `bondhuSenderOk` config ekbar pore (access-call limit), type-safe number check, setupDone/age check bad (client 18+ gate ache), msgUsed-only update alada allow, blocked/participants type guard. **firestore.rules publish lagbe.**
+- Cache-bust `live.js?v=20261222msgfix`, SW v11.

@@ -318,7 +318,8 @@ service cloud.firestore {
       return sender != recipient
         && recip.get('banned', false) != true
         && recip.get('status', 'approved') != 'banned'
-        && !(sender in recip.get('blocked', []));
+        && !(recip.get('blocked', []) is list
+             && sender in recip.get('blocked', []));
     }
     function bondhuOther(participants) {
       return participants[0] == request.auth.uid
@@ -413,22 +414,38 @@ service cloud.firestore {
     }
 
     function bondhuSenderOk(uid) {
+      // Config ekbar-i pora hoy (age bondhuSetting() bar bar exists+get
+      // kore access-call limit e giye sob message permission-denied
+      // hote parto). Type-safe: purono doc e number er bodle string
+      // thakleo rules error diye atke jabe na.
+      // setupDone/age ekhane check nai: app e dhokar agei client
+      // 18+ confirm + setup gate ache; merged/admin profile e age
+      // faka thakle message atke jeto. Ban + limit + count thake.
       let s = bondhuUserData(uid);
+      let cfg = exists(/databases/$(database)/documents/bondhu_settings/config)
+        ? get(/databases/$(database)/documents/bondhu_settings/config).data
+        : {};
+      let msgFree = cfg.get('msgFree', 50) is number
+        ? cfg.get('msgFree', 50) : 50;
+      let msgRefer = cfg.get('msgRefer', 100) is number
+        ? cfg.get('msgRefer', 100) : 100;
+      let referUnlimited = cfg.get('referUnlimited', 6) is number
+        ? cfg.get('referUnlimited', 6) : 6;
+      let referCount = s.get('referCount', 0) is number
+        ? s.get('referCount', 0) : 0;
+      let msgUsed = s.get('msgUsed', 0) is number
+        ? s.get('msgUsed', 0) : 0;
+      let stored = s.get('msgAllowance', 0) is number
+        ? s.get('msgAllowance', 0) : 0;
+      let computed = msgFree + referCount * msgRefer;
+      let allowance = stored > computed ? stored : computed;
       let unlimited = s.get('premium', false) == true
-        || s.get('referCount', 0) >= bondhuSetting('referUnlimited', 6);
-      let allowance = s.get('msgAllowance', 0)
-          > bondhuSetting('msgFree', 50)
-            + s.get('referCount', 0) * bondhuSetting('msgRefer', 100)
-        ? s.get('msgAllowance', 0)
-        : bondhuSetting('msgFree', 50)
-            + s.get('referCount', 0) * bondhuSetting('msgRefer', 100);
+        || referCount >= referUnlimited;
       return s.get('banned', false) != true
         && s.get('status', 'approved') != 'banned'
-        && s.get('setupDone', false) == true
-        && s.get('age', 0) >= 18
-        && (unlimited || s.get('msgUsed', 0) < allowance)
+        && (unlimited || msgUsed < allowance)
         && getAfter(/databases/$(database)/documents/bondhu_users/$(uid))
-             .data.get('msgUsed', 0) == s.get('msgUsed', 0) + 1;
+             .data.get('msgUsed', 0) == msgUsed + 1;
     }
     match /bondhu_settings/{id} {
       allow get: if id == 'config';
@@ -451,6 +468,15 @@ service cloud.firestore {
                 && request.resource.data.get('mergedFromUid', '') != ''
                 && bondhuUserData(request.resource.data.mergedFromUid)
                      .get('email', '') == request.auth.token.email));
+      // Message count batch: shudhu msgUsed +1 — onno field er purono
+      // malformed type er compare e message atke jabe na.
+      allow update: if isSignedIn() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['msgUsed'])
+        && request.resource.data.get('msgUsed', 0) is number
+        && request.resource.data.get('msgUsed', 0)
+             == (resource.data.get('msgUsed', 0) is number
+                 ? resource.data.get('msgUsed', 0) : 0) + 1;
       // Own profile edits: cannot self-unban / self-premium, cannot
       // inflate own allowance or refer count, msgUsed moves at most +1.
       allow update: if isBondhuAdmin();
@@ -596,8 +622,11 @@ service cloud.firestore {
       // Direct chat doc: sobai khulte pare; shudhu recipient er
       // blocked list / banned account atkay.
       allow create: if isSignedIn()
-        && request.auth.uid in request.resource.data.participants
+        && request.resource.data.participants is list
         && request.resource.data.participants.size() == 2
+        && request.resource.data.participants[0] is string
+        && request.resource.data.participants[1] is string
+        && request.auth.uid in request.resource.data.participants
         && request.resource.data.participants[0]
              != request.resource.data.participants[1]
         && exists(/databases/$(database)/documents/bondhu_users/$(bondhuOther(request.resource.data.participants)))
@@ -605,10 +634,12 @@ service cloud.firestore {
                               request.resource.data.participants[1])
         && canBondhuMessage(request.auth.uid,
                             bondhuOther(request.resource.data.participants));
-      allow update: if isBondhuAdmin()
-        || (isSignedIn() && request.auth.uid in resource.data.participants
+      allow update: if (isSignedIn()
+            && resource.data.participants is list
+            && request.auth.uid in resource.data.participants
             && request.resource.data.diff(resource.data).affectedKeys()
-                 .hasOnly(['lastText', 'lastTs']));
+                 .hasOnly(['lastText', 'lastTs']))
+        || isBondhuAdmin();
       allow delete: if isBondhuAdmin();
     }
     match /bondhu_messages/{id} {
@@ -618,8 +649,11 @@ service cloud.firestore {
         && request.auth.uid in resource.data.participants;
       allow create: if isSignedIn()
         && request.resource.data.sender == request.auth.uid
-        && request.auth.uid in request.resource.data.participants
+        && request.resource.data.participants is list
         && request.resource.data.participants.size() == 2
+        && request.resource.data.participants[0] is string
+        && request.resource.data.participants[1] is string
+        && request.auth.uid in request.resource.data.participants
         && request.resource.data.matchId == bondhuChatId(
              request.resource.data.participants[0],
              request.resource.data.participants[1])

@@ -1210,7 +1210,8 @@ function startListeners(){
         matches[other].matchId=doc.id;
         matches[other].matched=isMatched;matches[other].direct=!isMatched;
       });
-      Object.keys(matches).forEach(function(k){if(!seen[k])delete matches[k];});
+      Object.keys(matches).forEach(function(k){
+        if(!seen[k]&&!(matches[k]&&matches[k]._pending))delete matches[k];});
       rebuildDeck();
       if(typeof renderMatches==="function")renderMatches();
       if(typeof renderBadges==="function")renderBadges();
@@ -1844,9 +1845,18 @@ function createMatchWith(p){
     text:L3("You matched! Start kindly and be respectful 💘","আপনারা ম্যাচ করেছেন! সম্মান দিয়ে কথা শুরু করুন 💘","Match ho gaya 💘")}]};
   matches[p.id].matchId=mid;
   if(matches[p.id])matches[p.id].matched=true;
-  return db.collection("bondhu_matches").doc(mid).set({participants:participants,matched:true,
+  var _mref=db.collection("bondhu_matches").doc(mid);
+  return _mref.set({participants:participants,matched:true,
     createdAt:firebase.firestore.FieldValue.serverTimestamp(),lastText:"",
-    lastTs:firebase.firestore.FieldValue.serverTimestamp()},{merge:true}).then(function(){return true;});
+    lastTs:firebase.firestore.FieldValue.serverTimestamp()})
+    .then(function(){return true;})
+    .catch(function(createErr){
+      /* doc age thekei thakle (direct chat) set reject hobe — get kore
+         confirm, match flag listener theke asbe, overwrite na */
+      return _mref.get().then(function(doc){
+        if(!doc.exists)throw createErr;return true;
+      },function(){throw createErr;});
+    });
 }
 function likePerson(id){
   var p=ensurePerson(id);
@@ -1883,29 +1893,37 @@ function canMessagePerson(p){
   if(p.msgBlocked||p.status==="banned")return false;
   return true;
 }
-function ensureDirectChat(p){
-  if(matches[p.id])return Promise.resolve(true);
+function ensureDirectChat(p,force){
+  if(matches[p.id]&&!force)return Promise.resolve(true);
   var sys={from:"sys",text:L3("Direct message — be kind and respectful 💬",
     "ডাইরেক্ট মেসেজ — ভদ্র ও সম্মান দিয়ে কথা বলুন 💬",
     "Direct message — respect se baat karo 💬")};
-  matches[p.id]={unread:0,msgs:[sys],direct:true,matched:false};
+  if(!matches[p.id])matches[p.id]={unread:0,msgs:[sys],direct:true,matched:false,_pending:true};
   if(!isLive())return Promise.resolve(true);
   var participants=[liveUser.uid,p.id].sort(),mid=participants.join("_");
   matchIdByOther[p.id]=mid;matches[p.id].matchId=mid;
   var ref=db.collection("bondhu_matches").doc(mid);
-  return ref.get().then(function(doc){
-    if(doc.exists){ /* purono match/chat doc overwrite na */
-      var d=doc.data()||{};
-      matches[p.id].matched=d.matched===true||d.direct!==true;
-      matches[p.id].direct=!matches[p.id].matched;
-      return true;
-    }
-    return ref.set({participants:participants,
+  /* Age ref.get() chilo: match doc na thakle get rule (participant
+     check) permission-denied dito, tai notun chat-i khulto na
+     ("Chat could not be opened — blocked or banned").
+     Ekhon create try age; doc thakle set update hishebe reject hobe,
+     tokhn get kore confirm kori doc ache — overwrite hoy na. */
+  return ref.set({participants:participants,
       direct:true,createdBy:liveUser.uid,
       createdAt:firebase.firestore.FieldValue.serverTimestamp(),lastText:"",
       lastTs:firebase.firestore.FieldValue.serverTimestamp()})
-      .then(function(){return true;});
-  });
+    .then(function(){return true;})
+    .catch(function(createErr){
+      return ref.get().then(function(doc){
+        if(!doc.exists)throw createErr;
+        var d=doc.data()||{};
+        if(matches[p.id]){
+          matches[p.id].matched=d.matched===true||d.direct!==true;
+          matches[p.id].direct=!matches[p.id].matched;
+        }
+        return true;
+      },function(){throw createErr;});
+    });
 }
 function seedLegacyRequest(id){
   var inc=msgReqIn[id],out=msgReqOut[id];
@@ -1921,6 +1939,7 @@ function seedLegacyRequest(id){
 }
 function openDirectChat(p){
   return ensureDirectChat(p).then(function(){
+    if(matches[p.id])delete matches[p.id]._pending;
     seedLegacyRequest(p.id);
     if(typeof closeSheet==="function")closeSheet();
     openChat(p.id);
@@ -1928,8 +1947,8 @@ function openDirectChat(p){
     return true;
   }).catch(function(e){
     delete matches[p.id];delete matchIdByOther[p.id];
-    toast("⚠️ "+L3("Chat could not be opened — this account may be blocked or banned. Try again.",
-      "চ্যাট খোলা যায়নি — অ্যাকাউন্ট ব্লক/ব্যান থাকতে পারে। আবার চেষ্টা করুন।","Chat nahi khula — account blocked/banned ho sakta hai. Phir try karo."));
+    toast("⚠️ "+L3("Chat could not be opened: ","চ্যাট খোলা যায়নি: ","Chat nahi khula: ")
+      +friendlyErr(e)+" ("+((e&&e.code)||"error")+")");
     return false;
   });
 }
@@ -2322,14 +2341,37 @@ window.sendChat=function(){
     clientTs:Date.now(),ts:FV.serverTimestamp()});
   _batch.update(db.collection("bondhu_users").doc(liveUser.uid),
     {msgUsed:FV.increment(1)});
-  _batch.update(db.collection("bondhu_matches").doc(mid),
-    {lastText:text.slice(0,120),lastTs:FV.serverTimestamp()});
-  _batch.commit().catch(function(e){
+  /* lastText batch e na: match doc update fail hole puro message
+     atke jeto. Message+count atomic, lastText pore best-effort. */
+  function _commitSend(retried){
+    return _batch.commit().then(function(){
+      db.collection("bondhu_matches").doc(mid)
+        .update({lastText:text.slice(0,120),lastTs:FV.serverTimestamp()})
+        .catch(function(){});
+    }).catch(function(e){
+      if(!retried&&e&&e.code==="permission-denied"){
+        /* match doc na thakle (legacy/local chat) baniye ekbar retry */
+        return ensureDirectChat(ensurePerson(other),true).then(function(){
+          var b2=db.batch();
+          b2.set(db.collection("bondhu_messages").doc(),{
+            matchId:mid,participants:[liveUser.uid,other].sort(),
+            sender:liveUser.uid,text:text,clientMsgId:clientMsgId,
+            clientTs:Date.now(),ts:FV.serverTimestamp()});
+          b2.update(db.collection("bondhu_users").doc(liveUser.uid),
+            {msgUsed:FV.increment(1)});
+          _batch=b2;return _commitSend(true);
+        }).catch(function(e2){throw e2;});
+      }
+      throw e;
+    });
+  }
+  _commitSend(false).catch(function(e){
     profile.msgUsed=Math.max(0,(profile.msgUsed||1)-1);syncMsgCounter();
     matches[other].msgs=matches[other].msgs.filter(function(m){return m._temp!==clientMsgId;});
     if(currentChat===other&&typeof renderChat==="function")renderChat();
-    toast("⚠️ "+L3("Message could not be sent — they may have blocked you, or the account is banned.",
-      "মেসেজ যায়নি — সে ব্লক করেছে বা অ্যাকাউন্ট ব্যান হতে পারে।","Message nahi gaya — block/ban ho sakta hai."));
+    if(inp&&!inp.value)inp.value=text; /* lekha hariye jabe na */
+    toast("⚠️ "+L3("Message could not be sent: ","মেসেজ যায়নি: ","Message nahi gaya: ")
+      +friendlyErr(e)+" ("+((e&&e.code)||"error")+")");
   });
   if(!premium){
     var leftNow=(typeof msgLeft==="function")?msgLeft():99;
@@ -3293,13 +3335,14 @@ window.bmSendVanish=function(){
       text:"📷 Photo",kind:"photo",photo:url,timerSec:sec,viewedAt:0,deleted:false,
       clientMsgId:clientMsgId,clientTs:Date.now(),ts:FV.serverTimestamp()});
     _vb.update(db.collection("bondhu_users").doc(liveUser.uid),{msgUsed:FV.increment(1)});
-    _vb.update(db.collection("bondhu_matches").doc(mid),
-      {lastText:"📷 Photo",lastTs:FV.serverTimestamp()});
-    _vb.commit().catch(function(e){
+    _vb.commit().then(function(){
+      db.collection("bondhu_matches").doc(mid)
+        .update({lastText:"📷 Photo",lastTs:FV.serverTimestamp()}).catch(function(){});
+    }).catch(function(e){
       profile.msgUsed=Math.max(0,(profile.msgUsed||1)-1);syncMsgCounter();
       matches[other].msgs=matches[other].msgs.filter(function(m){return m._temp!==clientMsgId;});
       if(currentChat===other)renderChat();
-      toast("⚠️ "+friendlyErr(e));});
+      toast("⚠️ "+friendlyErr(e)+" ("+((e&&e.code)||"error")+")");});
   });
 };
 function vanishDelete(msg){
