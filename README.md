@@ -418,3 +418,8 @@ share/PWA/rules full audit kore fix:
 - Send batch e shudhu message + msgUsed count atomic; lastText pore best-effort (update fail hole message atke na). Permission fail hole match doc baniye ekbar retry, lekha input e ferot, exact error code toast e.
 - Rules: `bondhuSenderOk` config ekbar pore (access-call limit), type-safe number check, setupDone/age check bad (client 18+ gate ache), msgUsed-only update alada allow, blocked/participants type guard. **firestore.rules publish lagbe.**
 - Cache-bust `live.js?v=20261222msgfix`, SW v11.
+
+## Admin alada PWA (2026-12-22)
+- admin.html er nijer manifest: `admin-manifest.json` (name Fantasy BD Admin, id/start_url /admin.html, scope /admin.html) — main Fantasy BD app theke alada install hobe, alada icon (shield+heart, admin-icon-*.png).
+- `admin-pwa.js`: floating "📲 Admin App Install" button + install popup; install hole (appinstalled/standalone) button/popup permanent off. iOS e Share → Add to Home Screen guide.
+- SW v13: admin shell cache, offline e admin.html-i asbe (index na).

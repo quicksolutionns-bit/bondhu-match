@@ -4,6 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fantasy BD Admin — Control Center</title>
+<link rel="manifest" href="/admin-manifest.json">
+<meta name="theme-color" content="#4a1030">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="FB Admin">
+<link rel="apple-touch-icon" href="/admin-apple-touch-icon.png">
+<link rel="icon" type="image/png" href="/admin-icon-192.png">
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#f6eef2;color:#2b1220}
 header{background:linear-gradient(135deg,#4a1030,#711844 55%,#e8365d);color:#fff;padding:18px 20px;position:sticky;top:0;z-index:20}
@@ -700,5 +708,6 @@ function publishAdminPost(){
   .then(function(){adminPosting=false;});
 }
 </script>
+<script src="admin-pwa.js?v=20261222adminpwa"></script>
 </body>
 </html>

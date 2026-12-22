@@ -1,8 +1,8 @@
 /* Fantasy BD service worker: app shell cache + notifications.
    NOTE: real push when the app is fully closed needs FCM (server +
    VAPID key). The 'push' handler below is ready for that payload. */
-var CACHE="fantasy-bd-v12";
-var SHELL=["/","/index.html","/manifest.json","/icon-192.png","/icon-512.png","/icon-maskable-512.png","/apple-touch-icon.png","/og-image.png"];
+var CACHE="fantasy-bd-v13";
+var SHELL=["/","/index.html","/manifest.json","/icon-192.png","/icon-512.png","/icon-maskable-512.png","/apple-touch-icon.png","/og-image.png","/admin.html","/admin-manifest.json","/admin-pwa.js","/admin-icon-192.png","/admin-icon-512.png","/admin-icon-maskable-512.png","/admin-apple-touch-icon.png"];
 self.addEventListener("install",function(e){
   e.waitUntil(caches.open(CACHE).then(function(c){return c.addAll(SHELL);}).then(function(){return self.skipWaiting();}));
 });
@@ -19,7 +19,8 @@ self.addEventListener("fetch",function(e){
   if(url.pathname.indexOf("/api/")===0||url.pathname==="/share"||url.pathname==="/share-img")return;
   if(req.mode==="navigate"||url.pathname==="/"||url.pathname==="/index.html"
      ||url.pathname==="/live.js"||url.pathname==="/live.css"
-     ||url.pathname==="/config.js"||url.pathname==="/pwa.js"){
+     ||url.pathname==="/config.js"||url.pathname==="/pwa.js"
+     ||url.pathname==="/admin.html"||url.pathname==="/admin-pwa.js"){
     /* app code network-first: purono cached live.js diye feed atke thakbe na */
     /* network-first so new deploys show, cache fallback offline */
     e.respondWith(fetch(req).then(function(r){
@@ -28,6 +29,7 @@ self.addEventListener("fetch",function(e){
     }).catch(function(){
       /* offline: page hole index, code file hole nijer cached copy —
          live.js er bodle index.html dile app bhenge jeto */
+      if(url.pathname==="/admin.html")return caches.match("/admin.html");
       if(req.mode==="navigate"||url.pathname==="/"||url.pathname==="/index.html")
         return caches.match("/index.html");
       return caches.match(req);
